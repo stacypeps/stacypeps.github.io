@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Tri — Smart Gallery Cleaner</title>
+<meta name="description" content="Trie ta galerie en swipant. Les plus lourds d'abord. 100 % local.">
+<meta name="theme-color" content="#0b0b0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tri">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Barre de navigation (en haut sur ordinateur, en bas sur téléphone) -->
+  <nav class="tabbar" id="tabbar" hidden>
+    <div class="brand"><img src="icons/icon-192.png" alt=""><span>Tri</span></div>
+    <button class="tab" data-view="swipe"><svg><use href="#i-cards"/></svg><span>Trier</span></button>
+    <button class="tab" data-view="dash"><svg><use href="#i-chart"/></svg><span>Stockage</span></button>
+    <button class="tab" data-view="smart"><svg><use href="#i-spark"/></svg><span>Suggestions</span></button>
+    <button class="tab" data-view="trash"><svg><use href="#i-trash"/></svg><span>Corbeille</span><b class="badge" id="trashBadge" hidden>0</b></button>
+    <button class="tab" data-view="more"><svg><use href="#i-more"/></svg><span>Plus</span></button>
+    <div class="analysis" id="analysis" hidden><i class="spin"></i><span id="analysisText">Analyse…</span></div>
+  </nav>
+
+  <main>
+    <!-- ACCUEIL -->
+    <section class="view" id="view-home">
+      <div class="home">
+        <div class="hero-cards" aria-hidden="true">
+          <div class="hc hc1"></div><div class="hc hc2"></div><div class="hc hc3"><svg><use href="#i-check"/></svg></div>
+        </div>
+        <h1>Fais de la place.<br><span>En swipant.</span></h1>
+        <p class="lead">Les fichiers les plus lourds d'abord. Glisse à gauche pour supprimer, à droite pour garder. Rien n'est supprimé sans ta confirmation.</p>
+
+        <div class="home-actions">
+          <button class="btn primary xl" id="btnPickFiles"><svg><use href="#i-photo"/></svg>Choisir des photos et vidéos</button>
+          <button class="btn xl" id="btnPickFolder" hidden><svg><use href="#i-folder"/></svg>Ouvrir un dossier</button>
+          <button class="btn ghost xl" id="btnResume" hidden></button>
+          <input type="file" id="fileInput" accept="image/*,video/*" multiple hidden>
+          <input type="file" id="dirInput" webkitdirectory multiple hidden>
+        </div>
+
+        <div class="home-note" id="homeNote"></div>
+
+        <div class="features">
+          <div class="feat"><svg><use href="#i-weight"/></svg><b>Les plus lourds d'abord</b><span>Tu récupères des Go en quelques minutes.</span></div>
+          <div class="feat"><svg><use href="#i-twins"/></svg><b>Doublons et photos floues</b><span>Détectés automatiquement, jamais supprimés sans toi.</span></div>
+          <div class="feat"><svg><use href="#i-lock"/></svg><b>100 % privé</b><span>Tout reste sur ton appareil. Aucun envoi, aucune copie.</span></div>
+        </div>
+        <button class="install-hint" id="installHint" hidden><svg><use href="#i-share"/></svg><span>Ajoute Tri à ton écran d'accueil : touche <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>.</span></button>
+      </div>
+    </section>
+
+    <!-- INDEXATION -->
+    <section class="view" id="view-scan">
+      <div class="scan">
+        <div class="scan-ring"><i class="spin big"></i></div>
+        <h2 id="scanTitle">Lecture de ta galerie…</h2>
+        <p id="scanText">0 fichier trouvé</p>
+      </div>
+    </section>
+
+    <!-- TRI (SWIPE) -->
+    <section class="view" id="view-swipe">
+      <div class="swipe-head">
+        <div class="modes" id="modes"></div>
+        <div class="swipe-sub">
+          <div class="counter" id="counter"></div>
+          <button class="chip" id="btnFilters"><svg><use href="#i-sliders"/></svg><span>Filtres</span></button>
+        </div>
+        <div class="progress"><i id="progressBar"></i></div>
+      </div>
+      <div class="swipe-body">
+        <div class="stage-wrap">
+          <div class="stage" id="stage"></div>
+          <div class="actions" id="actions">
+            <button class="act sm" id="actUndo" title="Annuler (Z)"><svg><use href="#i-undo"/></svg></button>
+            <button class="act lg del" id="actDel" title="Supprimer (←)"><svg><use href="#i-x"/></svg></button>
+            <button class="act sm fav" id="actFav" title="Favori, toujours garder (↑)"><svg><use href="#i-star"/></svg></button>
+            <button class="act lg keep" id="actKeep" title="Garder (→)"><svg><use href="#i-check"/></svg></button>
+          </div>
+          <div class="kbd-hint">← supprimer · → garder · ↑ favori · Z annuler · Espace lecture</div>
+        </div>
+        <aside class="info" id="info"></aside>
+      </div>
+    </section>
+
+    <!-- STOCKAGE -->
+    <section class="view" id="view-dash"><div class="page" id="dash"></div></section>
+
+    <!-- SUGGESTIONS -->
+    <section class="view" id="view-smart"><div class="page" id="smart"></div></section>
+
+    <!-- CORBEILLE -->
+    <section class="view" id="view-trash"><div class="page" id="trash"></div></section>
+
+    <!-- PLUS -->
+    <section class="view" id="view-more"><div class="page" id="more"></div></section>
+  </main>
+
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+  <div class="sheet" id="sheet" hidden></div>
+  <div class="toasts" id="toasts"></div>
+  <div class="tooltip" id="tooltip" hidden></div>
+</div>
+
+<!-- Icônes -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-cards" viewBox="0 0 24 24"><rect x="4" y="5" width="12" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(-8 10 12)"/><rect x="8" y="4" width="12" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(6 14 11)"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V11M10 20V5M15 20v-6M20 20V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="currentColor"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -3)"/></symbol>
+    <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4 17l5-4 4 3 3-2 4 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-weight" viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-twins" viewBox="0 0 24 24"><rect x="3" y="6" width="11" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 3h11a2 2 0 012 2v11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10V7a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v9h14v-9h-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9.5l5 5M22 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8 8.3 8.3 0 00-6 2.6L4 9M4 4v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 10.5l5-3v9l-5-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-blur" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2 3"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gif" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 10H8v4h2v-2M13 10v4M16.5 14v-4H18M16.5 12h1.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<script src="app.js"></script>
+</body>
+</html>
