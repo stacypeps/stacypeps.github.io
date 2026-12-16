@@ -1,0 +1,41 @@
+name: Build iOS (Tri)
+on:
+  push:
+    branches: [ios-app]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outils
+        run: brew install xcodegen
+      - name: Générer le projet Xcode
+        working-directory: ios
+        run: xcodegen generate
+      - name: Compiler (simulateur)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Tri.xcodeproj -scheme Tri -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ../build.log | grep -E "error:|warning: .*Library|BUILD" || true
+          test ${PIPESTATUS[0]} -eq 0
+      - name: Compiler l'app iPhone (non signée)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Tri.xcodeproj -scheme Tri -sdk iphoneos -configuration Release -derivedDataPath ../dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tail -5
+          mkdir -p ../Payload && cp -R ../dd/Build/Products/Release-iphoneos/Tri.app ../Payload/
+          cd .. && zip -qry Tri.ipa Payload && ls -la Tri.ipa
+      - name: Publier le résultat
+        if: always()
+        run: |
+          mkdir -p dist
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" build.log > dist/build-summary.txt || echo "pas de log" > dist/build-summary.txt
+          [ -f Tri.ipa ] && cp Tri.ipa dist/Tri.ipa || true
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add -f dist ios/Tri.xcodeproj || true
+          git commit -m "Résultat de la compilation [skip ci]" || exit 0
+          git push

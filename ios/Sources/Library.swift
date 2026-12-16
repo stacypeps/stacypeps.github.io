@@ -1,0 +1,563 @@
+import Foundation
+import Photos
+import Vision
+import UIKit
+import SwiftUI
+
+// MARK: - Modèle
+
+enum Decision: String, Codable { case keep, delete, favorite }
+
+struct MediaItem: Identifiable, Hashable {
+    let id: String
+    let asset: PHAsset
+    let size: Int64
+    let filename: String
+
+    var isVideo: Bool { asset.mediaType == .video }
+    var date: Date { asset.creationDate ?? .distantPast }
+    var isScreenshot: Bool { asset.mediaSubtypes.contains(.photoScreenshot) }
+    var isLive: Bool { asset.mediaSubtypes.contains(.photoLive) }
+    var isScreenRecording: Bool {
+        guard isVideo else { return false }
+        let n = filename.lowercased()
+        return n.hasPrefix("rpreplay") || n.contains("screenrecording") || n.contains("screen recording")
+    }
+    var isProtected: Bool { asset.isFavorite }
+    var duration: TimeInterval { asset.duration }
+    var resolution: String { "\(asset.pixelWidth) × \(asset.pixelHeight)" }
+
+    static func == (a: MediaItem, b: MediaItem) -> Bool { a.id == b.id }
+    func hash(into h: inout Hasher) { h.combine(id) }
+}
+
+enum Category: String, CaseIterable, Identifiable {
+    case heaviest, videos, duplicates, bursts, similar, blurry, screenshots, utility, screenRecordings, old, all
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .heaviest: return "Les plus lourds"
+        case .videos: return "Vidéos"
+        case .duplicates: return "Doublons"
+        case .bursts: return "Rafales"
+        case .similar: return "Presque identiques"
+        case .blurry: return "Floues ou ratées"
+        case .screenshots: return "Captures d'écran"
+        case .utility: return "Tickets, docs, notes"
+        case .screenRecordings: return "Enregistrements d'écran"
+        case .old: return "Plus de 3 ans"
+        case .all: return "Toute la galerie"
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .heaviest: return "Les fichiers qui prennent le plus de place"
+        case .videos: return "Les plus lourdes d'abord"
+        case .duplicates: return "Copies exactes : l'original est gardé"
+        case .bursts: return "Les photos non choisies de tes rafales"
+        case .similar: return "Prises à la suite, quasi pareilles"
+        case .blurry: return "Floues, sombres ou mal cadrées"
+        case .screenshots: return "Souvent inutiles après coup"
+        case .utility: return "Photos de reçus, papiers, écrans"
+        case .screenRecordings: return "Souvent très lourds"
+        case .old: return "Fais le tri dans tes souvenirs"
+        case .all: return "De la plus récente à la plus ancienne"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .heaviest: return "scalemass.fill"
+        case .videos: return "video.fill"
+        case .duplicates: return "doc.on.doc.fill"
+        case .bursts: return "square.stack.3d.down.right.fill"
+        case .similar: return "square.on.square.dashed"
+        case .blurry: return "camera.aperture"
+        case .screenshots: return "iphone"
+        case .utility: return "doc.text.fill"
+        case .screenRecordings: return "record.circle"
+        case .old: return "clock.arrow.circlepath"
+        case .all: return "photo.stack.fill"
+        }
+    }
+    var tint: Color {
+        switch self {
+        case .heaviest: return .orange
+        case .videos: return .pink
+        case .duplicates: return .yellow
+        case .bursts: return .mint
+        case .similar: return .cyan
+        case .blurry: return .purple
+        case .screenshots: return .blue
+        case .utility: return .teal
+        case .screenRecordings: return .red
+        case .old: return .indigo
+        case .all: return .gray
+        }
+    }
+    /// Catégories qui dépendent de l'analyse d'image (en arrière-plan)
+    var needsAnalysis: Bool { self == .similar || self == .blurry || self == .utility }
+}
+
+struct HistoryEntry: Codable, Identifiable {
+    var id = UUID()
+    let date: Date
+    let count: Int
+    let bytes: Int64
+}
+
+// MARK: - Bibliothèque
+
+@MainActor
+@Observable
+final class Library {
+    var status: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+    var items: [MediaItem] = []
+    var scanning = false
+    var scanProgress: Double = 0
+    var analysisProgress: Double? = nil
+    var decisions: [String: Decision] = [:]
+    var freedTotal: Int64 = 0
+    var history: [HistoryEntry] = []
+
+    // Résultats de détection
+    var duplicateExtras: Set<String> = []
+    var duplicateOriginal: [String: String] = [:]
+    var burstExtras: Set<String> = []
+    var similarExtras: Set<String> = []
+    var blurry: Set<String> = []
+    var utility: Set<String> = []
+
+    private var analysisCache: [String: AnalysisResult] = [:]
+    private var analysisTask: Task<Void, Never>?
+    private var observer: ChangeObserver?
+    private var lastScan = Date.distantPast
+
+    init() {
+        loadState()
+        analysisCache = Store.load([String: AnalysisResult].self, "analysis.json") ?? [:]
+    }
+
+    // MARK: Autorisation
+
+    func requestAccess() async {
+        status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        if canRead { await scan() }
+    }
+    var canRead: Bool { status == .authorized || status == .limited }
+
+    func start() async {
+        status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if canRead && items.isEmpty { await scan() }
+        if observer == nil, canRead {
+            let o = ChangeObserver { [weak self] in
+                Task { @MainActor in
+                    guard let self, !self.scanning, Date().timeIntervalSince(self.lastScan) > 3 else { return }
+                    await self.scan()
+                }
+            }
+            PHPhotoLibrary.shared().register(o)
+            observer = o
+        }
+    }
+
+    // MARK: Scan
+
+    func scan() async {
+        guard canRead, !scanning else { return }
+        scanning = true
+        scanProgress = 0
+        lastScan = Date()
+        let opts = PHFetchOptions()
+        opts.includeAllBurstAssets = true
+        opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        opts.predicate = NSPredicate(format: "mediaType == %d OR mediaType == %d", PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
+        let result = PHAsset.fetchAssets(with: opts)
+        let cache = Store.load([String: SizeInfo].self, "sizes.json") ?? [:]
+        let total = result.count
+
+        let built: [MediaItem] = await Task.detached(priority: .userInitiated) { [weak self] in
+            var out: [MediaItem] = []
+            out.reserveCapacity(total)
+            var fresh: [String: SizeInfo] = [:]
+            for i in 0..<total {
+                let a = result.object(at: i)
+                let mod = a.modificationDate?.timeIntervalSince1970 ?? 0
+                let info: SizeInfo
+                if let c = cache[a.localIdentifier], c.mod == mod {
+                    info = c
+                } else {
+                    let res = PHAssetResource.assetResources(for: a)
+                    var size: Int64 = 0
+                    for r in res {
+                        if let v = r.value(forKey: "fileSize") as? CLong { size += Int64(v) }
+                    }
+                    info = SizeInfo(size: size, name: res.first?.originalFilename ?? "", mod: mod)
+                }
+                fresh[a.localIdentifier] = info
+                out.append(MediaItem(id: a.localIdentifier, asset: a, size: info.size, filename: info.name))
+                if i % 400 == 0 {
+                    let p = Double(i) / Double(max(total, 1))
+                    await MainActor.run { self?.scanProgress = p }
+                }
+            }
+            Store.save(fresh, "sizes.json")
+            return out
+        }.value
+
+        items = built
+        // On oublie les décisions de photos qui n'existent plus
+        let ids = Set(built.map(\.id))
+        decisions = decisions.filter { ids.contains($0.key) }
+        computeGroups()
+        applyAnalysisCache()
+        scanning = false
+        scanProgress = 1
+        saveState()
+        startAnalysis()
+    }
+
+    // MARK: Doublons et rafales (instantané)
+
+    private func computeGroups() {
+        var dupExtras = Set<String>(), original = [String: String]()
+        var bySig: [String: [MediaItem]] = [:]
+        for it in items where it.size > 0 {
+            let k = "\(it.asset.mediaType.rawValue)-\(it.size)-\(it.asset.pixelWidth)x\(it.asset.pixelHeight)-\(Int(it.duration))"
+            bySig[k, default: []].append(it)
+        }
+        for g in bySig.values where g.count > 1 {
+            // Le plus ancien (ou le favori) est considéré comme l'original
+            let sorted = g.sorted { a, b in
+                if a.isProtected != b.isProtected { return a.isProtected }
+                return a.date < b.date
+            }
+            for x in sorted.dropFirst() { dupExtras.insert(x.id); original[x.id] = sorted[0].id }
+        }
+        duplicateExtras = dupExtras
+        duplicateOriginal = original
+
+        var bursts: [String: [MediaItem]] = [:]
+        for it in items { if let b = it.asset.burstIdentifier { bursts[b, default: []].append(it) } }
+        var be = Set<String>()
+        for g in bursts.values where g.count > 1 {
+            let picked = g.filter { $0.asset.representsBurst || !$0.asset.burstSelectionTypes.isEmpty || $0.isProtected }
+            let keep = picked.isEmpty ? [g[0].id] : picked.map(\.id)
+            for x in g where !keep.contains(x.id) { be.insert(x.id) }
+        }
+        burstExtras = be
+    }
+
+    // MARK: Analyse d'image (en arrière-plan)
+
+    private func applyAnalysisCache() {
+        var b = Set<String>(), u = Set<String>(), s = Set<String>()
+        for it in items where !it.isVideo {
+            guard let r = analysisCache[it.id] else { continue }
+            if r.isBlurry { b.insert(it.id) }
+            if r.utility && !it.isScreenshot { u.insert(it.id) }
+            if r.similarToPrevious && !duplicateExtras.contains(it.id) && !burstExtras.contains(it.id) { s.insert(it.id) }
+        }
+        blurry = b; utility = u; similarExtras = s
+    }
+
+    private func startAnalysis() {
+        analysisTask?.cancel()
+        // Ordre chronologique : on compare chaque photo à la précédente
+        let photos = items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }
+        let todo = photos.filter { analysisCache[$0.id] == nil }
+        guard !todo.isEmpty else { analysisProgress = nil; return }
+        analysisProgress = 0
+        let cacheSnapshot = analysisCache
+        analysisTask = Task.detached(priority: .utility) { [weak self] in
+            let analyzer = Analyzer()
+            var results = cacheSnapshot
+            var prevPrint: VNFeaturePrintObservation? = nil
+            var prevDate = Date.distantPast
+            var done = 0
+            let total = todo.count
+            let todoIds = Set(todo.map(\.id))
+            for p in photos {
+                if Task.isCancelled { break }
+                let needs = todoIds.contains(p.id)
+                // Pour comparer à la précédente, il faut son empreinte : on la recalcule si besoin
+                let closeToPrev = p.date.timeIntervalSince(prevDate) < 120
+                if !needs && !closeToPrev { prevPrint = nil; prevDate = p.date; continue }
+                guard let a = analyzer.analyze(p.asset) else {
+                    if needs { done += 1 }
+                    prevPrint = nil; prevDate = p.date; continue
+                }
+                if needs {
+                    var sim = false
+                    if closeToPrev, let pp = prevPrint, let fp = a.print {
+                        var d: Float = 0
+                        if (try? fp.computeDistance(&d, to: pp)) != nil { sim = d < Analyzer.similarThreshold }
+                    }
+                    results[p.id] = AnalysisResult(blur: a.blur, lum: a.lum, quality: a.quality, utility: a.utility, similarToPrevious: sim)
+                    done += 1
+                    if done % 25 == 0 || done == total {
+                        let snap = results
+                        let prog = Double(done) / Double(total)
+                        await MainActor.run {
+                            guard let self else { return }
+                            self.analysisCache = snap
+                            self.analysisProgress = prog
+                            self.applyAnalysisCache()
+                        }
+                        if done % 200 == 0 { Store.save(snap, "analysis.json") }
+                    }
+                }
+                prevPrint = a.print
+                prevDate = p.date
+            }
+            let snap = results
+            Store.save(snap, "analysis.json")
+            await MainActor.run {
+                guard let self else { return }
+                self.analysisCache = snap
+                self.applyAnalysisCache()
+                self.analysisProgress = nil
+            }
+        }
+    }
+
+    // MARK: Files de tri
+
+    func queue(for c: Category) -> [MediaItem] {
+        let base = items.filter { decisions[$0.id] == nil && !$0.isProtected }
+        let threeYears = Calendar.current.date(byAdding: .year, value: -3, to: Date()) ?? .distantPast
+        switch c {
+        case .heaviest: return base.sorted { $0.size > $1.size }
+        case .videos: return base.filter(\.isVideo).sorted { $0.size > $1.size }
+        case .duplicates: return base.filter { duplicateExtras.contains($0.id) }.sorted { $0.size > $1.size }
+        case .bursts: return base.filter { burstExtras.contains($0.id) }.sorted { $0.date > $1.date }
+        case .similar: return base.filter { similarExtras.contains($0.id) }.sorted { $0.date > $1.date }
+        case .blurry: return base.filter { blurry.contains($0.id) }.sorted { $0.size > $1.size }
+        case .screenshots: return base.filter(\.isScreenshot).sorted { $0.date < $1.date }
+        case .utility: return base.filter { utility.contains($0.id) }.sorted { $0.date < $1.date }
+        case .screenRecordings: return base.filter(\.isScreenRecording).sorted { $0.size > $1.size }
+        case .old: return base.filter { $0.date < threeYears }.sorted { $0.date < $1.date }
+        case .all: return base
+        }
+    }
+    func stats(for c: Category) -> (count: Int, bytes: Int64) {
+        let q = queue(for: c)
+        return (q.count, q.reduce(0) { $0 + $1.size })
+    }
+
+    func tags(for it: MediaItem) -> [String] {
+        var t: [String] = []
+        if duplicateExtras.contains(it.id) { t.append("Doublon") }
+        if burstExtras.contains(it.id) { t.append("Rafale") }
+        if similarExtras.contains(it.id) { t.append("Presque identique") }
+        if blurry.contains(it.id) { t.append("Floue / ratée") }
+        if it.isScreenshot { t.append("Capture d'écran") }
+        if it.isScreenRecording { t.append("Enregistrement d'écran") }
+        if utility.contains(it.id) { t.append("Document") }
+        if it.isLive { t.append("Live") }
+        return t
+    }
+
+    // MARK: Décisions
+
+    var binItems: [MediaItem] { items.filter { decisions[$0.id] == .delete }.sorted { $0.size > $1.size } }
+    var binBytes: Int64 { binItems.reduce(0) { $0 + $1.size } }
+    var binCount: Int { decisions.values.filter { $0 == .delete }.count }
+    var totalBytes: Int64 { items.reduce(0) { $0 + $1.size } }
+    var reviewedCount: Int { decisions.count }
+
+    func decide(_ it: MediaItem, _ d: Decision?) {
+        if let d { decisions[it.id] = d } else { decisions.removeValue(forKey: it.id) }
+        if d == .favorite {
+            PHPhotoLibrary.shared().performChanges({
+                PHAssetChangeRequest(for: it.asset).isFavorite = true
+            }, completionHandler: nil)
+        }
+        saveStateSoon()
+    }
+
+    func restoreAll() {
+        for (k, v) in decisions where v == .delete { decisions.removeValue(forKey: k) }
+        saveState()
+    }
+
+    /// Supprime les éléments de la corbeille. iOS affiche sa propre confirmation ;
+    /// les photos vont dans « Supprimés récemment » (récupérables 30 jours).
+    func emptyBin() async -> (ok: Bool, bytes: Int64, count: Int) {
+        let bin = binItems
+        guard !bin.isEmpty else { return (false, 0, 0) }
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: bin.map(\.id), options: nil)
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.deleteAssets(assets)
+            }
+        } catch {
+            return (false, 0, 0)
+        }
+        let bytes = bin.reduce(0) { $0 + $1.size }
+        let gone = Set(bin.map(\.id))
+        items.removeAll { gone.contains($0.id) }
+        for id in gone { decisions.removeValue(forKey: id) }
+        freedTotal += bytes
+        history.insert(HistoryEntry(date: Date(), count: bin.count, bytes: bytes), at: 0)
+        computeGroups(); applyAnalysisCache()
+        saveState()
+        return (true, bytes, bin.count)
+    }
+
+    func resetDecisions() { decisions = [:]; saveState() }
+
+    // MARK: Sauvegarde
+
+    private var saveTask: Task<Void, Never>?
+    private func saveStateSoon() {
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            if Task.isCancelled { return }
+            self?.saveState()
+        }
+    }
+    func saveState() {
+        Store.save(SavedState(decisions: decisions, freedTotal: freedTotal, history: history), "state.json")
+    }
+    private func loadState() {
+        if let s = Store.load(SavedState.self, "state.json") {
+            decisions = s.decisions; freedTotal = s.freedTotal; history = s.history
+        }
+    }
+}
+
+// MARK: - Persistance (petits fichiers JSON, aucune photo stockée)
+
+struct SizeInfo: Codable { let size: Int64; let name: String; let mod: Double }
+struct AnalysisResult: Codable {
+    let blur: Float
+    let lum: Float
+    let quality: Float?
+    let utility: Bool
+    let similarToPrevious: Bool
+    var isBlurry: Bool {
+        if lum < 18 { return true }
+        if let q = quality, q < -0.35 { return true }
+        return blur < Analyzer.blurThreshold
+    }
+}
+struct SavedState: Codable { let decisions: [String: Decision]; let freedTotal: Int64; let history: [HistoryEntry] }
+
+enum Store {
+    static var dir: URL {
+        let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }
+    static func save<T: Encodable>(_ v: T, _ name: String) {
+        if let d = try? JSONEncoder().encode(v) { try? d.write(to: dir.appendingPathComponent(name), options: .atomic) }
+    }
+    static func load<T: Decodable>(_ t: T.Type, _ name: String) -> T? {
+        guard let d = try? Data(contentsOf: dir.appendingPathComponent(name)) else { return nil }
+        return try? JSONDecoder().decode(t, from: d)
+    }
+}
+
+final class ChangeObserver: NSObject, PHPhotoLibraryChangeObserver {
+    let onChange: () -> Void
+    init(_ f: @escaping () -> Void) { onChange = f }
+    func photoLibraryDidChange(_ changeInstance: PHChange) { onChange() }
+}
+
+// MARK: - Analyse d'une photo (100 % locale)
+
+struct AnalysisOutput {
+    let blur: Float
+    let lum: Float
+    let quality: Float?
+    let utility: Bool
+    let print: VNFeaturePrintObservation?
+}
+
+final class Analyzer {
+    static let blurThreshold: Float = 35
+    static let similarThreshold: Float = 0.32
+    private let manager = PHImageManager.default()
+    private let opts: PHImageRequestOptions = {
+        let o = PHImageRequestOptions()
+        o.isSynchronous = true
+        o.deliveryMode = .highQualityFormat
+        o.resizeMode = .fast
+        o.isNetworkAccessAllowed = false   // on ne télécharge rien depuis iCloud
+        return o
+    }()
+
+    func analyze(_ asset: PHAsset) -> AnalysisOutput? {
+        var cg: CGImage?
+        manager.requestImage(for: asset, targetSize: CGSize(width: 320, height: 320), contentMode: .aspectFit, options: opts) { img, _ in
+            cg = img?.cgImage
+        }
+        guard let cg else { return nil }
+        let (blur, lum) = Analyzer.sharpness(cg)
+        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+        let fpReq = VNGenerateImageFeaturePrintRequest()
+        var reqs: [VNRequest] = [fpReq]
+        var quality: Float? = nil
+        var utility = false
+        if #available(iOS 18.0, *) {
+            let aes = VNCalculateImageAestheticsScoresRequest()
+            reqs.append(aes)
+            try? handler.perform(reqs)
+            if let o = aes.results?.first { quality = o.overallScore; utility = o.isUtility }
+        } else {
+            try? handler.perform(reqs)
+        }
+        return AnalysisOutput(blur: blur, lum: lum, quality: quality, utility: utility, print: fpReq.results?.first)
+    }
+
+    /// Variance du laplacien sur une image 256 px en niveaux de gris (+ luminosité moyenne)
+    static func sharpness(_ img: CGImage) -> (Float, Float) {
+        let W = 256
+        let H = max(8, Int(Double(W) * Double(img.height) / Double(max(img.width, 1))))
+        var px = [UInt8](repeating: 0, count: W * H)
+        let ok: Bool = px.withUnsafeMutableBytes { buf in
+            guard let ctx = CGContext(data: buf.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            ctx.interpolationQuality = .medium
+            ctx.draw(img, in: CGRect(x: 0, y: 0, width: W, height: H))
+            return true
+        }
+        guard ok else { return (999, 128) }
+        var sum: Double = 0
+        for v in px { sum += Double(v) }
+        var m: Double = 0, m2: Double = 0, n: Double = 0
+        for y in 1..<(H - 1) {
+            for x in 1..<(W - 1) {
+                let i = y * W + x
+                let l = Double(px[i - 1]) + Double(px[i + 1]) + Double(px[i - W]) + Double(px[i + W]) - 4 * Double(px[i])
+                m += l; m2 += l * l; n += 1
+            }
+        }
+        let variance = n > 0 ? m2 / n - (m / n) * (m / n) : 0
+        return (Float(variance), Float(sum / Double(W * H)))
+    }
+}
+
+// MARK: - Formatage
+
+enum Fmt {
+    static func size(_ b: Int64) -> String {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        f.allowedUnits = [.useKB, .useMB, .useGB, .useTB]
+        return f.string(fromByteCount: b)
+    }
+    static func date(_ d: Date) -> String {
+        d.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR")))
+    }
+    static func dateTime(_ d: Date) -> String {
+        d.formatted(.dateTime.weekday(.abbreviated).day().month(.wide).year().hour().minute().locale(Locale(identifier: "fr_FR")))
+    }
+    static func duration(_ t: TimeInterval) -> String {
+        let s = Int(t.rounded())
+        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+    }
+    static func count(_ n: Int) -> String { n.formatted(.number.locale(Locale(identifier: "fr_FR"))) }
+}
