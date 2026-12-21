@@ -344,7 +344,7 @@ struct DoneView: View {
             if let freed {
                 Text("🎉").font(.system(size: 70))
                 Text(Fmt.size(freed)).font(.system(size: 48, weight: .heavy, design: .rounded)).foregroundStyle(.green)
-                Text("libérés ! Ils restent 30 jours dans « Supprimés récemment » si tu changes d'avis.")
+                Text("supprimés de ta galerie. Ils restent 30 jours dans « Supprimés récemment » : vide cet album pour récupérer la place tout de suite.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 30)
                 Button("Continuer", action: close).buttonStyle(.borderedProminent).controlSize(.large)
             } else {

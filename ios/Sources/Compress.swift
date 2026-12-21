@@ -19,7 +19,7 @@ enum CompressError: LocalizedError {
 enum Compressor {
     /// Une vidéo vaut la peine d'être compressée si on gagne au moins ~40 Mo
     nonisolated(unsafe) static var done: Set<String> = []
-    static func worthIt(_ it: MediaItem) -> Bool { !done.contains(it.id) && it.isVideo && it.duration > 3 && it.size - estimate(it) > 40_000_000 }
+    static func worthIt(_ it: MediaItem) -> Bool { !done.contains(it.id) && !it.isProtected && it.isVideo && it.duration > 3 && it.size - estimate(it) > 40_000_000 }
 
     /// Débit visé en Full HD HEVC (~ 7 Mbit/s vidéo + son)
     static func estimate(_ it: MediaItem) -> Int64 {
@@ -174,8 +174,13 @@ struct CompressSheet: View {
     private func start() {
         guard !running else { return }
         running = true; error = nil; progress = 0
+        let previousIdle = UIApplication.shared.isIdleTimerDisabled
         UIApplication.shared.isIdleTimerDisabled = true
         Task {
+            defer {
+                running = false
+                UIApplication.shared.isIdleTimerDisabled = previousIdle
+            }
             do {
                 let r = try await Compressor.compress(item) { p in progress = p }
                 let size = r.size
@@ -187,8 +192,6 @@ struct CompressSheet: View {
                 self.error = error.localizedDescription
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             }
-            running = false
-            UIApplication.shared.isIdleTimerDisabled = false
         }
     }
 }
@@ -254,7 +257,7 @@ struct CompressAllView: View {
                         .foregroundStyle(LinearGradient(colors: [.blue, .cyan], startPoint: .leading, endPoint: .trailing))
                         .contentTransition(.numericText()).animation(.snappy, value: gain)
                     Text("à gagner en compressant \(Fmt.count(selection.count)) vidéos en Full HD").font(.subheadline).foregroundStyle(.secondary)
-                    Text("Les copies gardent la même date et le même lieu. Les originaux vont dans ta corbeille, et c'est toi qui les supprimes à la fin.")
+                    Text("Full HD : parfait pour Insta, TikTok et ton écran. Même date, même lieu. Tes favoris ⭐ ne sont jamais compressés. Les originaux vont dans ta corbeille, c'est toi qui les supprimes à la fin.")
                         .font(.footnote).foregroundStyle(.tertiary).multilineTextAlignment(.center).padding(.horizontal, 24).padding(.top, 2)
                 }
                 .padding(.vertical, 16)
@@ -342,7 +345,9 @@ struct CompressAllView: View {
     private func run() async {
         let todo = videos.filter { selection.contains($0.id) }
         total = todo.count; current = 0; running = true
+        let previousIdle = UIApplication.shared.isIdleTimerDisabled
         UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = previousIdle }
         for (i, v) in todo.enumerated() {
             if stop { break }
             current = i; currentProgress = 0
@@ -356,7 +361,6 @@ struct CompressAllView: View {
                 failures += 1
             }
         }
-        UIApplication.shared.isIdleTimerDisabled = false
         running = false
         withAnimation { finished = true }
         UINotificationFeedbackGenerator().notificationOccurred(.success)

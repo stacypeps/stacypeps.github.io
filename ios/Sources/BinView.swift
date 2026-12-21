@@ -15,7 +15,7 @@ struct BinView: View {
                     VStack(spacing: 16) {
                         Text("🎉").font(.system(size: 70))
                         Text(Fmt.size(freed)).font(.system(size: 48, weight: .heavy, design: .rounded)).foregroundStyle(.green)
-                        Text("libérés ! Récupérables pendant 30 jours dans Photos › Supprimés récemment.")
+                        Text("supprimés de ta galerie. Ils restent 30 jours dans Photos › Supprimés récemment : vide cet album pour récupérer la place tout de suite.")
                             .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 30)
                         Button("Terminé") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.large)
                     }

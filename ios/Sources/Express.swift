@@ -14,8 +14,8 @@ struct ExpressView: View {
 
     private var selectedIds: Set<String> { selection.values.reduce(into: Set<String>()) { $0.formUnion($1) } }
     private var selectedBytes: Int64 {
-        let ids = selectedIds
-        return groups.reduce(0) { acc, g in acc + g.items.filter { ids.contains($0.id) }.reduce(0) { $0 + $1.size } }
+        let ids = selectedIds   // ensemble unique : un élément présent dans 2 groupes compte une fois
+        return lib.items.filter { ids.contains($0.id) }.reduce(0) { $0 + $1.size }
     }
 
     var body: some View {
@@ -263,8 +263,8 @@ struct SuccessView: View {
                     .symbolEffect(.bounce, value: pop)
             }
             Text(Fmt.size(bytes)).font(.system(size: 50, weight: .heavy, design: .rounded)).foregroundStyle(.green)
-            Text("libérés !").font(.title2.bold())
-            Text("Pour récupérer la place tout de suite : Photos › Albums › Supprimés récemment › Tout supprimer.")
+            Text("supprimés de ta galerie").font(.title2.bold())
+            Text("Ils sont dans « Supprimés récemment » pendant 30 jours. Pour récupérer la place tout de suite : Photos › Albums › Supprimés récemment › Tout supprimer.")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 30)
             Spacer()
             Button(action: done) {

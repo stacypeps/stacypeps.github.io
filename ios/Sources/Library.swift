@@ -3,6 +3,7 @@ import Photos
 import Vision
 import UIKit
 import SwiftUI
+import CryptoKit
 
 // MARK: - Modèle
 
@@ -99,6 +100,13 @@ enum Category: String, CaseIterable, Identifiable {
     var needsAnalysis: Bool { self == .similar || self == .blurry || self == .utility }
 }
 
+final class HashBox: @unchecked Sendable {
+    private var h = SHA256()
+    private let lock = NSLock()
+    func update(_ d: Data) { lock.lock(); h.update(data: d); lock.unlock() }
+    func hex() -> String { lock.lock(); defer { lock.unlock() }; return h.finalize().map { String(format: "%02x", $0) }.joined() }
+}
+
 struct ExpressGroup: Identifiable {
     let id: String
     let title: String
@@ -164,10 +172,7 @@ final class Library {
         if canRead && items.isEmpty { await scan() }
         if observer == nil, canRead {
             let o = ChangeObserver { [weak self] in
-                Task { @MainActor in
-                    guard let self, !self.scanning, Date().timeIntervalSince(self.lastScan) > 3 else { return }
-                    await self.scan()
-                }
+                Task { @MainActor in self?.requestRescan() }
             }
             PHPhotoLibrary.shared().register(o)
             observer = o
@@ -175,6 +180,19 @@ final class Library {
     }
 
     // MARK: Scan
+
+    private var rescanPending = false
+    private var rescanTask: Task<Void, Never>?
+
+    /// Regroupe les notifications rapprochées de Photos ; aucune n'est perdue pendant un scan.
+    func requestRescan() {
+        rescanTask?.cancel()
+        rescanTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard let self, !Task.isCancelled else { return }
+            if self.scanning { self.rescanPending = true } else { await self.scan() }
+        }
+    }
 
     func scan() async {
         guard canRead, !scanning else { return }
@@ -228,18 +246,38 @@ final class Library {
         scanProgress = 1
         saveState()
         startAnalysis()
+        if rescanPending {
+            rescanPending = false
+            requestRescan()
+        }
     }
 
     // MARK: Doublons et rafales (instantané)
 
     private func computeGroups() {
         var dupExtras = Set<String>(), original = [String: String]()
+        // 1) Préfiltre par métadonnées (type, taille, dimensions, durée)
         var bySig: [String: [MediaItem]] = [:]
         for it in items where it.size > 0 {
             let k = "\(it.asset.mediaType.rawValue)-\(it.size)-\(it.asset.pixelWidth)x\(it.asset.pixelHeight)-\(Int(it.duration))"
             bySig[k, default: []].append(it)
         }
+        // 2) Preuve par empreinte SHA-256 du contenu réel : sans empreinte, pas de doublon
+        var confirmedGroups: [[MediaItem]] = []
+        var missing: [MediaItem] = []
         for g in bySig.values where g.count > 1 {
+            var byHash: [String: [MediaItem]] = [:]
+            for it in g {
+                if let h = hashCache[Self.hashKey(it)] {
+                    if !h.isEmpty { byHash[h, default: []].append(it) }
+                } else {
+                    missing.append(it)
+                }
+            }
+            confirmedGroups += byHash.values.filter { $0.count > 1 }
+        }
+        if !missing.isEmpty { startHashing(missing) }
+        for g in confirmedGroups {
             // Le plus ancien (ou le favori) est considéré comme l'original
             let sorted = g.sorted { a, b in
                 if a.isProtected != b.isProtected { return a.isProtected }
@@ -262,6 +300,58 @@ final class Library {
     }
 
     // MARK: Analyse d'image (en arrière-plan)
+
+    // MARK: Empreintes de contenu (doublons exacts)
+
+    private var hashCache: [String: String] = Store.load([String: String].self, "hashes.json") ?? [:]
+    private var hashTask: Task<Void, Never>?
+    var hashing: Bool { hashTask != nil }
+
+    nonisolated static func hashKey(_ it: MediaItem) -> String {
+        "\(it.id)|\(it.asset.modificationDate?.timeIntervalSince1970 ?? 0)"
+    }
+
+    private func startHashing(_ todo: [MediaItem]) {
+        guard hashTask == nil else { return }
+        let list = todo.map { (asset: $0.asset, key: Self.hashKey($0)) }
+        hashTask = Task.detached(priority: .utility) { [weak self] in
+            var out: [String: String] = [:]
+            for e in list {
+                if Task.isCancelled { break }
+                out[e.key] = await Library.contentHash(e.asset) ?? ""   // "" = impossible à prouver
+            }
+            let result = out
+            await MainActor.run {
+                guard let self else { return }
+                self.hashCache.merge(result) { $1 }
+                Store.save(self.hashCache, "hashes.json")
+                self.hashTask = nil
+                self.computeGroups()
+                self.applyAnalysisCache()
+            }
+        }
+    }
+
+    /// SHA-256 de toutes les ressources de l'élément, lues par blocs (rien n'est téléchargé d'iCloud).
+    nonisolated static func contentHash(_ asset: PHAsset) async -> String? {
+        let resources = PHAssetResource.assetResources(for: asset).sorted { $0.type.rawValue < $1.type.rawValue }
+        guard !resources.isEmpty else { return nil }
+        let hasher = HashBox()
+        let opts = PHAssetResourceRequestOptions()
+        opts.isNetworkAccessAllowed = false
+        for r in resources {
+            hasher.update(Data("\(r.type.rawValue)|".utf8))
+            let ok: Bool = await withCheckedContinuation { c in
+                PHAssetResourceManager.default().requestData(for: r, options: opts, dataReceivedHandler: { d in
+                    hasher.update(d)
+                }, completionHandler: { err in
+                    c.resume(returning: err == nil)
+                })
+            }
+            if !ok { return nil }
+        }
+        return hasher.hex()
+    }
 
     private func applyAnalysisCache() {
         var b = Set<String>(), u = Set<String>(), s = Set<String>()
@@ -462,7 +552,8 @@ final class Library {
 
     /// Ce que le nettoyage express libère avec les choix par défaut
     var expressDefaultBytes: Int64 {
-        expressGroups().filter(\.preselected).reduce(0) { $0 + $1.items.reduce(0) { $0 + $1.size } }
+        let ids = expressGroups().filter(\.preselected).reduce(into: Set<String>()) { s, g in s.formUnion(g.items.map(\.id)) }
+        return items.filter { ids.contains($0.id) }.reduce(0) { $0 + $1.size }
     }
 
     // MARK: Sauvegarde
@@ -562,10 +653,10 @@ final class Analyzer {
         if #available(iOS 18.0, *) {
             let aes = VNCalculateImageAestheticsScoresRequest()
             reqs.append(aes)
-            try? handler.perform(reqs)
+            do { try handler.perform(reqs) } catch { return nil }
             if let o = aes.results?.first { quality = o.overallScore; utility = o.isUtility }
         } else {
-            try? handler.perform(reqs)
+            do { try handler.perform(reqs) } catch { return nil }
         }
         return AnalysisOutput(blur: blur, lum: lum, quality: quality, utility: utility, print: fpReq.results?.first)
     }

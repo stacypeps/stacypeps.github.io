@@ -358,7 +358,7 @@ struct HistoryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Déjà libéré").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Déjà supprimé").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
                 Text(Fmt.size(lib.freedTotal)).font(.headline).foregroundStyle(.green)
             }
