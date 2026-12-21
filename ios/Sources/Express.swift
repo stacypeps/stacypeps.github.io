@@ -30,7 +30,7 @@ struct ExpressView: View {
                     content
                 }
             }
-            .navigationTitle("Nettoyage express")
+            .navigationTitle("Examiner le nettoyage")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fermer") { dismiss() } } }
             .alert("Suppression annulée", isPresented: $failed) { Button("OK") {} } message: {
@@ -50,7 +50,7 @@ struct ExpressView: View {
                 VStack(spacing: 12) {
                     VStack(spacing: 6) {
                         Text(Fmt.size(selectedBytes)).font(.system(size: 46, weight: .heavy, design: .rounded))
-                            .foregroundStyle(LinearGradient(colors: [.green, .mint], startPoint: .leading, endPoint: .trailing))
+                            .foregroundStyle(LinearGradient(colors: [.triAccent, .triMint], startPoint: .leading, endPoint: .trailing))
                             .contentTransition(.numericText()).animation(.snappy, value: selectedBytes)
                         Text("à libérer · \(Fmt.count(selectedIds.count)) éléments").font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -58,7 +58,7 @@ struct ExpressView: View {
                     ForEach(groups) { g in
                         ExpressRow(group: g, selection: binding(for: g.id))
                     }
-                    Text("Coché = supprimé. Touche une ligne pour choisir photo par photo. Tes favoris ne sont jamais proposés.")
+                    Text("Seuls les doublons vérifiés et les rafales non choisies sont cochés d'office. Touche une ligne pour voir chaque photo. Tes favoris ⭐ ne sont jamais proposés.")
                         .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 20).padding(.top, 4)
                     Color.clear.frame(height: 130)
                 }
@@ -98,7 +98,7 @@ struct ExpressRow: View {
                 withAnimation(.snappy) { selection = all ? [] : Set(group.items.map(\.id)) }
             } label: {
                 Image(systemName: all ? "checkmark.circle.fill" : some ? "minus.circle.fill" : "circle")
-                    .font(.system(size: 26)).foregroundStyle(some ? Color.green : Color.secondary)
+                    .font(.system(size: 26)).foregroundStyle(some ? Color.triAccent : Color.secondary)
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)
@@ -121,7 +121,7 @@ struct ExpressRow: View {
             .buttonStyle(.plain)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 20).fill(Color(white: 0.11)))
+        .background(RoundedRectangle(cornerRadius: 20).fill(Color.triSurface))
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(some ? group.tint.opacity(0.35) : .white.opacity(0.06)))
     }
 }
@@ -258,11 +258,11 @@ struct SuccessView: View {
         VStack(spacing: 16) {
             Spacer()
             ZStack {
-                Circle().fill(.green.opacity(0.15)).frame(width: 170, height: 170).scaleEffect(pop ? 1 : 0.4)
-                Image(systemName: "sparkles").font(.system(size: 70, weight: .bold)).foregroundStyle(.green)
+                Circle().fill(.triAccent.opacity(0.15)).frame(width: 170, height: 170).scaleEffect(pop ? 1 : 0.4)
+                Image(systemName: "sparkles").font(.system(size: 70, weight: .bold)).foregroundStyle(.triAccent)
                     .symbolEffect(.bounce, value: pop)
             }
-            Text(Fmt.size(bytes)).font(.system(size: 50, weight: .heavy, design: .rounded)).foregroundStyle(.green)
+            Text(Fmt.size(bytes)).font(.system(size: 50, weight: .heavy, design: .rounded)).foregroundStyle(.triAccent)
             Text("supprimés de ta galerie").font(.title2.bold())
             Text("Ils sont dans « Supprimés récemment » pendant 30 jours. Pour récupérer la place tout de suite : Photos › Albums › Supprimés récemment › Tout supprimer.")
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 30)

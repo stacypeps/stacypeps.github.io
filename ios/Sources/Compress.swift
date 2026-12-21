@@ -120,12 +120,12 @@ struct CompressSheet: View {
                         .background(.black.opacity(0.6), in: Capsule()).padding(6)
                 }
             if let result {
-                Image(systemName: "checkmark.seal.fill").font(.system(size: 44)).foregroundStyle(.green)
+                Image(systemName: "checkmark.seal.fill").font(.system(size: 44)).foregroundStyle(.triAccent)
                     .symbolEffect(.bounce, value: result)
                 HStack(spacing: 10) {
                     Text(Fmt.size(item.size)).strikethrough().foregroundStyle(.secondary)
                     Image(systemName: "arrow.right")
-                    Text(Fmt.size(result)).foregroundStyle(.green)
+                    Text(Fmt.size(result)).foregroundStyle(.triAccent)
                 }
                 .font(.title2.bold())
                 Text("La version compressée est dans ta galerie (même date, même lieu). L'original est dans ta corbeille : supprime-le pour gagner \(Fmt.size(item.size - result)).")
@@ -138,7 +138,7 @@ struct CompressSheet: View {
                     HStack(spacing: 10) {
                         Text(Fmt.size(item.size))
                         Image(systemName: "arrow.right").foregroundStyle(.secondary)
-                        Text("≈ \(Fmt.size(Compressor.estimate(item)))").foregroundStyle(.green)
+                        Text("≈ \(Fmt.size(Compressor.estimate(item)))").foregroundStyle(.triAccent)
                     }
                     .font(.headline)
                 }
@@ -150,12 +150,12 @@ struct CompressSheet: View {
                 Spacer()
                 if running {
                     VStack(spacing: 8) {
-                        ProgressView(value: progress).tint(.green)
+                        ProgressView(value: progress).tint(.triAccent)
                         Text("Compression… \(Int(progress * 100)) % — garde l'app ouverte").font(.footnote).foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 24).padding(.bottom, 30)
                 } else {
-                    bigButton("Compresser", color: .green, fg: .black) { start() }
+                    bigButton("Compresser", color: .triAccent, fg: .black) { start() }
                 }
             }
         }
@@ -308,7 +308,7 @@ struct CompressAllView: View {
         VStack(spacing: 22) {
             Spacer()
             ZStack {
-                Circle().stroke(Color(white: 0.15), lineWidth: 14)
+                Circle().stroke(Color.triSurface2, lineWidth: 14)
                 Circle().trim(from: 0, to: overall).stroke(LinearGradient(colors: [.blue, .cyan], startPoint: .top, endPoint: .bottom), style: StrokeStyle(lineWidth: 14, lineCap: .round))
                     .rotationEffect(.degrees(-90)).animation(.easeInOut, value: overall)
                 VStack(spacing: 4) {

@@ -14,7 +14,7 @@ struct BinView: View {
                 if let freed {
                     VStack(spacing: 16) {
                         Text("🎉").font(.system(size: 70))
-                        Text(Fmt.size(freed)).font(.system(size: 48, weight: .heavy, design: .rounded)).foregroundStyle(.green)
+                        Text(Fmt.size(freed)).font(.system(size: 48, weight: .heavy, design: .rounded)).foregroundStyle(.triAccent)
                         Text("supprimés de ta galerie. Ils restent 30 jours dans Photos › Supprimés récemment : vide cet album pour récupérer la place tout de suite.")
                             .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 30)
                         Button("Terminé") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.large)

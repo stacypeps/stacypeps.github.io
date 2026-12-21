@@ -39,11 +39,11 @@ enum Category: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .heaviest: return "Les plus lourds"
-        case .videos: return "Vidéos"
-        case .duplicates: return "Doublons"
+        case .videos: return "Vidéos volumineuses"
+        case .duplicates: return "Doublons exacts"
         case .bursts: return "Rafales"
-        case .similar: return "Presque identiques"
-        case .blurry: return "Floues ou ratées"
+        case .similar: return "Photos similaires"
+        case .blurry: return "Flou potentiel"
         case .screenshots: return "Captures d'écran"
         case .utility: return "Tickets, docs, notes"
         case .screenRecordings: return "Enregistrements d'écran"
@@ -55,10 +55,10 @@ enum Category: String, CaseIterable, Identifiable {
         switch self {
         case .heaviest: return "Les fichiers qui prennent le plus de place"
         case .videos: return "Les plus lourdes d'abord"
-        case .duplicates: return "Copies exactes : l'original est gardé"
+        case .duplicates: return "Copies identiques au fichier près, une est gardée"
         case .bursts: return "Les photos non choisies de tes rafales"
-        case .similar: return "Prises à la suite, quasi pareilles"
-        case .blurry: return "Floues, sombres ou mal cadrées"
+        case .similar: return "Prises à la suite, à comparer"
+        case .blurry: return "Peut-être floues ou trop sombres, à vérifier"
         case .screenshots: return "Souvent inutiles après coup"
         case .utility: return "Photos de reçus, papiers, écrans"
         case .screenRecordings: return "Souvent très lourds"
@@ -116,6 +116,24 @@ struct ExpressGroup: Identifiable {
     let items: [MediaItem]
     let preselected: Bool
     var bytes: Int64 { items.reduce(0) { $0 + $1.size } }
+}
+
+enum CategorySection: CaseIterable {
+    case priority, sort, other
+    var title: String {
+        switch self {
+        case .priority: return "À examiner en priorité"
+        case .sort: return "Pour faire du tri"
+        case .other: return "Autres éléments"
+        }
+    }
+    var categories: [Category] {
+        switch self {
+        case .priority: return [.videos, .duplicates, .screenshots]
+        case .sort: return [.similar, .bursts, .blurry]
+        case .other: return [.screenRecordings, .utility, .old, .all]
+        }
+    }
 }
 
 struct HistoryEntry: Codable, Identifiable {
@@ -445,6 +463,19 @@ final class Library {
     }
     /// Même filtre que queue(for:), sans tri : appelé souvent par l'accueil
     func stats(for c: Category) -> (count: Int, bytes: Int64) {
+        let match = matcher(for: c)
+        var n = 0, b: Int64 = 0
+        for it in items where decisions[it.id] == nil && !it.isProtected && match(it) { n += 1; b += it.size }
+        return (n, b)
+    }
+
+    /// Quelques éléments pour la vignette d'une catégorie (sans trier toute la galerie)
+    func sample(for c: Category, _ n: Int = 3) -> [MediaItem] {
+        let match = matcher(for: c)
+        return Array(items.lazy.filter { self.decisions[$0.id] == nil && !$0.isProtected && match($0) }.prefix(n))
+    }
+
+    func matcher(for c: Category) -> (MediaItem) -> Bool {
         let threeYears = Calendar.current.date(byAdding: .year, value: -3, to: Date()) ?? .distantPast
         let match: (MediaItem) -> Bool
         switch c {
@@ -459,9 +490,7 @@ final class Library {
         case .screenRecordings: match = { $0.isScreenRecording }
         case .old: match = { $0.date < threeYears }
         }
-        var n = 0, b: Int64 = 0
-        for it in items where decisions[it.id] == nil && !it.isProtected && match(it) { n += 1; b += it.size }
-        return (n, b)
+        return match
     }
 
     func tags(for it: MediaItem) -> [String] {
@@ -557,9 +586,9 @@ final class Library {
             ExpressGroup(id: id, title: t, subtitle: sub, symbol: sym, tint: tint, items: base.filter(f).sorted { $0.size > $1.size }, preselected: pre)
         }
         return [
-            g("dup", "Doublons exacts", "Copies identiques, l'original est gardé", "doc.on.doc.fill", .yellow, true) { self.duplicateExtras.contains($0.id) },
+            g("dup", "Doublons exacts", "Vérifiées au fichier près, une copie est gardée", "doc.on.doc.fill", .yellow, true) { self.duplicateExtras.contains($0.id) },
             g("burst", "Rafales non choisies", "Tu gardes la photo choisie de chaque rafale", "square.stack.3d.down.right.fill", .mint, true) { self.burstExtras.contains($0.id) },
-            g("shots", "Vieilles captures d'écran", "Plus d'un mois", "iphone", .blue, true) { $0.isScreenshot && $0.date < month },
+            g("shots", "Vieilles captures d'écran", "Plus d'un mois, à vérifier", "iphone", .blue, false) { $0.isScreenshot && $0.date < month },
             g("rec", "Enregistrements d'écran", "Souvent très lourds", "record.circle", .red, false) { $0.isScreenRecording },
             g("blur", "Photos floues ou ratées", "À vérifier d'un coup d'œil", "camera.aperture", .purple, false) { self.blurry.contains($0.id) && !self.duplicateExtras.contains($0.id) && !self.burstExtras.contains($0.id) },
             g("sim", "Presque identiques", "Prises à quelques secondes d'écart", "square.on.square.dashed", .cyan, false) { self.similarExtras.contains($0.id) && !self.blurry.contains($0.id) },

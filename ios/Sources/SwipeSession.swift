@@ -17,6 +17,8 @@ struct SwipeSession: View {
     @State private var showGrid = false
     @State private var gridSelection: Set<String> = []
     @State private var compressing: MediaItem?
+    @AppStorage("swipeHintSeen") private var hintSeen = 0
+    private var showHint: Bool { hintSeen < 3 && index < 2 }
 
     struct UndoStep { let index: Int; let item: MediaItem; let previous: Decision? }
 
@@ -51,7 +53,17 @@ struct SwipeSession: View {
             .frame(maxHeight: .infinity)
             buttons
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(TriTheme.background.ignoresSafeArea())
+        .overlay(alignment: .bottom) {
+            if showHint && current != nil {
+                Text("← corbeille de Tri · garder → · ↑ favori\nRien n'est supprimé avant ta confirmation.")
+                    .font(.footnote).multilineTextAlignment(.center).foregroundStyle(.triText2)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(.bottom, 118).transition(.opacity)
+                    .allowsHitTesting(false)
+            }
+        }
         .onAppear { if queue.isEmpty { queue = lib.queue(for: category) } }
         .sheet(isPresented: $showBin) { BinView() }
         .sheet(item: $detailsFor) { it in DetailsSheet(item: it).presentationDetents([.medium, .large]) }
@@ -83,17 +95,17 @@ struct SwipeSession: View {
         VStack(spacing: 10) {
             HStack {
                 Button { lib.saveState(); dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).frame(width: 36, height: 36).background(Color(white: 0.15), in: Circle())
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).frame(width: 36, height: 36).background(Color.triSurface2, in: Circle())
                 }
                 Spacer()
                 VStack(spacing: 2) {
                     Text(category.title).font(.headline)
-                    Text(current == nil ? "Terminé" : "\(Fmt.count(queue.count - index)) restants · \(Fmt.size(remainingBytes))")
+                    Text(current == nil ? "Terminé" : "\(Fmt.count(index + 1)) sur \(Fmt.count(queue.count)) · \(Fmt.size(remainingBytes)) restants")
                         .font(.caption).foregroundStyle(.secondary).contentTransition(.numericText())
                 }
                 Spacer()
                 Button { showGrid = true } label: {
-                    Image(systemName: "square.grid.3x3.fill").font(.system(size: 14, weight: .semibold)).frame(width: 36, height: 36).background(Color(white: 0.15), in: Circle())
+                    Image(systemName: "square.grid.3x3.fill").font(.system(size: 14, weight: .semibold)).frame(width: 36, height: 36).background(Color.triSurface2, in: Circle())
                 }
                 .disabled(current == nil)
                 Button { showBin = true } label: {
@@ -103,11 +115,11 @@ struct SwipeSession: View {
                     }
                     .font(.system(size: 14, weight: .semibold))
                     .padding(.horizontal, 12).frame(height: 36)
-                    .background(lib.binCount > 0 ? Color.red.opacity(0.2) : Color(white: 0.15), in: Capsule())
+                    .background(lib.binCount > 0 ? Color.red.opacity(0.2) : Color.triSurface2, in: Capsule())
                     .foregroundStyle(lib.binCount > 0 ? .red : .primary)
                 }
             }
-            ProgressView(value: Double(index), total: Double(max(queue.count, 1))).tint(.green)
+            ProgressView(value: Double(index), total: Double(max(queue.count, 1))).tint(.triAccent)
         }
         .padding(.horizontal, 16).padding(.top, 6)
     }
@@ -117,9 +129,9 @@ struct SwipeSession: View {
     private var progress: CGFloat { min(1, max(abs(offset.width), -offset.height) / 220) }
     private var stamps: some View {
         ZStack {
-            Stamp(text: "GARDER", color: .green, angle: -14).opacity(Double(max(0, min(1, offset.width / 110))))
+            Stamp(text: "GARDER", color: .triAccent, angle: -14).opacity(Double(max(0, min(1, offset.width / 110))))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(28)
-            Stamp(text: "SUPPRIMER", color: .red, angle: 14).opacity(Double(max(0, min(1, -offset.width / 110))))
+            Stamp(text: "CORBEILLE", color: .triDanger, angle: 14).opacity(Double(max(0, min(1, -offset.width / 110))))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(28)
             Stamp(text: "FAVORI", color: .yellow, angle: 0).opacity(abs(offset.width) < 70 ? Double(max(0, min(1, (-offset.height - 30) / 110))) : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 140)
@@ -169,10 +181,10 @@ struct SwipeSession: View {
 
     private var actionButtons: some View {
         HStack(spacing: 22) {
-            RoundButton(symbol: "arrow.uturn.backward", color: .white, size: 52) { undo() }.disabled(undoStack.isEmpty).opacity(undoStack.isEmpty ? 0.35 : 1)
-            RoundButton(symbol: "xmark", color: .red, size: 72) { decide(.delete) }
-            RoundButton(symbol: "star.fill", color: .yellow, size: 52) { decide(.favorite) }
-            RoundButton(symbol: "checkmark", color: .green, size: 72) { decide(.keep) }
+            RoundButton(symbol: "arrow.uturn.backward", color: .white, size: 52, label: "Annuler le dernier choix") { undo() }.disabled(undoStack.isEmpty).opacity(undoStack.isEmpty ? 0.35 : 1)
+            RoundButton(symbol: "trash", color: .triDanger, size: 72, label: "Mettre dans la corbeille de Tri") { decide(.delete) }
+            RoundButton(symbol: "star.fill", color: .yellow, size: 52, label: "Garder en favori") { decide(.favorite) }
+            RoundButton(symbol: "checkmark", color: .triAccent, size: 72, label: "Garder") { decide(.keep) }
         }
         .disabled(current == nil)
         .opacity(current == nil ? 0 : 1)
@@ -197,6 +209,7 @@ struct SwipeSession: View {
             undoStack.append(UndoStep(index: index, item: it, previous: lib.decisions[it.id]))
             if undoStack.count > 300 { undoStack.removeFirst() }
             lib.decide(it, d)
+            if index == 0 { hintSeen += 1 }
             var t = Transaction(); t.disablesAnimations = true
             withTransaction(t) { index += 1; offset = .zero }
             flying = false
@@ -232,15 +245,16 @@ struct Stamp: View {
 }
 
 struct RoundButton: View {
-    let symbol: String; let color: Color; let size: CGFloat; let action: () -> Void
+    let symbol: String; let color: Color; let size: CGFloat; var label: String = ""; let action: () -> Void
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: size * 0.38, weight: .bold)).foregroundStyle(color)
                 .frame(width: size, height: size)
-                .background(Color(white: 0.12), in: Circle())
+                .background(Color.triSurface, in: Circle())
                 .overlay(Circle().strokeBorder(.white.opacity(0.1)))
         }
         .buttonStyle(PressStyle())
+        .accessibilityLabel(label)
     }
 }
 
@@ -343,12 +357,12 @@ struct DoneView: View {
             Spacer()
             if let freed {
                 Text("🎉").font(.system(size: 70))
-                Text(Fmt.size(freed)).font(.system(size: 48, weight: .heavy, design: .rounded)).foregroundStyle(.green)
+                Text(Fmt.size(freed)).font(.system(size: 48, weight: .heavy, design: .rounded)).foregroundStyle(.triAccent)
                 Text("supprimés de ta galerie. Ils restent 30 jours dans « Supprimés récemment » : vide cet album pour récupérer la place tout de suite.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 30)
                 Button("Continuer", action: close).buttonStyle(.borderedProminent).controlSize(.large)
             } else {
-                Image(systemName: "checkmark.circle.fill").font(.system(size: 64)).foregroundStyle(.green)
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 64)).foregroundStyle(.triAccent)
                 Text("Catégorie terminée").font(.title2.bold())
                 if lib.binCount > 0 {
                     Text("\(Fmt.count(lib.binCount)) éléments dans ta corbeille").foregroundStyle(.secondary)

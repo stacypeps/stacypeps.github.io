@@ -48,6 +48,7 @@ jobs:
           shot swipe 10
           shot compress 150
           shot compressall 8
+          shot settings 6
           shot bin 10
           xcrun simctl spawn "$DEV" log show --last 10m --style compact --predicate 'process == "Tri"' 2>/dev/null | grep -iE "error|fault|crash|fatal" | tail -40 > dist/shots/log.txt || true
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i tri >> dist/shots/log.txt || true
