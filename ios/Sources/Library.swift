@@ -443,9 +443,25 @@ final class Library {
         case .all: return base
         }
     }
+    /// Même filtre que queue(for:), sans tri : appelé souvent par l'accueil
     func stats(for c: Category) -> (count: Int, bytes: Int64) {
-        let q = queue(for: c)
-        return (q.count, q.reduce(0) { $0 + $1.size })
+        let threeYears = Calendar.current.date(byAdding: .year, value: -3, to: Date()) ?? .distantPast
+        let match: (MediaItem) -> Bool
+        switch c {
+        case .heaviest, .all: match = { _ in true }
+        case .videos: match = { $0.isVideo }
+        case .duplicates: match = { self.duplicateExtras.contains($0.id) }
+        case .bursts: match = { self.burstExtras.contains($0.id) }
+        case .similar: match = { self.similarExtras.contains($0.id) }
+        case .blurry: match = { self.blurry.contains($0.id) }
+        case .screenshots: match = { $0.isScreenshot }
+        case .utility: match = { self.utility.contains($0.id) }
+        case .screenRecordings: match = { $0.isScreenRecording }
+        case .old: match = { $0.date < threeYears }
+        }
+        var n = 0, b: Int64 = 0
+        for it in items where decisions[it.id] == nil && !it.isProtected && match(it) { n += 1; b += it.size }
+        return (n, b)
     }
 
     func tags(for it: MediaItem) -> [String] {
