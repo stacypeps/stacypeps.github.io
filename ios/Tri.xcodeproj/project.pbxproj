@@ -13,8 +13,19 @@
 		4645BD1B3C73A2845ABDDDD7 /* Compress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4E1B7D410EAB781F142001 /* Compress.swift */; };
 		A94513EA68B43DECB6E68802 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0C00D0AA6191AA3F310547C7 /* Assets.xcassets */; };
 		C5F9152956C386BF1FFD906F /* BinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EDBEB5757C3508E8B127698 /* BinView.swift */; };
+		EC1CD7B3FD356789BF5E2092 /* GrantTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83B8D9C93C1F9A3E04AC926E /* GrantTests.swift */; };
 		FC0B125EEBFDA31E1C15948C /* Express.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD2B284BCA389C6F22D675F /* Express.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D5C46C12A841EC6F9B49EADB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 443E04824489DE53ED7B0045 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 055566E743C9FACE162DC99F;
+			remoteInfo = Tri;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		02BC9B5243D37401817E6604 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
@@ -22,13 +33,23 @@
 		0D02585E7290551DED65FCBA /* Tri.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Tri.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0D88D1761F21B7D9FE7A308F /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
 		5C4E1B7D410EAB781F142001 /* Compress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compress.swift; sourceTree = "<group>"; };
+		5FB9C40B96FAE6C719A14574 /* TriUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TriUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6835ED20FB6AF7DCB303C61B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		7FD2B284BCA389C6F22D675F /* Express.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Express.swift; sourceTree = "<group>"; };
+		83B8D9C93C1F9A3E04AC926E /* GrantTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrantTests.swift; sourceTree = "<group>"; };
 		8EDBEB5757C3508E8B127698 /* BinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinView.swift; sourceTree = "<group>"; };
 		D250D36590E6B9FB3307F4BF /* SwipeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeSession.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		04F89913E5D700E4CA66D38A /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				83B8D9C93C1F9A3E04AC926E /* GrantTests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
 		0DF7FEA2319A67D79E1E53F3 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
@@ -48,6 +69,7 @@
 			children = (
 				ED113705924FA54CD0B62D4E /* Resources */,
 				0DF7FEA2319A67D79E1E53F3 /* Sources */,
+				04F89913E5D700E4CA66D38A /* UITests */,
 				F3AC2C47FC9A087C394875C7 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -64,6 +86,7 @@
 			isa = PBXGroup;
 			children = (
 				0D02585E7290551DED65FCBA /* Tri.app */,
+				5FB9C40B96FAE6C719A14574 /* TriUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -89,6 +112,24 @@
 			productReference = 0D02585E7290551DED65FCBA /* Tri.app */;
 			productType = "com.apple.product-type.application";
 		};
+		76481D5F663CE50DA38E5EE9 /* TriUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DC26A77D51B058256539A079 /* Build configuration list for PBXNativeTarget "TriUITests" */;
+			buildPhases = (
+				8A2F8859DF273941246C8B58 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				83D6E2F850E0039F8C31972F /* PBXTargetDependency */,
+			);
+			name = TriUITests;
+			packageProductDependencies = (
+			);
+			productName = TriUITests;
+			productReference = 5FB9C40B96FAE6C719A14574 /* TriUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -100,6 +141,9 @@
 				TargetAttributes = {
 					055566E743C9FACE162DC99F = {
 						ProvisioningStyle = Automatic;
+					};
+					76481D5F663CE50DA38E5EE9 = {
+						TestTargetID = 055566E743C9FACE162DC99F;
 					};
 				};
 			};
@@ -118,6 +162,7 @@
 			projectRoot = "";
 			targets = (
 				055566E743C9FACE162DC99F /* Tri */,
+				76481D5F663CE50DA38E5EE9 /* TriUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -147,7 +192,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		8A2F8859DF273941246C8B58 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EC1CD7B3FD356789BF5E2092 /* GrantTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		83D6E2F850E0039F8C31972F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 055566E743C9FACE162DC99F /* Tri */;
+			targetProxy = D5C46C12A841EC6F9B49EADB /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		2B7052358A99774AF4A74DC8 /* Release */ = {
@@ -166,6 +227,40 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.stacypeps.tri;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		31413F61F6FE3F1733781C7A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.stacypeps.tri.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Tri;
+			};
+			name = Debug;
+		};
+		3CE898DCB3D607DF5342C428 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.stacypeps.tri.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Tri;
 			};
 			name = Release;
 		};
@@ -328,6 +423,15 @@
 			buildConfigurations = (
 				A06BFA91A533440758E3EF66 /* Debug */,
 				74B188D19A9148EFB17A0C1A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DC26A77D51B058256539A079 /* Build configuration list for PBXNativeTarget "TriUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				31413F61F6FE3F1733781C7A /* Debug */,
+				3CE898DCB3D607DF5342C428 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
