@@ -11,6 +11,7 @@
 		08CF0B18C5E222BF3699E683 /* SwipeSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D250D36590E6B9FB3307F4BF /* SwipeSession.swift */; };
 		340521CED8516473C8D47916 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D88D1761F21B7D9FE7A308F /* Views.swift */; };
 		4645BD1B3C73A2845ABDDDD7 /* Compress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4E1B7D410EAB781F142001 /* Compress.swift */; };
+		540F8795F6661E6FBA9BB7A2 /* Compare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B19E6A3F4A55E5DE0341FE3 /* Compare.swift */; };
 		A8B0F97E8A3D1914B47A00CE /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E67829C1A855483FB0898E /* Home.swift */; };
 		A94513EA68B43DECB6E68802 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0C00D0AA6191AA3F310547C7 /* Assets.xcassets */; };
 		C03B942387E2643F68FE9D3A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB3409428E0E0D763CF509A /* Theme.swift */; };
@@ -39,6 +40,7 @@
 		5C4E1B7D410EAB781F142001 /* Compress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compress.swift; sourceTree = "<group>"; };
 		5FB9C40B96FAE6C719A14574 /* TriUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TriUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6835ED20FB6AF7DCB303C61B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		7B19E6A3F4A55E5DE0341FE3 /* Compare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compare.swift; sourceTree = "<group>"; };
 		7FD2B284BCA389C6F22D675F /* Express.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Express.swift; sourceTree = "<group>"; };
 		83B8D9C93C1F9A3E04AC926E /* GrantTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrantTests.swift; sourceTree = "<group>"; };
 		8EDBEB5757C3508E8B127698 /* BinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinView.swift; sourceTree = "<group>"; };
@@ -58,6 +60,7 @@
 			isa = PBXGroup;
 			children = (
 				8EDBEB5757C3508E8B127698 /* BinView.swift */,
+				7B19E6A3F4A55E5DE0341FE3 /* Compare.swift */,
 				5C4E1B7D410EAB781F142001 /* Compress.swift */,
 				7FD2B284BCA389C6F22D675F /* Express.swift */,
 				56E67829C1A855483FB0898E /* Home.swift */,
@@ -190,6 +193,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C5F9152956C386BF1FFD906F /* BinView.swift in Sources */,
+				540F8795F6661E6FBA9BB7A2 /* Compare.swift in Sources */,
 				4645BD1B3C73A2845ABDDDD7 /* Compress.swift in Sources */,
 				FC0B125EEBFDA31E1C15948C /* Express.swift in Sources */,
 				A8B0F97E8A3D1914B47A00CE /* Home.swift in Sources */,
@@ -306,7 +310,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -319,7 +323,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -383,7 +387,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -402,7 +406,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
