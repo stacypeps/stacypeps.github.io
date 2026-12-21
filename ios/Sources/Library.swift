@@ -99,6 +99,17 @@ enum Category: String, CaseIterable, Identifiable {
     var needsAnalysis: Bool { self == .similar || self == .blurry || self == .utility }
 }
 
+struct ExpressGroup: Identifiable {
+    let id: String
+    let title: String
+    let subtitle: String
+    let symbol: String
+    let tint: Color
+    let items: [MediaItem]
+    let preselected: Bool
+    var bytes: Int64 { items.reduce(0) { $0 + $1.size } }
+}
+
 struct HistoryEntry: Codable, Identifiable {
     var id = UUID()
     let date: Date
@@ -384,7 +395,12 @@ final class Library {
     /// Supprime les éléments de la corbeille. iOS affiche sa propre confirmation ;
     /// les photos vont dans « Supprimés récemment » (récupérables 30 jours).
     func emptyBin() async -> (ok: Bool, bytes: Int64, count: Int) {
-        let bin = binItems
+        await delete(Set(binItems.map(\.id)))
+    }
+
+    /// Supprime pour de vrai une sélection (iOS demande confirmation).
+    func delete(_ ids: Set<String>) async -> (ok: Bool, bytes: Int64, count: Int) {
+        let bin = items.filter { ids.contains($0.id) }
         guard !bin.isEmpty else { return (false, 0, 0) }
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: bin.map(\.id), options: nil)
         do {
@@ -406,6 +422,36 @@ final class Library {
     }
 
     func resetDecisions() { decisions = [:]; saveState() }
+
+    /// Met plusieurs éléments à la corbeille d'un coup (rien n'est supprimé ici)
+    func moveToBin(_ ids: Set<String>) {
+        for id in ids { decisions[id] = .delete }
+        saveState()
+    }
+
+    // MARK: Nettoyage express
+
+    /// Groupes proposés par le nettoyage express. Les plus sûrs sont pré-cochés.
+    func expressGroups() -> [ExpressGroup] {
+        let base = items.filter { decisions[$0.id] == nil && !$0.isProtected }
+        let month = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? .distantPast
+        func g(_ id: String, _ t: String, _ sub: String, _ sym: String, _ tint: Color, _ pre: Bool, _ f: (MediaItem) -> Bool) -> ExpressGroup {
+            ExpressGroup(id: id, title: t, subtitle: sub, symbol: sym, tint: tint, items: base.filter(f).sorted { $0.size > $1.size }, preselected: pre)
+        }
+        return [
+            g("dup", "Doublons exacts", "Copies identiques, l'original est gardé", "doc.on.doc.fill", .yellow, true) { self.duplicateExtras.contains($0.id) },
+            g("burst", "Rafales non choisies", "Tu gardes la photo choisie de chaque rafale", "square.stack.3d.down.right.fill", .mint, true) { self.burstExtras.contains($0.id) },
+            g("shots", "Vieilles captures d'écran", "Plus d'un mois", "iphone", .blue, true) { $0.isScreenshot && $0.date < month },
+            g("rec", "Enregistrements d'écran", "Souvent très lourds", "record.circle", .red, false) { $0.isScreenRecording },
+            g("blur", "Photos floues ou ratées", "À vérifier d'un coup d'œil", "camera.aperture", .purple, false) { self.blurry.contains($0.id) && !self.duplicateExtras.contains($0.id) && !self.burstExtras.contains($0.id) },
+            g("sim", "Presque identiques", "Prises à quelques secondes d'écart", "square.on.square.dashed", .cyan, false) { self.similarExtras.contains($0.id) && !self.blurry.contains($0.id) },
+        ].filter { !$0.items.isEmpty }
+    }
+
+    /// Ce que le nettoyage express libère avec les choix par défaut
+    var expressDefaultBytes: Int64 {
+        expressGroups().filter(\.preselected).reduce(0) { $0 + $1.items.reduce(0) { $0 + $1.size } }
+    }
 
     // MARK: Sauvegarde
 

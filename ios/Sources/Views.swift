@@ -95,6 +95,7 @@ struct MainView: View {
     @Environment(Library.self) private var lib
     @State private var session: Category?
     @State private var showBin = false
+    @State private var showExpress = false
 
     var body: some View {
         NavigationStack {
@@ -104,16 +105,10 @@ struct MainView: View {
                         ScanningCard(progress: lib.scanProgress)
                     } else {
                         StorageHero(showBin: $showBin)
-                        Button { session = .heaviest } label: {
-                            HStack {
-                                Image(systemName: "bolt.fill")
-                                Text("Faire de la place").font(.headline)
-                                Spacer()
-                                Image(systemName: "arrow.right")
-                            }
-                            .padding(.horizontal, 20).padding(.vertical, 18)
-                            .background(LinearGradient(colors: [.green, .mint], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 18))
-                            .foregroundStyle(.black)
+                        ExpressCard { showExpress = true }
+                        HStack(spacing: 12) {
+                            QuickButton(title: "Trier en swipant", subtitle: "Les plus lourds d'abord", symbol: "hand.draw.fill", tint: .orange) { session = .heaviest }
+                            QuickButton(title: "Vidéos", subtitle: compressSubtitle, symbol: "wand.and.stars", tint: .blue) { session = .videos }
                         }
                         if lib.status == .limited { LimitedBanner() }
                         if let p = lib.analysisProgress {
@@ -156,7 +151,73 @@ struct MainView: View {
             .refreshable { await lib.scan() }
         }
         .fullScreenCover(item: $session) { c in SwipeSession(category: c) }
+        .fullScreenCover(isPresented: $showExpress) { ExpressView() }
+        .task(id: lib.items.count) {
+            // Captures automatiques pour la compilation dans le cloud
+            guard !lib.items.isEmpty, let s = ProcessInfo.processInfo.environment["TRI_SCREEN"] else { return }
+            try? await Task.sleep(for: .seconds(2))
+            switch s {
+            case "express": showExpress = true
+            case "swipe": session = .heaviest
+            case "compress": session = .videos
+            case "bin": showBin = true
+            default: break
+            }
+        }
         .sheet(isPresented: $showBin) { BinView() }
+    }
+}
+
+extension MainView {
+    var compressSubtitle: String {
+        let gain = lib.items.filter { lib.decisions[$0.id] == nil && Compressor.worthIt($0) }.reduce(Int64(0)) { $0 + $1.size - Compressor.estimate($1) }
+        return gain > 0 ? "Compresser : ≈ \(Fmt.size(gain))" : "Les plus lourdes d'abord"
+    }
+}
+
+struct ExpressCard: View {
+    @Environment(Library.self) private var lib
+    let action: () -> Void
+    @State private var shine = false
+    var body: some View {
+        let bytes = lib.expressDefaultBytes
+        Button(action: action) {
+            HStack(spacing: 16) {
+                Image(systemName: "sparkles").font(.system(size: 26, weight: .bold))
+                    .frame(width: 54, height: 54).background(.black.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
+                    .symbolEffect(.pulse, options: .repeating, value: shine)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Nettoyage express").font(.headline)
+                    Text(bytes > 0 ? "\(Fmt.size(bytes)) sans risque, en 1 toucher" : "Doublons, rafales, vieilles captures")
+                        .font(.subheadline).opacity(0.75)
+                }
+                Spacer()
+                Image(systemName: "arrow.right").font(.headline)
+            }
+            .padding(16)
+            .background(LinearGradient(colors: [.green, .mint], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 22))
+            .foregroundStyle(.black)
+            .shadow(color: .green.opacity(0.35), radius: 18, y: 8)
+        }
+        .buttonStyle(PressStyle())
+        .onAppear { shine = true }
+    }
+}
+
+struct QuickButton: View {
+    let title: String; let subtitle: String; let symbol: String; let tint: Color; let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(tint)
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 20).fill(Color(white: 0.11)))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.06)))
+        }
+        .buttonStyle(PressStyle())
     }
 }
 

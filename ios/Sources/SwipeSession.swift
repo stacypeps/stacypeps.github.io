@@ -14,6 +14,9 @@ struct SwipeSession: View {
     @State private var showBin = false
     @State private var detailsFor: MediaItem?
     @State private var lastHapticZone = 0
+    @State private var showGrid = false
+    @State private var gridSelection: Set<String> = []
+    @State private var compressing: MediaItem?
 
     struct UndoStep { let index: Int; let item: MediaItem; let previous: Decision? }
 
@@ -52,6 +55,26 @@ struct SwipeSession: View {
         .onAppear { if queue.isEmpty { queue = lib.queue(for: category) } }
         .sheet(isPresented: $showBin) { BinView() }
         .sheet(item: $detailsFor) { it in DetailsSheet(item: it).presentationDetents([.medium, .large]) }
+        .sheet(item: $compressing) { it in
+            CompressSheet(item: it, autoStart: ProcessInfo.processInfo.environment["TRI_SCREEN"] == "compress") { skipCompressed(it) }.presentationDetents([.large])
+        }
+        .sheet(isPresented: $showGrid) {
+            NavigationStack {
+                PickGridScreen(title: category.title, items: Array(queue.dropFirst(index)), selection: $gridSelection, commitTitle: "Mettre à la corbeille") {
+                    lib.moveToBin(gridSelection)
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    gridSelection = []
+                    queue = lib.queue(for: category); index = 0; undoStack = []
+                    showGrid = false
+                }
+                .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fermer") { showGrid = false } } }
+            }
+        }
+        .task {
+            if ProcessInfo.processInfo.environment["TRI_SCREEN"] == "compress", let v = queue.first(where: Compressor.worthIt) {
+                compressing = v
+            }
+        }
     }
 
     // MARK: En-tête
@@ -69,6 +92,10 @@ struct SwipeSession: View {
                         .font(.caption).foregroundStyle(.secondary).contentTransition(.numericText())
                 }
                 Spacer()
+                Button { showGrid = true } label: {
+                    Image(systemName: "square.grid.3x3.fill").font(.system(size: 14, weight: .semibold)).frame(width: 36, height: 36).background(Color(white: 0.15), in: Circle())
+                }
+                .disabled(current == nil)
                 Button { showBin = true } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "trash.fill")
@@ -125,6 +152,22 @@ struct SwipeSession: View {
     // MARK: Boutons
 
     private var buttons: some View {
+        VStack(spacing: 0) {
+            if let c = current, Compressor.worthIt(c) {
+                Button { compressing = c } label: {
+                    Label("Compresser · gagner ≈ \(Fmt.size(c.size - Compressor.estimate(c)))", systemImage: "wand.and.stars")
+                        .font(.subheadline.weight(.semibold)).padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(Color.blue.opacity(0.2), in: Capsule()).foregroundStyle(.blue)
+                }
+                .buttonStyle(PressStyle())
+                .padding(.top, 12)
+                .transition(.opacity)
+            }
+            actionButtons
+        }
+    }
+
+    private var actionButtons: some View {
         HStack(spacing: 22) {
             RoundButton(symbol: "arrow.uturn.backward", color: .white, size: 52) { undo() }.disabled(undoStack.isEmpty).opacity(undoStack.isEmpty ? 0.35 : 1)
             RoundButton(symbol: "xmark", color: .red, size: 72) { decide(.delete) }
@@ -158,6 +201,14 @@ struct SwipeSession: View {
             withTransaction(t) { index += 1; offset = .zero }
             flying = false
         }
+    }
+
+    /// Après compression, l'original est déjà dans la corbeille : on passe à la suite
+    private func skipCompressed(_ it: MediaItem) {
+        guard current?.id == it.id else { return }
+        undoStack.append(UndoStep(index: index, item: it, previous: nil))
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) { index += 1; offset = .zero }
     }
 
     private func undo() {
