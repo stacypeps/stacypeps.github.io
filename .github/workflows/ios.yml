@@ -41,8 +41,7 @@ jobs:
           xcrun simctl status_bar "$DEV" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
           xcrun simctl addmedia "$DEV" media/*
           xcrun simctl install "$DEV" ddsim/Build/Products/Debug-iphonesimulator/Tri.app
-          xcrun simctl privacy "$DEV" grant all com.stacypeps.tri || true
-          xcrun simctl privacy "$DEV" grant photos com.stacypeps.tri || true
+          (cd ios && xcodebuild test -project Tri.xcodeproj -scheme Tri -destination "id=$DEV" -derivedDataPath ../ddtest 2>&1 | grep -E "error|Test Case|TEST" | tail -15) || true
           shot() { SIMCTL_CHILD_TRI_SCREEN=$1 xcrun simctl launch --terminate-running-process "$DEV" com.stacypeps.tri; sleep $2; xcrun simctl io "$DEV" screenshot dist/shots/$1.png; }
           shot home 15
           shot express 10

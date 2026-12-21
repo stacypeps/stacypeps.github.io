@@ -36,3 +36,23 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: NO
+  TriUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: Tri
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stacypeps.tri.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Tri
+schemes:
+  Tri:
+    build:
+      targets:
+        Tri: all
+    test:
+      targets:
+        - TriUITests
