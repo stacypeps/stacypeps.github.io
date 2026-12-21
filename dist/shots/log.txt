@@ -1,40 +1,40 @@
-2026-12-21 03:51:50.330 Df Tri[17292:cc4a] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 03:51:50.330 Df Tri[17292:cc4a] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 03:51:50.742 Df Tri[17292:cc4a] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke_2: currentItem KVO: P/CU will willChange AVPlayer.currentItem
-2026-12-21 03:51:50.742 Df Tri[17292:cc4a] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: currentItem KVO: P/CU did willChange AVPlayer.currentItem
-2026-12-21 03:51:50.742 Df Tri[17292:cc4a] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: P/CU setting timeControlStatus=0, reasonForWaitingToPlay=(null)
-2026-12-21 03:51:50.742 Df Tri[17292:cc4a] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: currentItem KVO: P/CU will didChange AVPlayer.currentItem
-2026-12-21 03:51:50.743 Df Tri[17292:cc4a] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: currentItem KVO: P/CU did didChange AVPlayer.currentItem
-2026-12-21 03:51:50.956 Df Tri[17292:cdba] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> itemfig_establishStereoAudioSpatializationPreferenceForAsset: <0x103a3d600|I/BDG.01>: Stereo Spatialization allowed by default due to asset containing video.
-2026-12-21 03:51:50.965 Df Tri[17292:cdba] [com.apple.coremedia:] <<<< VMC >>>> vmc2BuildDecompressionSession: [0x103925800:P/CU:I/BDG.01.t1a] decompression session 0x600003519760 (error 0)
-2026-12-21 03:51:51.614 Df Tri[17292:cda9] [com.apple.coremedia:] <<<< VMC >>>> vmc2BuildDecompressionSession: [0x104b47a00:E/NQ.t1] decompression session 0x60000351d4a0 (error 0)
-2026-12-21 03:51:51.620 Df Tri[17292:cda9] [com.apple.coremedia:] <<<< FigExportCommmon >>>> remakerFamily_PostFailureNotificationIfError: (0x102fb0190) state started
-2026-12-21 03:52:11.591 Df Tri[17292:cdb5] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> itemfig_BossSeekDidComplete: <0x103a3d600|I/BDG.01> posting SeekDidComplete (seekID 1, seekError 0)
-2026-12-21 03:52:31.661 Df Tri[17292:cdb5] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> itemfig_BossSeekDidComplete: <0x103a3d600|I/BDG.01> posting SeekDidComplete (seekID 2, seekError 0)
-2026-12-21 03:52:51.758 Df Tri[17292:e3cd] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> itemfig_BossSeekDidComplete: <0x103a3d600|I/BDG.01> posting SeekDidComplete (seekID 3, seekError 0)
-2026-12-21 03:53:00.528 Df Tri[20213:e71d] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
-2026-12-21 03:53:00.625 Df Tri[20213:e70f] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
-2026-12-21 03:53:00.626 Df Tri[20213:e70f] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
-2026-12-21 03:53:00.627 Df Tri[20213:e70f] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
-2026-12-21 03:53:00.628 Df Tri[20213:e70f] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
-2026-12-21 03:53:00.751 Df Tri[20213:e70f] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
-2026-12-21 03:53:00.775 Df Tri[20213:e70f] [com.apple.BacklightServices:scenes] 0x600000c0c7b0 setDelegate:<0x600000c03ea0 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:com.stacypeps.tri-default
-2026-12-21 03:53:00.778 Df Tri[20213:e70f] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
-2026-12-21 03:53:00.778 Df Tri[20213:e70f] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x105a0cc80; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
-2026-12-21 03:53:00.778 Df Tri[20213:e70f] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x105a0cc80; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
-2026-12-21 03:53:00.778 Df Tri[20213:e70f] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
-2026-12-21 03:53:00.867 Df Tri[20213:e70f] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x105a0e200; contextId: 0xD8F89029; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
-2026-12-21 03:53:00.872 Df Tri[20213:e71d] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x600002610ba0; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default; status: ancestor> was:target
-2026-12-21 03:53:00.874 Df Tri[20213:e70f] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 12E975D1-71AC-47E1-8E58-389613E298B0
-2026-12-21 03:53:01.481 Df Tri[20213:e70f] [PrototypeTools:domain] Not observing PTDefaults on customer install.
-2026-12-21 03:53:01.545 Df Tri[20213:e70f] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [6F3EA0AA-05E1-48D3-80B2-644B7FA2D91B] (reporting strategy default)>
-2026-12-21 03:53:01.545 Df Tri[20213:e70f] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [D6C63099-8EF1-485E-A6D2-B30957AFFB4C] (reporting strategy default)>
-2026-12-21 03:53:01.545 Df Tri[20213:e70f] [com.apple.network:activity] Set activity <nw_activity 50:1 [6F3EA0AA-05E1-48D3-80B2-644B7FA2D91B] (reporting strategy default)> as the global parent
-2026-12-21 03:53:01.555 Df Tri[20213:e70f] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x105a0cc80; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
-2026-12-21 03:53:01.775 Df Tri[20213:e70f] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 12E975D1-71AC-47E1-8E58-389613E298B0
-2026-12-21 03:53:01.777 Df Tri[20213:e70f] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 12E975D1-71AC-47E1-8E58-389613E298B0
-2026-12-21 03:53:01.849 Df Tri[20213:e70f] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 03:53:01.849 Df Tri[20213:e70f] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 03:53:01.929 Df Tri[20213:e70f] [com.apple.network:activity] <nw_activity 50:1 [6F3EA0AA-05E1-48D3-80B2-644B7FA2D91B] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 2209ms
-2026-12-21 03:53:01.929 Df Tri[20213:e70f] [com.apple.network:activity] <nw_activity 50:2 [D6C63099-8EF1-485E-A6D2-B30957AFFB4C] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 2208ms
-2026-12-21 03:53:01.929 Df Tri[20213:e70f] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [6F3EA0AA-05E1-48D3-80B2-644B7FA2D91B] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-21 09:52:44.675 Df Tri[23304:10a6a] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-21 09:52:44.750 Df Tri[23304:10a6a] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x10200d540; contextId: 0x77C6A60F; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
+2026-12-21 09:52:44.752 Df Tri[23304:10a8b] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x600002605da0; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default; status: ancestor> was:target
+2026-12-21 09:52:44.755 Df Tri[23304:10a6a] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 721C4ABB-0F4B-4375-B4EB-78D5C0C37A51
+2026-12-21 09:52:45.426 Df Tri[23304:10a6a] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-21 09:52:45.481 Df Tri[23304:10a6a] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [4F0C706C-A765-4FB3-BFE8-928958448D75] (reporting strategy default)>
+2026-12-21 09:52:45.482 Df Tri[23304:10a6a] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [B7FC8B07-210A-418A-8C6A-DAFF7FF26AAB] (reporting strategy default)>
+2026-12-21 09:52:45.482 Df Tri[23304:10a6a] [com.apple.network:activity] Set activity <nw_activity 50:1 [4F0C706C-A765-4FB3-BFE8-928958448D75] (reporting strategy default)> as the global parent
+2026-12-21 09:52:45.510 Df Tri[23304:10a6a] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x10120bc90; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
+2026-12-21 09:52:45.706 Df Tri[23304:10a6a] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 721C4ABB-0F4B-4375-B4EB-78D5C0C37A51
+2026-12-21 09:52:45.709 Df Tri[23304:10a6a] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 721C4ABB-0F4B-4375-B4EB-78D5C0C37A51
+2026-12-21 09:52:45.841 Df Tri[23304:10a6a] [com.apple.network:activity] <nw_activity 50:1 [4F0C706C-A765-4FB3-BFE8-928958448D75] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 2597ms
+2026-12-21 09:52:45.841 Df Tri[23304:10a6a] [com.apple.network:activity] <nw_activity 50:2 [B7FC8B07-210A-418A-8C6A-DAFF7FF26AAB] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 2597ms
+2026-12-21 09:52:45.841 Df Tri[23304:10a6a] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [4F0C706C-A765-4FB3-BFE8-928958448D75] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-21 09:52:57.935 Df Tri[23637:10e0c] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-21 09:52:58.029 Df Tri[23637:10df4] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-21 09:52:58.029 Df Tri[23637:10df4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-21 09:52:58.029 Df Tri[23637:10df4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-21 09:52:58.029 Df Tri[23637:10df4] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-21 09:52:58.049 Df Tri[23637:10df4] [com.apple.BacklightServices:scenes] 0x600000c07e10 setDelegate:<0x600000c07e40 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:com.stacypeps.tri-default
+2026-12-21 09:52:58.051 Df Tri[23637:10df4] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-21 09:52:58.053 Df Tri[23637:10df4] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
+2026-12-21 09:52:58.053 Df Tri[23637:10df4] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x101609e00; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
+2026-12-21 09:52:58.053 Df Tri[23637:10df4] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x101609e00; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
+2026-12-21 09:52:58.053 Df Tri[23637:10df4] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-21 09:52:58.140 Df Tri[23637:10df4] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x10100bed0; contextId: 0x20F67C03; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
+2026-12-21 09:52:58.145 Df Tri[23637:10df4] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 721C4ABB-0F4B-4375-B4EB-78D5C0C37A51
+2026-12-21 09:52:58.147 Df Tri[23637:10e01] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x600002604f00; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default; status: ancestor> was:target
+2026-12-21 09:52:58.587 Df Tri[23637:10df4] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-21 09:52:58.666 Df Tri[23637:10df4] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [9AAD77AB-1DA8-4B28-AEA4-0A3FE2E14500] (reporting strategy default)>
+2026-12-21 09:52:58.666 Df Tri[23637:10df4] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [C15B0920-DFAB-4CD0-8280-5F00D2EA36B1] (reporting strategy default)>
+2026-12-21 09:52:58.666 Df Tri[23637:10df4] [com.apple.network:activity] Set activity <nw_activity 50:1 [9AAD77AB-1DA8-4B28-AEA4-0A3FE2E14500] (reporting strategy default)> as the global parent
+2026-12-21 09:52:58.674 Df Tri[23637:10df4] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x101609e00; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
+2026-12-21 09:52:58.797 Df Tri[23637:10df4] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 721C4ABB-0F4B-4375-B4EB-78D5C0C37A51
+2026-12-21 09:52:58.843 Df Tri[23637:10df4] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 721C4ABB-0F4B-4375-B4EB-78D5C0C37A51
+2026-12-21 09:52:59.008 Df Tri[23637:10df4] [com.apple.network:activity] <nw_activity 50:1 [9AAD77AB-1DA8-4B28-AEA4-0A3FE2E14500] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1730ms
+2026-12-21 09:52:59.008 Df Tri[23637:10df4] [com.apple.network:activity] <nw_activity 50:2 [C15B0920-DFAB-4CD0-8280-5F00D2EA36B1] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1730ms
+2026-12-21 09:52:59.008 Df Tri[23637:10df4] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [9AAD77AB-1DA8-4B28-AEA4-0A3FE2E14500] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-21 09:53:01.149 Df Tri[23637:10df4] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-21 09:53:01.150 Df Tri[23637:10df4] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
