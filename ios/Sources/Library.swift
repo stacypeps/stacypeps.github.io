@@ -161,6 +161,8 @@ final class Library {
 
     // Résultats de détection
     var duplicateExtras: Set<String> = []
+    var similarGroups: [[MediaItem]] = []
+    var burstGroups: [[MediaItem]] = []
     var duplicateOriginal: [String: String] = [:]
     var burstExtras: Set<String> = []
     var similarExtras: Set<String> = []
@@ -236,6 +238,10 @@ final class Library {
                 if let c = cache[a.localIdentifier], c.mod == mod {
                     info = c
                 } else {
+                    // Taille = somme des ressources originales (photo, vidéo de la Live Photo, version modifiée).
+                    // PhotoKit n'expose pas de propriété publique pour la taille : on lit « fileSize » (KVC),
+                    // méthode largement utilisée ; si elle manque, la taille vaut 0 = inconnue (jamais classée doublon).
+                    // C'est une estimation : iOS peut garder des versions optimisées ou des caches en plus.
                     let res = PHAssetResource.assetResources(for: a)
                     var size: Int64 = 0
                     for r in res {
@@ -315,6 +321,7 @@ final class Library {
             for x in g where !keep.contains(x.id) { be.insert(x.id) }
         }
         burstExtras = be
+        burstGroups = bursts.values.filter { $0.count > 1 }.map { $0.sorted { $0.date < $1.date } }.sorted { $0[0].date > $1[0].date }
     }
 
     // MARK: Analyse d'image (en arrière-plan)
@@ -380,6 +387,19 @@ final class Library {
             if r.similarToPrevious && !duplicateExtras.contains(it.id) && !burstExtras.contains(it.id) { s.insert(it.id) }
         }
         blurry = b; utility = u; similarExtras = s
+        // Groupes de photos similaires : suites de photos proches dans le temps et visuellement
+        let photos = items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }
+        var groups: [[MediaItem]] = [], cur: [MediaItem] = []
+        for p in photos {
+            if let r = analysisCache[p.id], r.similarToPrevious, !cur.isEmpty, !burstExtras.contains(p.id), !duplicateExtras.contains(p.id) {
+                cur.append(p)
+            } else {
+                if cur.count > 1 { groups.append(cur) }
+                cur = [p]
+            }
+        }
+        if cur.count > 1 { groups.append(cur) }
+        similarGroups = groups.reversed()
     }
 
     private func startAnalysis() {
@@ -566,6 +586,19 @@ final class Library {
     var compressible: [MediaItem] {
         items.filter { decisions[$0.id] == nil && Compressor.worthIt($0) }
             .sorted { ($0.size - Compressor.estimate($0)) > ($1.size - Compressor.estimate($1)) }
+    }
+
+    /// Groupes à comparer, sans ceux déjà entièrement triés
+    func compareGroups(for c: Category) -> [[MediaItem]] {
+        let src = c == .bursts ? burstGroups : similarGroups
+        return src.filter { g in g.contains { decisions[$0.id] == nil && !$0.isProtected } }
+    }
+
+    /// Note de qualité pour suggérer la meilleure photo (aide, pas un verdict)
+    func qualityScore(_ it: MediaItem) -> Float? {
+        guard let r = analysisCache[it.id] else { return nil }
+        if let q = r.quality { return q }
+        return min(r.blur / 1000, 1)
     }
 
     func resetDecisions() { decisions = [:]; saveState() }

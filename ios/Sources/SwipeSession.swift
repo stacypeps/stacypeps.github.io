@@ -54,13 +54,13 @@ struct SwipeSession: View {
             buttons
         }
         .background(TriTheme.background.ignoresSafeArea())
-        .overlay(alignment: .bottom) {
+        .overlay(alignment: .top) {
             if showHint && current != nil {
                 Text("← corbeille de Tri · garder → · ↑ favori\nRien n'est supprimé avant ta confirmation.")
                     .font(.footnote).multilineTextAlignment(.center).foregroundStyle(.triText2)
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(.ultraThinMaterial, in: Capsule())
-                    .padding(.bottom, 118).transition(.opacity)
+                    .padding(.top, 150).transition(.opacity)
                     .allowsHitTesting(false)
             }
         }

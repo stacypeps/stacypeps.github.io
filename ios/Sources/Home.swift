@@ -91,6 +91,7 @@ struct MainView: View {
     @State private var showExpress = false
     @State private var showCompress = false
     @State private var showSettings = false
+    @State private var compare: Category?
 
     var body: some View {
         NavigationStack {
@@ -144,6 +145,7 @@ struct MainView: View {
         }
         .fullScreenCover(item: $session) { c in SwipeSession(category: c) }
         .fullScreenCover(isPresented: $showExpress) { ExpressView() }
+        .fullScreenCover(item: $compare) { c in CompareView(category: c) }
         .fullScreenCover(isPresented: $showCompress) { CompressAllView() }
         .sheet(isPresented: $showBin) { BinView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
@@ -158,13 +160,16 @@ struct MainView: View {
             case "bin": showBin = true
             case "compressall": showCompress = true
             case "settings": showSettings = true
+            case "compare": compare = lib.compareGroups(for: .bursts).isEmpty ? .similar : .bursts
             default: break
             }
         }
     }
 
     private func open(_ c: Category) {
-        if c == .videos, !lib.compressible.isEmpty { showCompress = true } else { session = c }
+        if c == .videos, !lib.compressible.isEmpty { showCompress = true }
+        else if (c == .similar || c == .bursts), !lib.compareGroups(for: c).isEmpty { compare = c }
+        else { session = c }
     }
 }
 

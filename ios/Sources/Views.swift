@@ -38,12 +38,23 @@ struct RootView: View {
 
 // MARK: - Images de la galerie
 
+/// Petit cache mémoire des miniatures (vidé automatiquement par iOS si la mémoire manque)
+enum ThumbCache {
+    static let shared: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 600
+        c.totalCostLimit = 80 * 1024 * 1024
+        return c
+    }()
+}
+
 struct AssetImage: View {
     let asset: PHAsset
     var target: CGSize
     var fill = true
     @State private var image: UIImage?
     @State private var requestID: PHImageRequestID?
+    private var key: NSString { "\(asset.localIdentifier)|\(Int(target.width))x\(Int(target.height))|\(fill)" as NSString }
     var body: some View {
         ZStack {
             Color(white: 0.08)
@@ -54,16 +65,28 @@ struct AssetImage: View {
             }
         }
         .onAppear(perform: load)
-        .onDisappear { if let r = requestID { PHImageManager.default().cancelImageRequest(r) } }
+        .onDisappear {
+            if let r = requestID { PHImageManager.default().cancelImageRequest(r); requestID = nil }
+        }
+        .accessibilityHidden(true)
     }
     private func load() {
+        if let cached = ThumbCache.shared.object(forKey: key) { image = cached; return }
         let o = PHImageRequestOptions()
         o.deliveryMode = .opportunistic
-        o.isNetworkAccessAllowed = true
+        // Petites miniatures : pas de téléchargement iCloud ; grandes images : autorisé
+        o.isNetworkAccessAllowed = target.width > 200
         o.resizeMode = .fast
         let scale = UIScreen.main.scale
-        requestID = PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: target.width * scale, height: target.height * scale), contentMode: fill ? .aspectFill : .aspectFit, options: o) { img, _ in
-            if let img { image = img }
+        let px = CGSize(width: target.width * scale, height: target.height * scale)
+        let k = key
+        requestID = PHImageManager.default().requestImage(for: asset, targetSize: px, contentMode: fill ? .aspectFill : .aspectFit, options: o) { img, info in
+            guard let img else { return }
+            image = img
+            let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
+            if !degraded {
+                ThumbCache.shared.setObject(img, forKey: k, cost: Int(img.size.width * img.size.height * img.scale * img.scale * 4))
+            }
         }
     }
 }

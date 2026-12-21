@@ -5,44 +5,95 @@ import AVFoundation
 // MARK: - Compression vidéo (100 % sur l'iPhone)
 
 enum CompressError: LocalizedError {
-    case load, export(String), notWorth, save
+    case load, export(String), notWorth, save, cancelled
     var errorDescription: String? {
         switch self {
         case .load: return "Impossible de lire cette vidéo (elle est peut-être seulement sur iCloud et le réseau est coupé)."
         case .export(let m): return "La compression a échoué : \(m)"
         case .notWorth: return "Cette vidéo est déjà bien compressée : on ne gagnerait presque rien. Elle n'a pas été modifiée."
-        case .save: return "Impossible d'enregistrer la vidéo compressée."
+        case .save: return "Impossible d'enregistrer la vidéo compressée. L'original n'a pas été touché."
+        case .cancelled: return "Compression annulée. L'original n'a pas été touché."
         }
     }
 }
 
+/// Qualité de sortie choisie par l'utilisateur (mémorisée)
+enum CompressQuality: String, CaseIterable, Identifiable {
+    case hd720, fullHD, original
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .hd720: return "720p"
+        case .fullHD: return "1080p"
+        case .original: return "Origine"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .hd720: return "Le plus léger. Correct sur téléphone, moins net sur grand écran."
+        case .fullHD: return "Conseillé : parfait sur téléphone, Insta et TikTok, beaucoup plus léger."
+        case .original: return "Garde la résolution (ex. 4K) avec un codage plus efficace. Gain plus faible."
+        }
+    }
+    var presets: [String] {
+        switch self {
+        case .hd720: return [AVAssetExportPreset1280x720]
+        case .fullHD: return [AVAssetExportPresetHEVC1920x1080, AVAssetExportPreset1920x1080]
+        case .original: return [AVAssetExportPresetHEVCHighestQuality, AVAssetExportPresetHighestQuality]
+        }
+    }
+    /// Débit moyen visé (vidéo + son), d'après la taille de la vidéo source
+    func bitrate(longSide: Int) -> Double {
+        switch self {
+        case .hd720: return longSide >= 1200 ? 4_000_000 : 2_500_000
+        case .fullHD: return longSide >= 1900 ? 7_500_000 : longSide >= 1200 ? 4_500_000 : 2_500_000
+        case .original: return longSide >= 3000 ? 22_000_000 : longSide >= 1900 ? 8_000_000 : 3_000_000
+        }
+    }
+    static var current: CompressQuality {
+        CompressQuality(rawValue: UserDefaults.standard.string(forKey: "compressQuality") ?? "") ?? .fullHD
+    }
+}
+
+/// Permet d'arrêter proprement une compression en cours
+final class CompressCanceller: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _cancelled = false
+    private weak var session: AVAssetExportSession?
+    var cancelled: Bool { lock.lock(); defer { lock.unlock() }; return _cancelled }
+    func attach(_ s: AVAssetExportSession) { lock.lock(); session = s; let c = _cancelled; lock.unlock(); if c { s.cancelExport() } }
+    func cancel() { lock.lock(); _cancelled = true; let s = session; lock.unlock(); s?.cancelExport() }
+}
+
 enum Compressor {
-    /// Une vidéo vaut la peine d'être compressée si on gagne au moins ~40 Mo
+    /// Vidéos créées par Tri (pas de double compression)
     nonisolated(unsafe) static var done: Set<String> = []
+    /// Une vidéo vaut la peine d'être compressée si on gagne au moins ~40 Mo. Jamais les favoris.
     static func worthIt(_ it: MediaItem) -> Bool { !done.contains(it.id) && !it.isProtected && it.isVideo && it.duration > 3 && it.size - estimate(it) > 40_000_000 }
 
-    /// Débit visé en Full HD HEVC (~ 7 Mbit/s vidéo + son)
-    static func estimate(_ it: MediaItem) -> Int64 {
+    /// Estimation (pas une mesure) de la taille après compression
+    static func estimate(_ it: MediaItem, quality: CompressQuality = .current) -> Int64 {
         let long = max(it.asset.pixelWidth, it.asset.pixelHeight)
-        let bps: Double = long >= 1900 ? 7_500_000 : long >= 1200 ? 4_500_000 : 2_500_000
-        let est = Int64(it.duration * bps / 8)
-        return min(est, Int64(Double(it.size) * 0.9))
+        let est = Int64(it.duration * quality.bitrate(longSide: long) / 8)
+        return max(0, min(est, Int64(Double(it.size) * 0.9)))
     }
 
-    static func preset(for asset: AVAsset) async -> String {
-        let presets = await withCheckedContinuation { (c: CheckedContinuation<[String], Never>) in
-            AVAssetExportSession.determineCompatibility(ofExportPreset: AVAssetExportPresetHEVC1920x1080, with: asset, outputFileType: .mov) { ok in
-                c.resume(returning: ok ? [AVAssetExportPresetHEVC1920x1080] : [])
+    static func preset(for asset: AVAsset, quality: CompressQuality) async -> String {
+        for p in quality.presets {
+            let ok = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+                AVAssetExportSession.determineCompatibility(ofExportPreset: p, with: asset, outputFileType: .mov) { c.resume(returning: $0) }
             }
+            if ok { return p }
         }
-        return presets.first ?? AVAssetExportPreset1920x1080
+        return quality.presets.last ?? AVAssetExportPreset1920x1080
     }
 
-    /// Compresse la vidéo, enregistre la copie dans Photos (même date, même lieu) et renvoie sa taille.
-    /// L'original n'est pas touché : c'est à l'utilisateur de le mettre à la corbeille.
     final class IdBox: @unchecked Sendable { var id: String? }
 
-    static func compress(_ it: MediaItem, progress: @escaping @MainActor (Double) -> Void) async throws -> (size: Int64, newId: String?) {
+    /// Compresse la vidéo, enregistre la copie dans Photos (même date, même lieu) et renvoie sa taille réelle.
+    /// L'original n'est pas touché : c'est à l'utilisateur de le mettre à la corbeille.
+    static func compress(_ it: MediaItem, quality: CompressQuality = .current, canceller: CompressCanceller? = nil,
+                         progress: @escaping @MainActor (Double) -> Void) async throws -> (size: Int64, newId: String?) {
         let opts = PHVideoRequestOptions()
         opts.isNetworkAccessAllowed = true
         opts.deliveryMode = .highQualityFormat
@@ -52,12 +103,15 @@ enum Compressor {
                 if let a { c.resume(returning: a) } else { c.resume(throwing: CompressError.load) }
             }
         }
-        let presetName = await preset(for: source)
+        if canceller?.cancelled == true { throw CompressError.cancelled }
+        let presetName = await preset(for: source, quality: quality)
         guard let ex = AVAssetExportSession(asset: source, presetName: presetName) else { throw CompressError.export("préréglage indisponible") }
         let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
+        defer { try? FileManager.default.removeItem(at: out) }   // fichier temporaire toujours nettoyé
         ex.outputURL = out
         ex.outputFileType = .mov
         ex.shouldOptimizeForNetworkUse = false
+        canceller?.attach(ex)
 
         let poll = Task { @MainActor in
             while !Task.isCancelled {
@@ -67,22 +121,19 @@ enum Compressor {
         }
         await ex.export()
         poll.cancel()
-        guard ex.status == .completed else {
-            try? FileManager.default.removeItem(at: out)
+        if ex.status == .cancelled || canceller?.cancelled == true { throw CompressError.cancelled }
+        guard ex.status == .completed, FileManager.default.fileExists(atPath: out.path) else {
             throw CompressError.export(ex.error?.localizedDescription ?? "inconnue")
         }
         let newSize = ((try? FileManager.default.attributesOfItem(atPath: out.path)[.size]) as? NSNumber)?.int64Value ?? 0
-        guard newSize > 0, Double(newSize) < Double(it.size) * 0.85 else {
-            try? FileManager.default.removeItem(at: out)
-            throw CompressError.notWorth
-        }
+        guard newSize > 0, Double(newSize) < Double(it.size) * 0.85 else { throw CompressError.notWorth }
         let original = it.asset
         let box = IdBox()
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 let r = PHAssetCreationRequest.forAsset()
                 let o = PHAssetResourceCreationOptions()
-                o.shouldMoveFile = true
+                o.shouldMoveFile = false   // copie : le fichier temporaire est supprimé par le defer
                 r.addResource(with: .video, fileURL: out, options: o)
                 r.creationDate = original.creationDate
                 r.location = original.location
@@ -90,11 +141,12 @@ enum Compressor {
                 box.id = r.placeholderForCreatedAsset?.localIdentifier
             }
         } catch {
-            try? FileManager.default.removeItem(at: out)
             throw CompressError.save
         }
+        // On ne valide que si la copie existe vraiment dans Photos
+        guard let newId = box.id, PHAsset.fetchAssets(withLocalIdentifiers: [newId], options: nil).count == 1 else { throw CompressError.save }
         await progress(1)
-        return (newSize, box.id)
+        return (newSize, newId)
     }
 }
 
@@ -109,6 +161,9 @@ struct CompressSheet: View {
     @State private var running = false
     @State private var result: Int64?
     @State private var error: String?
+    @State private var canceller: CompressCanceller?
+    @AppStorage("compressQuality") private var qualityRaw = CompressQuality.fullHD.rawValue
+    private var quality: CompressQuality { CompressQuality(rawValue: qualityRaw) ?? .fullHD }
 
     var body: some View {
         VStack(spacing: 20) {
@@ -138,12 +193,15 @@ struct CompressSheet: View {
                     HStack(spacing: 10) {
                         Text(Fmt.size(item.size))
                         Image(systemName: "arrow.right").foregroundStyle(.secondary)
-                        Text("≈ \(Fmt.size(Compressor.estimate(item)))").foregroundStyle(.triAccent)
+                        Text("≈ \(Fmt.size(Compressor.estimate(item, quality: quality)))").foregroundStyle(.triAccent)
+                            .contentTransition(.numericText())
                     }
                     .font(.headline)
+                    Text("\(item.resolution) · taille finale estimée").font(.caption).foregroundStyle(.triText2)
                 }
-                Text("Qualité Full HD 1080p : parfaite sur téléphone, et beaucoup plus légère. L'original va dans ta corbeille, tu décides ensuite.")
-                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
+                QualityPicker(qualityRaw: $qualityRaw).disabled(running).padding(.horizontal, 24)
+                Text("L'original va dans ta corbeille seulement une fois la copie enregistrée. Tu décides ensuite.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
                 if let error {
                     Text(error).font(.footnote).foregroundStyle(.orange).multilineTextAlignment(.center).padding(.horizontal, 24)
                 }
@@ -152,8 +210,9 @@ struct CompressSheet: View {
                     VStack(spacing: 8) {
                         ProgressView(value: progress).tint(.triAccent)
                         Text("Compression… \(Int(progress * 100)) % — garde l'app ouverte").font(.footnote).foregroundStyle(.secondary)
+                        Button("Annuler", role: .cancel) { canceller?.cancel() }.padding(.top, 6)
                     }
-                    .padding(.horizontal, 24).padding(.bottom, 30)
+                    .padding(.horizontal, 24).padding(.bottom, 24)
                 } else {
                     bigButton("Compresser", color: .triAccent, fg: .black) { start() }
                 }
@@ -176,13 +235,17 @@ struct CompressSheet: View {
         running = true; error = nil; progress = 0
         let previousIdle = UIApplication.shared.isIdleTimerDisabled
         UIApplication.shared.isIdleTimerDisabled = true
+        let c = CompressCanceller()
+        canceller = c
+        let q = quality
         Task {
             defer {
                 running = false
+                canceller = nil
                 UIApplication.shared.isIdleTimerDisabled = previousIdle
             }
             do {
-                let r = try await Compressor.compress(item) { p in progress = p }
+                let r = try await Compressor.compress(item, quality: q, canceller: c) { p in progress = p }
                 let size = r.size
                 lib.markCompressed(r.newId)
                 lib.decide(item, .delete)
@@ -192,6 +255,20 @@ struct CompressSheet: View {
                 self.error = error.localizedDescription
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             }
+        }
+    }
+}
+
+struct QualityPicker: View {
+    @Binding var qualityRaw: String
+    var body: some View {
+        let q = CompressQuality(rawValue: qualityRaw) ?? .fullHD
+        VStack(spacing: 8) {
+            Picker("Qualité", selection: $qualityRaw) {
+                ForEach(CompressQuality.allCases) { Text($0.title).tag($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            Text(q.detail).font(.caption).foregroundStyle(.triText2).multilineTextAlignment(.center)
         }
     }
 }
@@ -212,11 +289,14 @@ struct CompressAllView: View {
     @State private var failures = 0
     @State private var finished = false
     @State private var stop = false
+    @State private var canceller: CompressCanceller?
+    @AppStorage("compressQuality") private var qualityRaw = CompressQuality.fullHD.rawValue
+    private var quality: CompressQuality { CompressQuality(rawValue: qualityRaw) ?? .fullHD }
     @State private var deleting = false
     @State private var freed: Int64?
 
     private var gain: Int64 {
-        videos.filter { selection.contains($0.id) }.reduce(0) { $0 + $1.size - Compressor.estimate($1) }
+        videos.filter { selection.contains($0.id) }.reduce(0) { $0 + max(0, $1.size - Compressor.estimate($1, quality: quality)) }
     }
 
     var body: some View {
@@ -256,7 +336,8 @@ struct CompressAllView: View {
                     Text("≈ \(Fmt.size(gain))").font(.system(size: 46, weight: .heavy, design: .rounded))
                         .foregroundStyle(LinearGradient(colors: [.blue, .cyan], startPoint: .leading, endPoint: .trailing))
                         .contentTransition(.numericText()).animation(.snappy, value: gain)
-                    Text("à gagner en compressant \(Fmt.count(selection.count)) vidéos en Full HD").font(.subheadline).foregroundStyle(.secondary)
+                    Text("gain estimé en compressant \(Fmt.count(selection.count)) vidéos").font(.subheadline).foregroundStyle(.secondary)
+                    QualityPicker(qualityRaw: $qualityRaw).padding(.horizontal, 20).padding(.top, 8)
                     Text("Full HD : parfait pour Insta, TikTok et ton écran. Même date, même lieu. Tes favoris ⭐ ne sont jamais compressés. Les originaux vont dans ta corbeille, c'est toi qui les supprimes à la fin.")
                         .font(.footnote).foregroundStyle(.tertiary).multilineTextAlignment(.center).padding(.horizontal, 24).padding(.top, 2)
                 }
@@ -274,7 +355,7 @@ struct CompressAllView: View {
                                 .opacity(on ? 1 : 0.45)
                                 .overlay(alignment: .bottomLeading) {
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text("\(Fmt.size(v.size)) → \(Fmt.size(Compressor.estimate(v)))").font(.caption2.bold())
+                                        Text("\(Fmt.size(v.size)) → ≈\(Fmt.size(Compressor.estimate(v, quality: quality)))").font(.caption2.bold())
                                         Text(Fmt.duration(v.duration)).font(.caption2)
                                     }
                                     .padding(6).frame(maxWidth: .infinity, alignment: .leading)
@@ -333,7 +414,11 @@ struct CompressAllView: View {
                     Button("Fermer") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.large).padding(.bottom, 30)
                 }
             } else {
-                Button("Arrêter après cette vidéo") { stop = true }.disabled(stop).padding(.bottom, 30)
+                VStack(spacing: 10) {
+                    Button("Arrêter après cette vidéo") { stop = true }.disabled(stop)
+                    Button("Annuler maintenant", role: .destructive) { stop = true; canceller?.cancel() }
+                }
+                .padding(.bottom, 30)
             }
         }
         .padding(.horizontal, 16)
@@ -352,15 +437,20 @@ struct CompressAllView: View {
             if stop { break }
             current = i; currentProgress = 0
             do {
-                let r = try await Compressor.compress(v) { p in currentProgress = p }
+                let c = CompressCanceller()
+                canceller = c
+                let r = try await Compressor.compress(v, quality: quality, canceller: c) { p in currentProgress = p }
                 lib.markCompressed(r.newId)
                 lib.decide(v, .delete)
                 originals.insert(v.id)
                 withAnimation { saved += v.size - r.size }
+            } catch CompressError.cancelled {
+                break
             } catch {
                 failures += 1
             }
         }
+        canceller = nil
         running = false
         withAnimation { finished = true }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
