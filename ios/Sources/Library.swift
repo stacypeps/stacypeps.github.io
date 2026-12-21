@@ -130,6 +130,8 @@ final class Library {
     var decisions: [String: Decision] = [:]
     var freedTotal: Int64 = 0
     var history: [HistoryEntry] = []
+    /// Vidéos créées par la compression : on ne les propose plus
+    var compressedIds: Set<String> = [] { didSet { Compressor.done = compressedIds } }
 
     // Résultats de détection
     var duplicateExtras: Set<String> = []
@@ -421,6 +423,16 @@ final class Library {
         return (true, bytes, bin.count)
     }
 
+    func markCompressed(_ newId: String?) {
+        if let newId { compressedIds.insert(newId); saveState() }
+    }
+
+    /// Vidéos qui valent la peine d'être compressées, les plus rentables d'abord
+    var compressible: [MediaItem] {
+        items.filter { decisions[$0.id] == nil && Compressor.worthIt($0) }
+            .sorted { ($0.size - Compressor.estimate($0)) > ($1.size - Compressor.estimate($1)) }
+    }
+
     func resetDecisions() { decisions = [:]; saveState() }
 
     /// Met plusieurs éléments à la corbeille d'un coup (rien n'est supprimé ici)
@@ -465,11 +477,11 @@ final class Library {
         }
     }
     func saveState() {
-        Store.save(SavedState(decisions: decisions, freedTotal: freedTotal, history: history), "state.json")
+        Store.save(SavedState(decisions: decisions, freedTotal: freedTotal, history: history, compressed: Array(compressedIds)), "state.json")
     }
     private func loadState() {
         if let s = Store.load(SavedState.self, "state.json") {
-            decisions = s.decisions; freedTotal = s.freedTotal; history = s.history
+            decisions = s.decisions; freedTotal = s.freedTotal; history = s.history; compressedIds = Set(s.compressed ?? [])
         }
     }
 }
@@ -489,7 +501,7 @@ struct AnalysisResult: Codable {
         return blur < Analyzer.blurThreshold
     }
 }
-struct SavedState: Codable { let decisions: [String: Decision]; let freedTotal: Int64; let history: [HistoryEntry] }
+struct SavedState: Codable { let decisions: [String: Decision]; let freedTotal: Int64; let history: [HistoryEntry]; var compressed: [String]? = nil }
 
 enum Store {
     static var dir: URL {

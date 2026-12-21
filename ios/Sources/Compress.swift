@@ -18,7 +18,8 @@ enum CompressError: LocalizedError {
 
 enum Compressor {
     /// Une vidéo vaut la peine d'être compressée si on gagne au moins ~40 Mo
-    static func worthIt(_ it: MediaItem) -> Bool { it.isVideo && it.duration > 3 && it.size - estimate(it) > 40_000_000 }
+    nonisolated(unsafe) static var done: Set<String> = []
+    static func worthIt(_ it: MediaItem) -> Bool { !done.contains(it.id) && it.isVideo && it.duration > 3 && it.size - estimate(it) > 40_000_000 }
 
     /// Débit visé en Full HD HEVC (~ 7 Mbit/s vidéo + son)
     static func estimate(_ it: MediaItem) -> Int64 {
@@ -39,7 +40,9 @@ enum Compressor {
 
     /// Compresse la vidéo, enregistre la copie dans Photos (même date, même lieu) et renvoie sa taille.
     /// L'original n'est pas touché : c'est à l'utilisateur de le mettre à la corbeille.
-    static func compress(_ it: MediaItem, progress: @escaping @MainActor (Double) -> Void) async throws -> Int64 {
+    final class IdBox: @unchecked Sendable { var id: String? }
+
+    static func compress(_ it: MediaItem, progress: @escaping @MainActor (Double) -> Void) async throws -> (size: Int64, newId: String?) {
         let opts = PHVideoRequestOptions()
         opts.isNetworkAccessAllowed = true
         opts.deliveryMode = .highQualityFormat
@@ -74,6 +77,7 @@ enum Compressor {
             throw CompressError.notWorth
         }
         let original = it.asset
+        let box = IdBox()
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 let r = PHAssetCreationRequest.forAsset()
@@ -83,13 +87,14 @@ enum Compressor {
                 r.creationDate = original.creationDate
                 r.location = original.location
                 r.isFavorite = original.isFavorite
+                box.id = r.placeholderForCreatedAsset?.localIdentifier
             }
         } catch {
             try? FileManager.default.removeItem(at: out)
             throw CompressError.save
         }
         await progress(1)
-        return newSize
+        return (newSize, box.id)
     }
 }
 
@@ -172,7 +177,9 @@ struct CompressSheet: View {
         UIApplication.shared.isIdleTimerDisabled = true
         Task {
             do {
-                let size = try await Compressor.compress(item) { p in progress = p }
+                let r = try await Compressor.compress(item) { p in progress = p }
+                let size = r.size
+                lib.markCompressed(r.newId)
                 lib.decide(item, .delete)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 withAnimation(.spring) { result = size }
@@ -183,5 +190,182 @@ struct CompressSheet: View {
             running = false
             UIApplication.shared.isIdleTimerDisabled = false
         }
+    }
+}
+
+// MARK: - Compresser plusieurs vidéos d'un coup
+
+struct CompressAllView: View {
+    @Environment(Library.self) private var lib
+    @Environment(\.dismiss) private var dismiss
+    @State private var videos: [MediaItem] = []
+    @State private var selection: Set<String> = []
+    @State private var running = false
+    @State private var current = 0
+    @State private var currentProgress: Double = 0
+    @State private var total = 0
+    @State private var saved: Int64 = 0
+    @State private var originals: Set<String> = []
+    @State private var failures = 0
+    @State private var finished = false
+    @State private var stop = false
+    @State private var deleting = false
+    @State private var freed: Int64?
+
+    private var gain: Int64 {
+        videos.filter { selection.contains($0.id) }.reduce(0) { $0 + $1.size - Compressor.estimate($1) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let freed {
+                    SuccessView(bytes: freed) { dismiss() }
+                } else if running || finished {
+                    progressView
+                } else if videos.isEmpty {
+                    ContentUnavailableView("Rien à compresser", systemImage: "wand.and.stars",
+                                           description: Text("Tes vidéos sont déjà légères."))
+                } else {
+                    picker
+                }
+            }
+            .navigationTitle("Compresser les vidéos")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if !running { Button("Fermer") { dismiss() } }
+                }
+            }
+        }
+        .interactiveDismissDisabled(running)
+        .onAppear {
+            guard videos.isEmpty else { return }
+            videos = lib.compressible
+            selection = Set(videos.map(\.id))
+        }
+    }
+
+    private var picker: some View {
+        ZStack(alignment: .bottom) {
+            ScrollView {
+                VStack(spacing: 6) {
+                    Text("≈ \(Fmt.size(gain))").font(.system(size: 46, weight: .heavy, design: .rounded))
+                        .foregroundStyle(LinearGradient(colors: [.blue, .cyan], startPoint: .leading, endPoint: .trailing))
+                        .contentTransition(.numericText()).animation(.snappy, value: gain)
+                    Text("à gagner en compressant \(Fmt.count(selection.count)) vidéos en Full HD").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Les copies gardent la même date et le même lieu. Les originaux vont dans ta corbeille, et c'est toi qui les supprimes à la fin.")
+                        .font(.footnote).foregroundStyle(.tertiary).multilineTextAlignment(.center).padding(.horizontal, 24).padding(.top, 2)
+                }
+                .padding(.vertical, 16)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
+                    ForEach(videos) { v in
+                        let on = selection.contains(v.id)
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            if on { selection.remove(v.id) } else { selection.insert(v.id) }
+                        } label: {
+                            Color.clear.aspectRatio(1, contentMode: .fit)
+                                .overlay(AssetImage(asset: v.asset, target: CGSize(width: 130, height: 130)))
+                                .clipped()
+                                .opacity(on ? 1 : 0.45)
+                                .overlay(alignment: .bottomLeading) {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text("\(Fmt.size(v.size)) → \(Fmt.size(Compressor.estimate(v)))").font(.caption2.bold())
+                                        Text(Fmt.duration(v.duration)).font(.caption2)
+                                    }
+                                    .padding(6).frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom))
+                                }
+                                .overlay(alignment: .topTrailing) {
+                                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3)
+                                        .symbolRenderingMode(.palette).foregroundStyle(.white, on ? Color.blue : Color.black.opacity(0.3)).padding(5)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Color.clear.frame(height: 130)
+            }
+            VStack(spacing: 8) {
+                Button { Task { await run() } } label: {
+                    Label("Compresser \(Fmt.count(selection.count)) vidéos", systemImage: "wand.and.stars").font(.headline)
+                        .frame(maxWidth: .infinity).padding(.vertical, 18)
+                        .background(selection.isEmpty ? Color(white: 0.2) : Color.blue, in: RoundedRectangle(cornerRadius: 18))
+                        .foregroundStyle(.white)
+                }
+                .disabled(selection.isEmpty)
+                Text("Garde l'app ouverte et l'iPhone branché pendant la compression.").font(.caption2).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12).background(.ultraThinMaterial)
+        }
+    }
+
+    private var progressView: some View {
+        VStack(spacing: 22) {
+            Spacer()
+            ZStack {
+                Circle().stroke(Color(white: 0.15), lineWidth: 14)
+                Circle().trim(from: 0, to: overall).stroke(LinearGradient(colors: [.blue, .cyan], startPoint: .top, endPoint: .bottom), style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                    .rotationEffect(.degrees(-90)).animation(.easeInOut, value: overall)
+                VStack(spacing: 4) {
+                    Text(finished ? "Terminé" : "\(min(current + 1, total)) / \(total)").font(.title.bold()).contentTransition(.numericText())
+                    Text("\(Fmt.size(saved)) gagnés").font(.subheadline).foregroundStyle(.secondary).contentTransition(.numericText())
+                }
+            }
+            .frame(width: 200, height: 200)
+            if failures > 0 {
+                Text("\(failures) vidéo(s) ignorée(s) : déjà légères ou illisibles.").font(.footnote).foregroundStyle(.orange)
+            }
+            Spacer()
+            if finished {
+                if !originals.isEmpty {
+                    VStack(spacing: 10) {
+                        BottomAction(title: "Supprimer les originaux · \(Fmt.size(originalBytes))",
+                                     subtitle: "Vérifie une ou deux copies dans Photos avant si tu veux. iOS te demandera de confirmer.",
+                                     busy: deleting, disabled: false) { Task { await deleteOriginals() } }
+                        Button("Plus tard (ils restent dans la corbeille)") { dismiss() }.font(.subheadline).padding(.bottom, 8)
+                    }
+                } else {
+                    Button("Fermer") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.large).padding(.bottom, 30)
+                }
+            } else {
+                Button("Arrêter après cette vidéo") { stop = true }.disabled(stop).padding(.bottom, 30)
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var overall: Double { total == 0 ? 0 : finished ? 1 : (Double(current) + currentProgress) / Double(total) }
+    private var originalBytes: Int64 { lib.items.filter { originals.contains($0.id) }.reduce(0) { $0 + $1.size } }
+
+    private func run() async {
+        let todo = videos.filter { selection.contains($0.id) }
+        total = todo.count; current = 0; running = true
+        UIApplication.shared.isIdleTimerDisabled = true
+        for (i, v) in todo.enumerated() {
+            if stop { break }
+            current = i; currentProgress = 0
+            do {
+                let r = try await Compressor.compress(v) { p in currentProgress = p }
+                lib.markCompressed(r.newId)
+                lib.decide(v, .delete)
+                originals.insert(v.id)
+                withAnimation { saved += v.size - r.size }
+            } catch {
+                failures += 1
+            }
+        }
+        UIApplication.shared.isIdleTimerDisabled = false
+        running = false
+        withAnimation { finished = true }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
+    private func deleteOriginals() async {
+        deleting = true
+        let r = await lib.delete(originals)
+        deleting = false
+        if r.ok { withAnimation(.spring) { freed = r.bytes } }
     }
 }

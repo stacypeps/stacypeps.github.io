@@ -28,7 +28,7 @@ jobs:
           brew install ffmpeg >/dev/null 2>&1 || true
           mkdir -p media dist/shots
           cd media
-          ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=3840x2160:rate=30 -t 20 -c:v libx264 -preset ultrafast -crf 10 -pix_fmt yuv420p video4k.mp4
+          ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=3840x2160:rate=30 -t 6 -c:v libx264 -preset ultrafast -crf 10 -pix_fmt yuv420p video4k.mp4
           ffmpeg -loglevel error -y -f lavfi -i smptehdbars=size=1920x1080:rate=30 -t 6 -c:v libx264 -pix_fmt yuv420p clip.mp4
           for i in 1 2 3 4 5 6; do ffmpeg -loglevel error -y -f lavfi -i "mandelbrot=size=2400x1800:start_scale=$((i*2)):end_pts=1" -frames:v 1 -q:v 2 photo$i.jpg; done
           ffmpeg -loglevel error -y -i photo2.jpg -vf boxblur=25 -q:v 2 floue.jpg
@@ -46,7 +46,8 @@ jobs:
           shot home 15
           shot express 10
           shot swipe 10
-          shot compress 60
+          shot compress 150
+          shot compressall 8
           shot bin 10
           xcrun simctl spawn "$DEV" log show --last 10m --style compact --predicate 'process == "Tri"' 2>/dev/null | grep -iE "error|fault|crash|fatal" | tail -40 > dist/shots/log.txt || true
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i tri >> dist/shots/log.txt || true

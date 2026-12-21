@@ -99,6 +99,7 @@ struct MainView: View {
     @State private var session: Category?
     @State private var showBin = false
     @State private var showExpress = false
+    @State private var showCompress = false
 
     var body: some View {
         NavigationStack {
@@ -111,7 +112,9 @@ struct MainView: View {
                         ExpressCard { showExpress = true }
                         HStack(spacing: 12) {
                             QuickButton(title: "Trier en swipant", subtitle: "Les plus lourds d'abord", symbol: "hand.draw.fill", tint: .orange) { session = .heaviest }
-                            QuickButton(title: "Vidéos", subtitle: compressSubtitle, symbol: "wand.and.stars", tint: .blue) { session = .videos }
+                            QuickButton(title: "Vidéos", subtitle: compressSubtitle, symbol: "wand.and.stars", tint: .blue) {
+                                if lib.compressible.isEmpty { session = .videos } else { showCompress = true }
+                            }
                         }
                         if lib.status == .limited { LimitedBanner() }
                         if let p = lib.analysisProgress {
@@ -155,6 +158,7 @@ struct MainView: View {
         }
         .fullScreenCover(item: $session) { c in SwipeSession(category: c) }
         .fullScreenCover(isPresented: $showExpress) { ExpressView() }
+        .fullScreenCover(isPresented: $showCompress) { CompressAllView() }
         .task(id: lib.items.count) {
             // Captures automatiques pour la compilation dans le cloud
             guard !lib.items.isEmpty, let s = ProcessInfo.processInfo.environment["TRI_SCREEN"] else { return }
@@ -164,6 +168,7 @@ struct MainView: View {
             case "swipe": session = .heaviest
             case "compress": session = .videos
             case "bin": showBin = true
+            case "compressall": showCompress = true
             default: break
             }
         }
@@ -173,7 +178,7 @@ struct MainView: View {
 
 extension MainView {
     var compressSubtitle: String {
-        let gain = lib.items.filter { lib.decisions[$0.id] == nil && Compressor.worthIt($0) }.reduce(Int64(0)) { $0 + $1.size - Compressor.estimate($1) }
+        let gain = lib.compressible.reduce(Int64(0)) { $0 + $1.size - Compressor.estimate($1) }
         return gain > 0 ? "Compresser : ≈ \(Fmt.size(gain))" : "Les plus lourdes d'abord"
     }
 }
