@@ -12,19 +12,14 @@ struct BinView: View {
         NavigationStack {
             Group {
                 if let freed {
-                    VStack(spacing: 16) {
-                        Text("🎉").font(.system(size: 70))
-                        Text(Fmt.size(freed)).font(.system(size: 48, weight: .heavy, design: .rounded)).foregroundStyle(.triAccent)
-                        Text("supprimés de ta galerie. Ils restent 30 jours dans Photos › Supprimés récemment : vide cet album pour récupérer la place tout de suite.")
-                            .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 30)
-                        Button("Terminé") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.large)
-                    }
+                    SuccessView(bytes: freed) { dismiss() }
                 } else if lib.binItems.isEmpty {
                     ContentUnavailableView("Corbeille vide", systemImage: "trash", description: Text("Swipe à gauche pour ajouter des photos ici. Rien n'est supprimé avant que tu confirmes."))
                 } else {
                     grid
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(TableBackground())
             .navigationTitle("Corbeille")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -44,6 +39,8 @@ struct BinView: View {
         return ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
+                    BigSize(bytes: lib.binBytes, size: 128).padding(.horizontal, 16)
+                    SafetyNet(items: items) { lib.decide($0, nil) }.padding(.horizontal, 16).padding(.top, 8)
                     Text("Touche une photo pour la restaurer.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.top, 8)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
                         ForEach(items) { it in
@@ -60,11 +57,12 @@ struct BinView: View {
                                             Spacer()
                                             if it.isVideo { Text(Fmt.duration(it.duration)).font(.caption2) }
                                         }
-                                        .padding(6).background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                                        .foregroundStyle(.white).padding(6).background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                                     }
-                                    .overlay(alignment: .topTrailing) {
-                                        Image(systemName: "arrow.uturn.backward.circle.fill").font(.title3).symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.5)).padding(5)
-                                    }
+                                    .overlay(alignment: .topTrailing) { GreaseMark(kind: .cross, width: 4).frame(width: 22, height: 22).padding(8) }
+                                    .accessibilityElement()
+                                    .accessibilityLabel("\(it.isVideo ? "Vidéo" : "Photo") du \(Fmt.date(it.date)), \(Fmt.size(it.size))")
+                                    .accessibilityHint("Restaurer")
                             }
                             .buttonStyle(.plain)
                         }
@@ -72,28 +70,16 @@ struct BinView: View {
                     Color.clear.frame(height: 120)
                 }
             }
-            VStack(spacing: 8) {
-                Button {
-                    Task {
-                        deleting = true
-                        let r = await lib.emptyBin()
-                        deleting = false
-                        if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); withAnimation(.spring) { freed = r.bytes } }
-                    }
-                } label: {
-                    HStack(spacing: 10) {
-                        if deleting { ProgressView().tint(.white) } else { Image(systemName: "trash.fill") }
-                        Text("Supprimer \(Fmt.items(items.count)) · \(Fmt.size(lib.binBytes))").font(.headline)
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 18)
-                    .background(.red, in: RoundedRectangle(cornerRadius: 18)).foregroundStyle(.white)
+            BottomAction(title: "Supprimer \(Fmt.items(items.count))",
+                         subtitle: "iOS te demandera de confirmer. Récupérable 30 jours dans « Supprimés récemment ».",
+                         busy: deleting, disabled: false) {
+                Task {
+                    deleting = true
+                    let r = await lib.emptyBin()
+                    deleting = false
+                    if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); withAnimation(.spring) { freed = r.bytes } }
                 }
-                .disabled(deleting)
-                Text("iOS te demandera de confirmer. Ils resteront 30 jours dans « Supprimés récemment ».")
-                    .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .background(.ultraThinMaterial)
         }
     }
 }

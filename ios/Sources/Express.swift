@@ -24,13 +24,14 @@ struct ExpressView: View {
                 if let freed {
                     SuccessView(bytes: freed) { dismiss() }
                 } else if groups.isEmpty {
-                    ContentUnavailableView("Rien à nettoyer", systemImage: "sparkles",
+                    ContentUnavailableView("Rien à nettoyer", systemImage: "film",
                                            description: Text("Pas de doublons, de rafales ni de vieilles captures. Ta galerie est propre !"))
                 } else {
                     content
                 }
             }
-            .navigationTitle("Examiner le nettoyage")
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(TableBackground())
+            .navigationTitle("Express")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fermer") { dismiss() } } }
             .alert("Suppression annulée", isPresented: $failed) { Button("OK") {} } message: {
@@ -47,22 +48,23 @@ struct ExpressView: View {
     private var content: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
-                VStack(spacing: 12) {
-                    VStack(spacing: 6) {
-                        Text(Fmt.size(selectedBytes)).font(.system(size: 46, weight: .heavy, design: .rounded))
-                            .foregroundStyle(LinearGradient(colors: [.triAccent, .triMint], startPoint: .leading, endPoint: .trailing))
-                            .contentTransition(.numericText()).animation(.snappy, value: selectedBytes)
-                        Text("à libérer · \(Fmt.items(selectedIds.count))").font(.subheadline).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        BigSize(bytes: selectedBytes, size: 128).animation(.snappy, value: selectedBytes)
+                        Text(selectedIds.isEmpty ? "Coche ce que tu veux supprimer" : "à libérer, \(Fmt.items(selectedIds.count))").font(.subheadline).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 18)
                     ForEach(groups) { g in
                         ExpressRow(group: g, selection: binding(for: g.id))
                     }
-                    Text("Seuls les doublons vérifiés et les rafales non choisies sont cochés d'office. Touche une ligne pour voir chaque photo. Tes favoris ⭐ ne sont jamais proposés.")
-                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 20).padding(.top, 4)
+                    SafetyNet(items: groups.flatMap(\.items).filter { selectedIds.contains($0.id) }) { it in
+                        for g in groups { selection[g.id]?.remove(it.id) }
+                    }
+                    Text("Seuls les doublons prouvés identiques sont cochés d'office. Touche un groupe pour voir chaque photo. Tes favoris ne sont jamais proposés.")
+                        .font(.footnote).foregroundStyle(.triText2)
                     Color.clear.frame(height: 130)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, TriTheme.margin)
             }
             BottomAction(title: "Supprimer \(Fmt.size(selectedBytes))", subtitle: "iOS te demandera de confirmer. Récupérable 30 jours dans « Supprimés récemment ».",
                          busy: deleting, disabled: selectedIds.isEmpty) { Task { await run() } }
@@ -92,52 +94,70 @@ struct ExpressRow: View {
     var body: some View {
         let all = selection.count == group.items.count
         let some = !selection.isEmpty
-        HStack(spacing: 12) {
-            Button {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                withAnimation(.snappy) { selection = all ? [] : Set(group.items.map(\.id)) }
-            } label: {
-                Image(systemName: all ? "checkmark.circle.fill" : some ? "minus.circle.fill" : "circle")
-                    .font(.system(size: 26)).foregroundStyle(some ? Color.triAccent : Color.secondary)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.plain)
+        VStack(spacing: 0) {
             NavigationLink {
                 PickGridScreen(title: group.title, items: group.items, selection: $selection)
             } label: {
-                HStack(spacing: 12) {
-                    ThumbStack(items: Array(group.items.prefix(3)))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(group.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                        Text(group.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        Text(some && !all ? "\(Fmt.count(selection.count)) sur \(Fmt.count(group.items.count))" : Fmt.items(group.items.count))
-                            .font(.caption2).foregroundStyle(.tertiary)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(group.title).font(.headline)
+                        Spacer()
+                        Text(Fmt.size(group.bytes)).font(.edge).foregroundStyle(.triText2)
                     }
-                    Spacer(minLength: 4)
-                    Text(Fmt.size(group.bytes)).font(.subheadline.bold()).foregroundStyle(some ? .primary : .secondary)
-                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                    Color.clear.frame(height: 104)
+                        .overlay(alignment: .leading) { FilmStrip(items: Array(group.items.prefix(8)), height: 72, crossed: selection) }
+                    Text(group.subtitle).font(.footnote).foregroundStyle(.triText2)
                 }
+                .foregroundStyle(TriTheme.text)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            HStack {
+                Text(some ? "\(Fmt.count(selection.count)) sur \(Fmt.count(group.items.count)) à supprimer" : "Rien de coché")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(some ? Color.triDanger : TriTheme.text2)
+                Spacer()
+                Button(all ? "Tout décocher" : "Tout cocher") {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    withAnimation(.snappy) { selection = all ? [] : Set(group.items.map(\.id)) }
+                }
+                .font(.footnote.weight(.semibold)).frame(minHeight: 44)
+            }
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 20).fill(Color.triSurface))
-        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(some ? group.tint.opacity(0.35) : .white.opacity(0.06)))
     }
 }
 
-struct ThumbStack: View {
+// MARK: - Filet de sécurité avant suppression
+
+struct SafetyNet: View {
+    @Environment(Library.self) private var lib
     let items: [MediaItem]
+    let keep: (MediaItem) -> Void
     var body: some View {
-        ZStack {
-            ForEach(Array(items.enumerated().reversed()), id: \.element.id) { i, it in
-                AssetImage(asset: it.asset, target: CGSize(width: 50, height: 50))
-                    .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 9))
-                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.black, lineWidth: 1.5))
-                    .rotationEffect(.degrees(Double(i) * 7)).offset(x: CGFloat(i) * 5)
+        let list = items.compactMap { it in lib.caution(for: it).map { (it: it, why: $0) } }
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(list.count == 1 ? "1 élément à revérifier" : "\(Fmt.count(list.count)) éléments à revérifier").font(.headline)
+                Text("Touche pour garder.").font(.footnote).foregroundStyle(.triText2)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 10) {
+                        ForEach(list, id: \.it.id) { e in
+                            Button { withAnimation(.snappy) { keep(e.it) } } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    AssetImage(asset: e.it.asset, target: CGSize(width: 96, height: 96)).frame(width: 96, height: 96)
+                                    Text(e.why).font(.caption2).foregroundStyle(.triText2).lineLimit(1)
+                                }
+                                .frame(width: 96)
+                            }
+                            .buttonStyle(PressStyle())
+                            .accessibilityLabel("\(e.why), \(Fmt.date(e.it.date)). Garder")
+                        }
+                    }
+                }
+                .frame(height: 122)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .triBlock()
         }
-        .frame(width: 58, height: 50)
     }
 }
 
@@ -150,13 +170,56 @@ struct PickGridScreen: View {
     var commitTitle: String? = nil
     var onCommit: (() -> Void)? = nil
 
+    // Le trait groupé : un glissement horizontal barre (ou libère) toutes les vues traversées
+    @GestureState private var stroke: [CGPoint] = []
+    @State private var strokeStart: CGPoint?
+    @State private var strokeEnd = CGPoint.zero
+    @State private var adding = true
+    @State private var side: CGFloat = 0
+    private static let columns = 3, gap: CGFloat = 3
+
+    /// Vues touchées entre deux points du trait, même si le doigt va vite
+    static func crossed(from a: CGPoint, to b: CGPoint, side: CGFloat, count: Int) -> [Int] {
+        guard side > 0 else { return [] }
+        let step = side + gap, n = max(1, Int(hypot(b.x - a.x, b.y - a.y) / (side / 3)))
+        var out: [Int] = []
+        for i in 0...n {
+            let t = CGFloat(i) / CGFloat(n), x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t
+            guard x >= 0, y >= 0 else { continue }
+            let c = Int(x / step), k = Int(y / step) * columns + c
+            if c < columns, k < count, out.last != k { out.append(k) }
+        }
+        return out
+    }
+    private var pencil: some Gesture {
+        DragGesture(minimumDistance: 16)
+            .updating($stroke) { v, pts, _ in
+                guard horizontal(v) || !pts.isEmpty else { return }
+                if pts.isEmpty { pts.append(v.startLocation) }
+                pts.append(v.location)
+            }
+            .onChanged { v in
+                if strokeStart != v.startLocation {
+                    guard horizontal(v), let first = Self.crossed(from: v.startLocation, to: v.startLocation, side: side, count: items.count).first else { return }
+                    strokeStart = v.startLocation; strokeEnd = v.startLocation
+                    adding = !selection.contains(items[first].id)
+                }
+                for k in Self.crossed(from: strokeEnd, to: v.location, side: side, count: items.count) where selection.contains(items[k].id) != adding {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    if adding { selection.insert(items[k].id) } else { selection.remove(items[k].id) }
+                }
+                strokeEnd = v.location
+            }
+    }
+    private func horizontal(_ v: DragGesture.Value) -> Bool { abs(v.translation.width) > abs(v.translation.height) * 1.2 }
+
     private var bytes: Int64 { items.filter { selection.contains($0.id) }.reduce(0) { $0 + $1.size } }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Touche pour cocher. Appui long pour voir en grand.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.top, 6)
+                    Text("Touche une photo, ou barre toute une rangée d'un trait. Appui long pour voir en grand.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.top, 6)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
                         ForEach(items) { it in
                             PickTile(item: it, selected: selection.contains(it.id)) {
@@ -165,14 +228,23 @@ struct PickGridScreen: View {
                             }
                         }
                     }
+                    .background { GeometryReader { g in Color.clear.onAppear { side = (g.size.width - Self.gap * 2) / 3 }.onChange(of: g.size.width) { _, w in side = (w - Self.gap * 2) / 3 } } }
+                    .overlay {
+                        Path { p in if stroke.count > 1 { p.addLines(stroke) } }
+                            .stroke(adding ? TriTheme.danger : TriTheme.accent, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round))
+                            .allowsHitTesting(false)
+                    }
+                    .simultaneousGesture(pencil)
                     Color.clear.frame(height: onCommit == nil ? 20 : 120)
                 }
             }
+            .scrollDisabled(!stroke.isEmpty)
             if let onCommit {
                 BottomAction(title: selection.isEmpty ? (commitTitle ?? "Valider") : "\(commitTitle ?? "Valider") · \(Fmt.size(bytes))",
                              subtitle: nil, busy: false, disabled: selection.isEmpty, action: onCommit)
             }
         }
+        .background(TableBackground())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -194,22 +266,18 @@ struct PickTile: View {
             Color.clear.aspectRatio(1, contentMode: .fit)
                 .overlay(AssetImage(asset: item.asset, target: CGSize(width: 130, height: 130)))
                 .clipped()
-                .overlay(selected ? Color.red.opacity(0.22) : Color.clear)
                 .overlay(alignment: .bottomLeading) {
                     HStack {
                         Text(Fmt.size(item.size)).font(.caption2.bold())
                         Spacer()
                         if item.isVideo { Text(Fmt.duration(item.duration)).font(.caption2) }
                     }
-                    .padding(6).background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(.white).padding(6).background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                 }
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: selected ? "xmark.circle.fill" : "circle")
-                        .font(.title3).symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, selected ? Color.red : Color.black.opacity(0.3))
-                        .padding(5)
-                }
-                .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(selected ? Color.red : .clear, lineWidth: 2))
+                .overlay { GreaseMark(kind: .cross, amount: selected ? 1 : 0, width: 7).padding(18).animation(.easeOut(duration: 0.25), value: selected) }
+                .accessibilityElement()
+                .accessibilityLabel("\(item.isVideo ? "Vidéo" : "Photo") du \(Fmt.date(item.date)), \(Fmt.size(item.size))")
+                .accessibilityAddTraits(selected ? .isSelected : [])
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -231,48 +299,26 @@ struct BottomAction: View {
     let action: () -> Void
     var body: some View {
         VStack(spacing: 8) {
-            Button(action: action) {
-                HStack(spacing: 10) {
-                    if busy { ProgressView().tint(.white) } else { Image(systemName: "trash.fill") }
-                    Text(title).font(.headline).contentTransition(.numericText())
-                }
-                .frame(maxWidth: .infinity).padding(.vertical, 18)
-                .background(disabled ? Color(white: 0.2) : Color.red, in: RoundedRectangle(cornerRadius: 18))
-                .foregroundStyle(.white)
-            }
-            .disabled(disabled || busy)
+            TriPrimaryButton(title: title, color: TriTheme.danger, busy: busy, action: action)
+                .disabled(disabled || busy)
             if let subtitle {
                 Text(subtitle).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(.ultraThinMaterial)
+        .background(TriTheme.background.ignoresSafeArea()).overlay(alignment: .top) { Rule() }
     }
 }
 
+/// Après une suppression confirmée par iOS
 struct SuccessView: View {
     let bytes: Int64
+    var doneTitle = "Terminé"
     let done: () -> Void
-    @State private var pop = false
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            ZStack {
-                Circle().fill(.triAccent.opacity(0.15)).frame(width: 170, height: 170).scaleEffect(pop ? 1 : 0.4)
-                Image(systemName: "sparkles").font(.system(size: 70, weight: .bold)).foregroundStyle(.triAccent)
-                    .symbolEffect(.bounce, value: pop)
-            }
-            Text(Fmt.size(bytes)).font(.system(size: 50, weight: .heavy, design: .rounded)).foregroundStyle(.triAccent)
-            Text("supprimés de ta galerie").font(.title2.bold())
-            Text("Ils sont dans « Supprimés récemment » pendant 30 jours. Pour récupérer la place tout de suite : Photos › Albums › Supprimés récemment › Tout supprimer.")
-                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 30)
-            Spacer()
-            Button(action: done) {
-                Text("Terminé").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 18)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 18)).foregroundStyle(.black)
-            }
-            .padding(.horizontal, 24).padding(.bottom, 20)
+        TriEndScreen(bytes: bytes, title: "de moins dans ta galerie",
+                     message: "Ces éléments restent 30 jours dans « Supprimés récemment ». Pour récupérer la place tout de suite, vide cet album dans Photos.") {
+            TriPrimaryButton(title: doneTitle, action: done)
         }
-        .onAppear { withAnimation(.spring(duration: 0.6)) { pop = true } }
     }
 }

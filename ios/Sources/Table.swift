@@ -1,0 +1,204 @@
+import SwiftUI
+import Photos
+
+// MARK: - La table lumineuse : pellicule et crayon gras
+// Règle : la pellicule ne sert qu'à montrer de vraies photos, le crayon gras qu'à marquer un choix.
+
+/// Fond de l'app : une table éclairée, un peu plus claire au centre. La nuit, la lampe rouge d'une chambre noire.
+struct TableBackground: View {
+    var body: some View {
+        GeometryReader { g in
+            RadialGradient(colors: [TriTheme.tableLight, TriTheme.background], center: .init(x: 0.5, y: 0.38),
+                           startRadius: 0, endRadius: max(g.size.width, g.size.height) * 0.7)
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+/// Bande de film : un rectangle percé de perforations (on voit la table au travers)
+struct FilmShape: Shape {
+    var hole = CGSize(width: 6, height: 7)
+    var pitch: CGFloat = 13
+    var margin: CGFloat = 4
+    func path(in r: CGRect) -> Path {
+        var p = Path(r)
+        var x = r.minX + (pitch - hole.width) / 2
+        while x + hole.width <= r.maxX {
+            for y in [r.minY + margin, r.maxY - margin - hole.height] {
+                p.addRoundedRect(in: CGRect(origin: CGPoint(x: x, y: y), size: hole), cornerSize: CGSize(width: 1.5, height: 1.5))
+            }
+            x += pitch
+        }
+        return p
+    }
+}
+struct FilmBase: View {
+    var body: some View { FilmShape().fill(TriTheme.film, style: FillStyle(eoFill: true)) }
+}
+
+/// Bande de vraies photos. Avec `weighted`, une image est d'autant plus large que son fichier est lourd.
+struct FilmStrip: View {
+    let items: [MediaItem]
+    var height: CGFloat = 84
+    var weighted = false
+    var crossed: Set<String> = []
+    private static let edge: CGFloat = 16
+
+    var body: some View {
+        let top = Double(items.map(\.size).max() ?? 1)
+        HStack(spacing: 3) {
+            ForEach(items) { it in
+                let w = weighted ? height * (0.42 + 1.25 * sqrt(Double(it.size) / max(top, 1))) : height * 1.12
+                AssetImage(asset: it.asset, target: CGSize(width: w, height: height), placeholder: Color(white: 0.2))
+                    .frame(width: w, height: height)
+                    .overlay(alignment: .bottomLeading) {
+                        if weighted { EdgePrint(Fmt.size(it.size)).padding(4) }
+                    }
+                    .overlay { if crossed.contains(it.id) { GreaseMark(kind: .cross).padding(10) } }
+            }
+        }
+        .padding(.vertical, Self.edge).padding(.horizontal, 6)
+        .background(FilmBase())
+    }
+}
+
+/// Inscription en marge de film
+struct EdgePrint: View {
+    let text: String
+    init(_ t: String) { text = t }
+    var body: some View {
+        Text(text).font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(.white)
+            .padding(.horizontal, 4).padding(.vertical, 2).background(TriTheme.film)
+            .lineLimit(1).fixedSize()
+    }
+}
+
+// MARK: Crayon gras
+
+struct GreaseCircle: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let n = 90, a0 = -2.0, turn = 2 * Double.pi * 1.09   // le trait dépasse son départ, comme à la main
+        for i in 0...n {
+            let t = Double(i) / Double(n), a = a0 + turn * t
+            let k = 0.93 + 0.025 * sin(3 * a + 0.6) + 0.055 * t
+            let q = CGPoint(x: r.midX + r.width / 2 * k * cos(a), y: r.midY + r.height / 2 * k * sin(a))
+            if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
+        }
+        return p
+    }
+}
+
+struct GreaseCross: Shape {
+    func path(in r: CGRect) -> Path {
+        func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + r.width * x, y: r.minY + r.height * y) }
+        var p = Path()
+        p.move(to: at(0.04, 0.07)); p.addCurve(to: at(0.95, 0.94), control1: at(0.36, 0.33), control2: at(0.6, 0.69))
+        p.move(to: at(0.96, 0.03)); p.addCurve(to: at(0.05, 0.97), control1: at(0.7, 0.36), control2: at(0.33, 0.62))
+        return p
+    }
+}
+
+/// Étoile à cinq branches d'un seul trait
+struct GreaseStar: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        for i in 0...5 {
+            let a = -Double.pi / 2 + Double(i * 2) * 2 * .pi / 5, k = i == 5 ? 1.06 : 0.97 + 0.03 * Double(i % 2)
+            let q = CGPoint(x: r.midX + min(r.width, r.height) / 2 * k * cos(a), y: r.midY + min(r.width, r.height) / 2 * k * sin(a))
+            if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
+        }
+        return p
+    }
+}
+
+struct GreaseLine: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY + r.height * 0.45))
+        p.addCurve(to: CGPoint(x: r.maxX, y: r.minY + r.height * 0.2), control1: CGPoint(x: r.minX + r.width * 0.3, y: r.minY), control2: CGPoint(x: r.minX + r.width * 0.7, y: r.maxY * 0.7))
+        p.addCurve(to: CGPoint(x: r.minX + r.width * 0.18, y: r.maxY), control1: CGPoint(x: r.maxX * 0.75, y: r.midY), control2: CGPoint(x: r.minX + r.width * 0.45, y: r.midY))
+        return p
+    }
+}
+
+/// Une marque au crayon gras : trait épais, bords irréguliers. `amount` la dessine de 0 à 1.
+struct GreaseMark: View {
+    enum Kind { case circle, cross, star, line
+        init(_ d: Decision) { self = d == .keep ? .circle : d == .delete ? .cross : .star }
+    }
+    let kind: Kind
+    var amount: CGFloat = 1
+    var width: CGFloat = 5
+    var color: Color? = nil
+
+    private var shape: AnyShape {
+        switch kind {
+        case .circle: AnyShape(GreaseCircle())
+        case .cross: AnyShape(GreaseCross())
+        case .star: AnyShape(GreaseStar())
+        case .line: AnyShape(GreaseLine())
+        }
+    }
+    private var tint: Color {
+        color ?? { switch kind { case .circle: TriTheme.accent; case .star: TriTheme.star; default: TriTheme.danger } }()
+    }
+    var body: some View {
+        ZStack {
+            stroke(width, 1)
+            stroke(width * 0.45, 0.8).offset(x: width * 0.42, y: -width * 0.3)
+            stroke(width * 0.3, 0.6).offset(x: -width * 0.5, y: width * 0.42)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+    private func stroke(_ w: CGFloat, _ o: Double) -> some View {
+        shape.trim(from: 0, to: amount).stroke(tint.opacity(o), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
+    }
+}
+
+/// Le trait qui se dessine pendant le geste : il est complet quand le choix est validé
+struct SwipeMark: View {
+    let offset: CGSize
+    static func choice(_ o: CGSize) -> (kind: GreaseMark.Kind, amount: CGFloat)? {
+        let up = -o.height
+        if up > 30, abs(o.width) < 70 { return (.star, min(1, up / 120)) }
+        if abs(o.width) > 8 { return (o.width > 0 ? .circle : .cross, min(1, abs(o.width) / 110)) }
+        return nil
+    }
+    var body: some View {
+        if let c = Self.choice(offset) { GreaseMark(kind: c.kind, amount: c.amount, width: 13).padding(22) }
+    }
+}
+
+// MARK: Chiffres
+
+/// Très grand nombre compressé, unité en petit à côté
+struct BigSize: View {
+    let bytes: Int64
+    var size: CGFloat = 120
+    var approx = false
+    var color: Color = TriTheme.text
+    var body: some View {
+        let p = Fmt.parts(bytes)
+        HStack(alignment: .firstTextBaseline, spacing: size * 0.06) {
+            Text((approx ? "≈" : "") + p.value).font(.big(size)).contentTransition(.numericText())
+            Text(p.unit).font(.big(size * 0.36))
+        }
+        .foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Fmt.size(bytes))
+    }
+}
+
+extension Font {
+    /// Chiffres et titres courts seulement : jamais de texte long en compressé
+    static func big(_ size: CGFloat) -> Font { .system(size: size, weight: .black).width(.compressed) }
+    static let edge = Font.system(.caption, design: .monospaced).weight(.medium)
+}
+
+struct Rule: View {
+    var weight: CGFloat = 1
+    var body: some View { Rectangle().fill(TriTheme.text.opacity(weight > 1 ? 1 : 0.22)).frame(height: weight).accessibilityHidden(true) }
+}

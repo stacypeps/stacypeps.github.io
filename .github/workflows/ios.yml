@@ -47,9 +47,12 @@ jobs:
           shot home 15
           shot express 10
           shot swipe 10
+          shot viewer 10
+          shot sprint 10
           shot compress 150
           shot compressall 8
           shot settings 6
+          shot goal 8
           shot compare 8
           shot bin 10
           xcrun simctl spawn "$DEV" log show --last 10m --style compact --predicate 'process == "Tri"' 2>/dev/null | grep -iE "error|fault|crash|fatal" | tail -40 > dist/shots/log.txt || true

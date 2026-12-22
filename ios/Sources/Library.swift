@@ -24,6 +24,10 @@ struct MediaItem: Identifiable, Hashable {
         let n = filename.lowercased()
         return n.hasPrefix("rpreplay") || n.contains("screenrecording") || n.contains("screen recording")
     }
+    /// Un ralenti ou une Live Photo ne compte pas : seules les vraies vidéos de moins de 3 s
+    var isShortVideo: Bool { isVideo && duration > 0 && duration < 3 && !isScreenRecording }
+    /// Ralenti ou cinématique : une copie fige l'effet
+    var losesEffect: Bool { asset.mediaSubtypes.contains(.videoHighFrameRate) || asset.mediaSubtypes.contains(.videoCinematic) }
     var isProtected: Bool { asset.isFavorite }
     var duration: TimeInterval { asset.duration }
     var resolution: String { "\(asset.pixelWidth) × \(asset.pixelHeight)" }
@@ -33,7 +37,7 @@ struct MediaItem: Identifiable, Hashable {
 }
 
 enum Category: String, CaseIterable, Identifiable {
-    case heaviest, videos, duplicates, bursts, similar, blurry, screenshots, utility, screenRecordings, old, all
+    case heaviest, videos, duplicates, bursts, similar, scenes, blurry, screenshots, utility, screenRecordings, shortVideos, old, all
     var id: String { rawValue }
 
     var title: String {
@@ -43,10 +47,12 @@ enum Category: String, CaseIterable, Identifiable {
         case .duplicates: return "Doublons exacts"
         case .bursts: return "Rafales"
         case .similar: return "Photos similaires"
+        case .scenes: return "Même scène, autre jour"
         case .blurry: return "Flou potentiel"
         case .screenshots: return "Captures d'écran"
         case .utility: return "Tickets, docs, notes"
         case .screenRecordings: return "Enregistrements d'écran"
+        case .shortVideos: return "Vidéos très courtes"
         case .old: return "Plus de 3 ans"
         case .all: return "Toute la galerie"
         }
@@ -58,46 +64,18 @@ enum Category: String, CaseIterable, Identifiable {
         case .duplicates: return "Copies identiques au fichier près, une est gardée"
         case .bursts: return "Les photos non choisies de tes rafales"
         case .similar: return "Prises à la suite, à comparer"
+        case .scenes: return "La même chose, photographiée à des moments différents"
         case .blurry: return "Peut-être floues ou trop sombres, à vérifier"
         case .screenshots: return "Souvent inutiles après coup"
         case .utility: return "Photos de reçus, papiers, écrans"
         case .screenRecordings: return "Souvent très lourds"
+        case .shortVideos: return "Moins de 3 secondes, peut-être lancées par erreur"
         case .old: return "Fais le tri dans tes souvenirs"
         case .all: return "De la plus récente à la plus ancienne"
         }
     }
-    var symbol: String {
-        switch self {
-        case .heaviest: return "scalemass.fill"
-        case .videos: return "video.fill"
-        case .duplicates: return "doc.on.doc.fill"
-        case .bursts: return "square.stack.3d.down.right.fill"
-        case .similar: return "square.on.square.dashed"
-        case .blurry: return "camera.aperture"
-        case .screenshots: return "iphone"
-        case .utility: return "doc.text.fill"
-        case .screenRecordings: return "record.circle"
-        case .old: return "clock.arrow.circlepath"
-        case .all: return "photo.stack.fill"
-        }
-    }
-    var tint: Color {
-        switch self {
-        case .heaviest: return .orange
-        case .videos: return .pink
-        case .duplicates: return .yellow
-        case .bursts: return .mint
-        case .similar: return .cyan
-        case .blurry: return .purple
-        case .screenshots: return .blue
-        case .utility: return .teal
-        case .screenRecordings: return .red
-        case .old: return .indigo
-        case .all: return .gray
-        }
-    }
     /// Catégories qui dépendent de l'analyse d'image (en arrière-plan)
-    var needsAnalysis: Bool { self == .similar || self == .blurry || self == .utility }
+    var needsAnalysis: Bool { self == .similar || self == .scenes || self == .blurry || self == .utility }
 }
 
 final class HashBox: @unchecked Sendable {
@@ -111,8 +89,6 @@ struct ExpressGroup: Identifiable {
     let id: String
     let title: String
     let subtitle: String
-    let symbol: String
-    let tint: Color
     let items: [MediaItem]
     let preselected: Bool
     var bytes: Int64 { items.reduce(0) { $0 + $1.size } }
@@ -129,9 +105,114 @@ enum CategorySection: CaseIterable {
     }
     var categories: [Category] {
         switch self {
-        case .priority: return [.videos, .duplicates, .screenshots]
-        case .sort: return [.similar, .bursts, .blurry]
-        case .other: return [.screenRecordings, .utility, .old, .all]
+        case .priority: return [.heaviest, .videos, .duplicates, .screenshots]
+        case .sort: return [.similar, .scenes, .bursts, .blurry]
+        case .other: return [.screenRecordings, .shortVideos, .utility, .old, .all]
+        }
+    }
+}
+
+/// Une soirée, une sortie, un voyage
+struct Moment: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let items: [MediaItem]
+}
+
+/// Ce que l'analyse a repéré
+struct Marks {
+    var duplicateExtras: Set<String> = []
+    var burstExtras: Set<String> = []
+    var similarExtras: Set<String> = []
+    var scenes: Set<String> = []
+    var blurry: Set<String> = []
+    var utility: Set<String> = []
+
+    func matches(_ it: MediaItem, _ c: Category, old: Date) -> Bool {
+        switch c {
+        case .heaviest, .all: return true
+        case .videos: return it.isVideo
+        case .duplicates: return duplicateExtras.contains(it.id)
+        case .bursts: return burstExtras.contains(it.id)
+        case .similar: return similarExtras.contains(it.id)
+        case .scenes: return scenes.contains(it.id)
+        case .blurry: return blurry.contains(it.id)
+        case .screenshots: return it.isScreenshot
+        case .utility: return utility.contains(it.id)
+        case .screenRecordings: return it.isScreenRecording
+        case .shortVideos: return it.isShortVideo
+        case .old: return it.date < old
+        }
+    }
+}
+
+/// Tous les chiffres de l'accueil, calculés en un seul passage sur la galerie
+struct HomeStats {
+    struct Tile { var count = 0; var bytes: Int64 = 0; var covers: [MediaItem] = [] }
+    struct PendingMoment: Identifiable { let moment: Moment; let count: Int; let bytes: Int64; var id: String { moment.id } }
+    var tiles: [Category: Tile] = [:]
+    var photoCount = 0, videoCount = 0
+    var photoBytes: Int64 = 0, videoBytes: Int64 = 0
+    var potential: Int64 = 0
+    var compressGain: Int64 = 0
+    var moments: [PendingMoment] = []
+
+    init() {}
+    init(items: [MediaItem], decisions: [String: Decision], marks: Marks, moments all: [Moment], compressed: Set<String>) {
+        let old = Library.threeYearsAgo
+        var pending: [String: Int64] = [:]
+        for it in items {
+            if it.isVideo { videoCount += 1; videoBytes += it.size } else { photoCount += 1; photoBytes += it.size }
+            guard decisions[it.id] == nil, !it.isProtected else { continue }
+            pending[it.id] = it.size
+            for c in Category.allCases where marks.matches(it, c, old: old) {
+                var t = tiles[c] ?? Tile()
+                t.count += 1; t.bytes += it.size
+                if t.covers.count < 8 { t.covers.append(it) }
+                tiles[c] = t
+            }
+            let gain = Compressor.worthIt(it, done: compressed) ? it.size - Compressor.estimate(it) : 0
+            compressGain += gain
+            let flagged = it.isScreenshot || it.isScreenRecording || marks.duplicateExtras.contains(it.id) || marks.burstExtras.contains(it.id)
+                || marks.similarExtras.contains(it.id) || marks.blurry.contains(it.id)
+            potential += flagged ? it.size : gain
+        }
+        // La grande bande de l'accueil : les fichiers les plus lourds, du plus gros au plus petit
+        tiles[.heaviest]?.covers = Array(items.filter { pending[$0.id] != nil }.sorted { $0.size > $1.size }.prefix(14))
+        moments = Array(all.compactMap { m -> PendingMoment? in
+            let left = m.items.compactMap { pending[$0.id] }
+            return left.isEmpty ? nil : PendingMoment(moment: m, count: left.count, bytes: left.reduce(0, +))
+        }.sorted { $0.bytes > $1.bytes }.prefix(20))
+    }
+}
+
+struct YearStat: Identifiable {
+    let id: Int
+    let bytes: Int64
+    let count: Int
+}
+
+/// Ce que l'on trie en swipant
+enum SortSource: Identifiable, Hashable {
+    case category(Category), moment(Moment), year(Int), list(title: String, items: [MediaItem]), smart, sprint
+    var id: String {
+        switch self {
+        case .category(let c): return c.rawValue
+        case .moment(let m): return "m-" + m.id
+        case .year(let y): return "y-\(y)"
+        case .list(let t, _): return "l-" + t
+        case .smart: return "smart"
+        case .sprint: return "sprint"
+        }
+    }
+    var title: String {
+        switch self {
+        case .category(let c): return c.title
+        case .moment(let m): return m.title
+        case .year(let y): return "Année \(y)"
+        case .list(let t, _): return t
+        case .smart: return "Tri intelligent"
+        case .sprint: return "Tri de 60 secondes"
         }
     }
 }
@@ -149,25 +230,43 @@ struct HistoryEntry: Codable, Identifiable {
 @Observable
 final class Library {
     var status: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-    var items: [MediaItem] = []
+    var items: [MediaItem] = [] { didSet { byId = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }); homeChanged() } }
+    @ObservationIgnored private var byId: [String: MediaItem] = [:]
     var scanning = false
     var scanProgress: Double = 0
     var analysisProgress: Double? = nil
-    var decisions: [String: Decision] = [:]
+    var decisions: [String: Decision] = [:] { didSet { homeChanged() } }
     var freedTotal: Int64 = 0
     var history: [HistoryEntry] = []
     /// Vidéos créées par la compression : on ne les propose plus
-    var compressedIds: Set<String> = [] { didSet { Compressor.done = compressedIds } }
+    var compressedIds: Set<String> = [] { didSet { Compressor.done = compressedIds; homeChanged() } }
 
     // Résultats de détection
-    var duplicateExtras: Set<String> = []
+    private var marks = Marks() { didSet { homeChanged() } }
+    var duplicateExtras: Set<String> { marks.duplicateExtras }
     var similarGroups: [[MediaItem]] = []
+    var sceneGroups: [[MediaItem]] = []
     var burstGroups: [[MediaItem]] = []
     var duplicateOriginal: [String: String] = [:]
-    var burstExtras: Set<String> = []
-    var similarExtras: Set<String> = []
-    var blurry: Set<String> = []
-    var utility: Set<String> = []
+    var burstExtras: Set<String> { marks.burstExtras }
+    var similarExtras: Set<String> { marks.similarExtras }
+    var blurry: Set<String> { marks.blurry }
+    var utility: Set<String> { marks.utility }
+
+    // Vue d'ensemble, recalculée à chaque scan
+    private(set) var home = HomeStats()
+    private(set) var moments: [Moment] = [] { didSet { homeChanged() } }
+    private(set) var years: [YearStat] = []
+    private var averagePhoto: Int64 = 0
+    /// Seules photos ou vidéos de leur journée
+    private var lonely: Set<String> = []
+    private(set) var habits = Habits()
+    /// Ce qui a été appris pendant cette session, pour pouvoir l'oublier si le choix est annulé
+    @ObservationIgnored private var learned: [String: (trait: Trait, binned: Bool)] = [:]
+    /// Taille des copies compressées, par vidéo d'origine : le vrai gain est la différence
+    private var copies: [String: Int64] = [:]
+    /// Total supprimé moins les copies ajoutées
+    private(set) var netFreed: Int64 = 0
 
     private var analysisCache: [String: AnalysisResult] = [:]
     private var analysisTask: Task<Void, Never>?
@@ -183,20 +282,24 @@ final class Library {
 
     func requestAccess() async {
         status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-        if canRead { await scan() }
+        if canRead { observeChanges(); await scan() }
     }
     var canRead: Bool { status == .authorized || status == .limited }
 
     func start() async {
         status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        if canRead && items.isEmpty { await scan() }
-        if observer == nil, canRead {
-            let o = ChangeObserver { [weak self] in
-                Task { @MainActor in self?.requestRescan() }
-            }
-            PHPhotoLibrary.shared().register(o)
-            observer = o
+        guard canRead else { return }
+        observeChanges()
+        if items.isEmpty { await scan() }
+    }
+
+    private func observeChanges() {
+        guard observer == nil else { return }
+        let o = ChangeObserver { [weak self] in
+            Task { @MainActor in self?.requestRescan() }
         }
+        PHPhotoLibrary.shared().register(o)
+        observer = o
     }
 
     // MARK: Scan
@@ -270,11 +373,40 @@ final class Library {
         scanProgress = 1
         saveState()
         startAnalysis()
+        await computeOverview()
         if rescanPending {
             rescanPending = false
             requestRescan()
         }
     }
+
+    // MARK: Moments et années
+
+    private func computeOverview() async {
+        let source = items
+        let (m, y, avg, alone) = await Task.detached(priority: .userInitiated) { () -> ([Moment], [YearStat], Int64, Set<String>) in
+            let shots = source.filter { $0.asset.creationDate != nil && !$0.isScreenshot && !$0.isScreenRecording }.sorted { $0.date < $1.date }
+            let segments = MomentSplitter.split(shots.map { .init(date: $0.date, location: $0.asset.location) })
+            let moments = segments.map { s in
+                let group = Array(shots[s.range])
+                return Moment(id: group[0].id, title: MomentSplitter.title(from: group[0].date, to: group[group.count - 1].date, trip: s.trip), items: group)
+            }
+            var perYear: [Int: (Int64, Int)] = [:]
+            for it in source where it.asset.creationDate != nil {
+                let e = perYear[Calendar.current.component(.year, from: it.date)] ?? (0, 0)
+                perYear[Calendar.current.component(.year, from: it.date)] = (e.0 + it.size, e.1 + 1)
+            }
+            var perDay: [Date: [String]] = [:]
+            for it in shots { perDay[Calendar.current.startOfDay(for: it.date), default: []].append(it.id) }
+            let alone = Set(perDay.values.filter { $0.count == 1 }.map { $0[0] })
+            let photos = source.filter { !$0.isVideo }
+            let avg = photos.isEmpty ? 0 : photos.reduce(Int64(0)) { $0 + $1.size } / Int64(photos.count)
+            return (moments, perYear.map { YearStat(id: $0.key, bytes: $0.value.0, count: $0.value.1) }.sorted { $0.id < $1.id }, avg, alone)
+        }.value
+        moments = m; years = y; averagePhoto = avg; lonely = alone
+    }
+
+    private func isPending(_ it: MediaItem) -> Bool { decisions[it.id] == nil && !it.isProtected }
 
     // MARK: Doublons et rafales (instantané)
 
@@ -309,7 +441,7 @@ final class Library {
             }
             for x in sorted.dropFirst() { dupExtras.insert(x.id); original[x.id] = sorted[0].id }
         }
-        duplicateExtras = dupExtras
+        marks.duplicateExtras = dupExtras
         duplicateOriginal = original
 
         var bursts: [String: [MediaItem]] = [:]
@@ -320,7 +452,7 @@ final class Library {
             let keep = picked.isEmpty ? [g[0].id] : picked.map(\.id)
             for x in g where !keep.contains(x.id) { be.insert(x.id) }
         }
-        burstExtras = be
+        marks.burstExtras = be
         burstGroups = bursts.values.filter { $0.count > 1 }.map { $0.sorted { $0.date < $1.date } }.sorted { $0[0].date > $1[0].date }
     }
 
@@ -386,7 +518,9 @@ final class Library {
             if r.utility && !it.isScreenshot { u.insert(it.id) }
             if r.similarToPrevious && !duplicateExtras.contains(it.id) && !burstExtras.contains(it.id) { s.insert(it.id) }
         }
-        blurry = b; utility = u; similarExtras = s
+        var m = marks
+        m.blurry = b; m.utility = u; m.similarExtras = s
+        marks = m
         // Groupes de photos similaires : suites de photos proches dans le temps et visuellement
         let photos = items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }
         var groups: [[MediaItem]] = [], cur: [MediaItem] = []
@@ -406,11 +540,16 @@ final class Library {
         analysisTask?.cancel()
         // Ordre chronologique : on compare chaque photo à la précédente
         let photos = items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }
-        let todo = photos.filter { analysisCache[$0.id] == nil }
-        guard !todo.isEmpty else { analysisProgress = nil; return }
         analysisProgress = 0
         let cacheSnapshot = analysisCache
         analysisTask = Task.detached(priority: .utility) { [weak self] in
+            var prints = Prints.load()
+            prints.keepOnly(Set(photos.map(\.id)))   // les photos supprimées n'ont plus d'empreinte
+            let todo = photos.filter { cacheSnapshot[$0.id] == nil || !prints.has($0.id) }
+            guard !todo.isEmpty else {
+                await self?.findScenes(photos, prints)
+                return
+            }
             let analyzer = Analyzer()
             var results = cacheSnapshot
             var prevPrint: VNFeaturePrintObservation? = nil
@@ -424,8 +563,12 @@ final class Library {
                 // Pour comparer à la précédente, il faut son empreinte : on la recalcule si besoin
                 let closeToPrev = p.date.timeIntervalSince(prevDate) < 120
                 if !needs && !closeToPrev { prevPrint = nil; prevDate = p.date; continue }
-                guard let a = analyzer.analyze(p.asset) else {
-                    if needs { done += 1 }
+                let analysis = autoreleasepool { analyzer.analyze(p.asset) }
+                if needs {
+                    done += 1
+                    if done % 25 == 0 { let prog = Double(done) / Double(total); await MainActor.run { self?.analysisProgress = prog } }
+                }
+                guard let a = analysis else {
                     prevPrint = nil; prevDate = p.date; continue
                 }
                 if needs {
@@ -434,120 +577,179 @@ final class Library {
                         var d: Float = 0
                         if (try? fp.computeDistance(&d, to: pp)) != nil { sim = d < Analyzer.similarThreshold }
                     }
+                    if let v = a.print?.floats { prints.set(p.id, v) }
                     results[p.id] = AnalysisResult(blur: a.blur, lum: a.lum, quality: a.quality, utility: a.utility, similarToPrevious: sim)
-                    done += 1
-                    if done % 25 == 0 || done == total {
+                    if done % 500 == 0 {   // regrouper toute la galerie coûte cher : pas à chaque photo
                         let snap = results
-                        let prog = Double(done) / Double(total)
-                        await MainActor.run {
-                            guard let self else { return }
-                            self.analysisCache = snap
-                            self.analysisProgress = prog
-                            self.applyAnalysisCache()
-                        }
-                        if done % 200 == 0 { Store.save(snap, "analysis.json") }
+                        Store.save(snap, "analysis.json"); prints.save()   // reprise là où on en était si l'app est fermée
+                        await MainActor.run { self?.analysisCache = snap; self?.applyAnalysisCache() }
                     }
                 }
                 prevPrint = a.print
                 prevDate = p.date
             }
             let snap = results
-            Store.save(snap, "analysis.json")
-            await MainActor.run {
-                guard let self else { return }
-                self.analysisCache = snap
-                self.applyAnalysisCache()
-                self.analysisProgress = nil
-            }
+            Store.save(snap, "analysis.json"); prints.save()
+            await MainActor.run { self?.analysisCache = snap; self?.applyAnalysisCache() }
+            await self?.findScenes(photos, prints)
         }
+    }
+
+    /// Dernière étape de l'analyse : retrouver les mêmes scènes à des jours différents
+    private func findScenes(_ photos: [MediaItem], _ prints: Prints) async {
+        guard !Task.isCancelled else { return }
+        let skip = blurry.union(duplicateExtras)   // deux photos noires se ressemblent toujours
+        let list = photos.filter { !skip.contains($0.id) }.map { (id: $0.id, date: $0.date) }
+        let work = Task.detached(priority: .utility) { Scenes.groups(list, prints: prints) }
+        let found = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+        guard !Task.isCancelled else { return }
+        sceneGroups = found.map { $0.compactMap { byId[$0] } }.filter { $0.count > 1 }.sorted { $0.last!.date > $1.last!.date }
+        marks.scenes = Set(found.joined())
+        analysisProgress = nil
     }
 
     // MARK: Files de tri
 
+    func queue(for s: SortSource) -> [MediaItem] {
+        switch s {
+        case .category(let c): return queue(for: c)
+        case .moment(let m): return m.items.filter { byId[$0.id] != nil && isPending($0) }   // un élément supprimé depuis ne revient pas
+        case .list(_, let l): return l.filter { byId[$0.id] != nil && isPending($0) }
+        case .year(let y):
+            return items.filter { isPending($0) && $0.asset.creationDate != nil && Calendar.current.component(.year, from: $0.date) == y }.sorted { $0.size > $1.size }
+        case .sprint: return smartOrder(80)
+        case .smart: return smartOrder(300)
+        }
+    }
+
+    /// Ce que tu as le plus de chances de jeter et qui libère le plus de place, d'abord
+    private func smartOrder(_ n: Int) -> [MediaItem] {
+        func score(_ it: MediaItem) -> Double { Double(it.size) * (trait(for: it).map(habits.tendency) ?? 0.2) }
+        return Array(items.filter(isPending).map { ($0, score($0)) }.sorted { $0.1 > $1.1 }.prefix(n).map(\.0))
+    }
+
+    func plan(need: Int64) -> [PlanStep] {
+        PlanStep.plan(need: need, items: items.filter(isPending), marks: marks, compressed: compressedIds)
+    }
+
     func queue(for c: Category) -> [MediaItem] {
-        let base = items.filter { decisions[$0.id] == nil && !$0.isProtected }
-        let threeYears = Calendar.current.date(byAdding: .year, value: -3, to: Date()) ?? .distantPast
+        let m = marks, old = Self.threeYearsAgo
+        let list = items.filter { isPending($0) && m.matches($0, c, old: old) }
         switch c {
-        case .heaviest: return base.sorted { $0.size > $1.size }
-        case .videos: return base.filter(\.isVideo).sorted { $0.size > $1.size }
-        case .duplicates: return base.filter { duplicateExtras.contains($0.id) }.sorted { $0.size > $1.size }
-        case .bursts: return base.filter { burstExtras.contains($0.id) }.sorted { $0.date > $1.date }
-        case .similar: return base.filter { similarExtras.contains($0.id) }.sorted { $0.date > $1.date }
-        case .blurry: return base.filter { blurry.contains($0.id) }.sorted { $0.size > $1.size }
-        case .screenshots: return base.filter(\.isScreenshot).sorted { $0.date < $1.date }
-        case .utility: return base.filter { utility.contains($0.id) }.sorted { $0.date < $1.date }
-        case .screenRecordings: return base.filter(\.isScreenRecording).sorted { $0.size > $1.size }
-        case .old: return base.filter { $0.date < threeYears }.sorted { $0.date < $1.date }
-        case .all: return base
+        case .heaviest, .videos, .duplicates, .blurry, .screenRecordings: return list.sorted { $0.size > $1.size }
+        case .bursts, .similar, .scenes, .shortVideos: return list.sorted { $0.date > $1.date }
+        case .screenshots, .utility, .old: return list.sorted { $0.date < $1.date }
+        case .all: return list
         }
     }
-    /// Même filtre que queue(for:), sans tri : appelé souvent par l'accueil
-    func stats(for c: Category) -> (count: Int, bytes: Int64) {
-        let match = matcher(for: c)
-        var n = 0, b: Int64 = 0
-        for it in items where decisions[it.id] == nil && !it.isProtected && match(it) { n += 1; b += it.size }
-        return (n, b)
-    }
 
-    /// Quelques éléments pour la vignette d'une catégorie (sans trier toute la galerie)
-    func sample(for c: Category, _ n: Int = 3) -> [MediaItem] {
-        let match = matcher(for: c)
-        return Array(items.lazy.filter { self.decisions[$0.id] == nil && !$0.isProtected && match($0) }.prefix(n))
-    }
+    nonisolated static var threeYearsAgo: Date { Calendar.current.date(byAdding: .year, value: -3, to: Date()) ?? .distantPast }
 
-    func matcher(for c: Category) -> (MediaItem) -> Bool {
-        let threeYears = Calendar.current.date(byAdding: .year, value: -3, to: Date()) ?? .distantPast
-        let match: (MediaItem) -> Bool
-        switch c {
-        case .heaviest, .all: match = { _ in true }
-        case .videos: match = { $0.isVideo }
-        case .duplicates: match = { self.duplicateExtras.contains($0.id) }
-        case .bursts: match = { self.burstExtras.contains($0.id) }
-        case .similar: match = { self.similarExtras.contains($0.id) }
-        case .blurry: match = { self.blurry.contains($0.id) }
-        case .screenshots: match = { $0.isScreenshot }
-        case .utility: match = { self.utility.contains($0.id) }
-        case .screenRecordings: match = { $0.isScreenRecording }
-        case .old: match = { $0.date < threeYears }
+    // MARK: Chiffres de l'accueil
+
+    @ObservationIgnored private var homeTask: Task<Void, Never>?
+    /// Recalcul groupé et hors du fil principal : un swipe ne doit jamais attendre l'accueil.
+    private func homeChanged() {
+        homeTask?.cancel()
+        homeTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self, !Task.isCancelled else { return }
+            let (items, decisions, marks, moments, done) = (self.items, self.decisions, self.marks, self.moments, self.compressedIds)
+            let h = await Task.detached(priority: .userInitiated) {
+                HomeStats(items: items, decisions: decisions, marks: marks, moments: moments, compressed: done)
+            }.value
+            if !Task.isCancelled { self.home = h }
         }
-        return match
     }
 
-    func tags(for it: MediaItem) -> [String] {
-        var t: [String] = []
-        if duplicateExtras.contains(it.id) { t.append("Doublon") }
-        if burstExtras.contains(it.id) { t.append("Rafale") }
-        if similarExtras.contains(it.id) { t.append("Presque identique") }
-        if blurry.contains(it.id) { t.append("Floue / ratée") }
-        if it.isScreenshot { t.append("Capture d'écran") }
-        if it.isScreenRecording { t.append("Enregistrement d'écran") }
-        if utility.contains(it.id) { t.append("Document") }
-        if it.isLive { t.append("Live") }
-        return t
+    /// Pourquoi Tri propose cet élément, en une phrase. Un indice, jamais un verdict.
+    func reason(for it: MediaItem) -> String? {
+        if let t = trait(for: it) {
+            let why = sentence(t, it)
+            guard let n = habits.outOfTen(t), n >= 6 else { return why }
+            return "\(why). Tu en jettes \(n) sur 10"
+        }
+        guard averagePhoto > 0, it.size > averagePhoto * 10 else { return nil }
+        return "Prend autant de place que \(Fmt.count(Int(it.size / averagePhoto))) photos"
+    }
+
+    private func trait(for it: MediaItem) -> Trait? {
+        if marks.duplicateExtras.contains(it.id) { return .duplicate }
+        if marks.burstExtras.contains(it.id) { return .burst }
+        if marks.blurry.contains(it.id) { return .blurry }
+        if marks.similarExtras.contains(it.id) { return .similar }
+        if it.isScreenRecording { return .recording }
+        if it.isScreenshot { return .screenshot }
+        if it.isShortVideo { return .short }
+        if marks.utility.contains(it.id) { return .document }
+        return nil
+    }
+
+    private func sentence(_ t: Trait, _ it: MediaItem) -> String {
+        switch t {
+        case .duplicate: return "Copie identique d'un fichier que tu gardes"
+        case .burst: return "Une autre photo de cette rafale est gardée"
+        case .blurry: return (analysisCache[it.id]?.lum ?? 255) < 18 ? "Très sombre, peut-être prise par erreur" : "Semble floue, à vérifier"
+        case .similar: return "Presque la même que la photo prise juste avant"
+        case .recording: return "Enregistrement d'écran"
+        case .screenshot: return "Capture d'écran"
+        case .short: return "Moins de 3 secondes, peut-être lancée par erreur"
+        case .document: return "Ressemble à un document ou un ticket"
+        }
+    }
+
+    // MARK: Filet de sécurité
+
+    /// Pourquoi cet élément mérite un dernier regard. Peu d'alertes, sinon plus personne ne les lit.
+    func caution(for it: MediaItem) -> String? {
+        if marks.duplicateExtras.contains(it.id) || marks.burstExtras.contains(it.id) || it.isScreenshot || it.isScreenRecording { return nil }
+        if marks.utility.contains(it.id) { return "Document ?" }
+        if lonely.contains(it.id) { return "Seul de ce jour" }
+        return nil
     }
 
     // MARK: Décisions
 
-    var binItems: [MediaItem] { items.filter { decisions[$0.id] == .delete }.sorted { $0.size > $1.size } }
-    var binBytes: Int64 { binItems.reduce(0) { $0 + $1.size } }
-    var binCount: Int { decisions.values.filter { $0 == .delete }.count }
+    /// Un élément mis en favori après coup sort de la corbeille
+    var binItems: [MediaItem] { bin.sorted { $0.size > $1.size } }
+    private var bin: [MediaItem] {
+        _ = items   // `byId` n'est pas observé : on dépend de sa source
+        return decisions.compactMap { $0.value == .delete ? byId[$0.key] : nil }.filter { !$0.isProtected }
+    }
+    var binBytes: Int64 { bin.reduce(0) { $0 + $1.size } }
+    var binCount: Int { bin.count }
     var totalBytes: Int64 { items.reduce(0) { $0 + $1.size } }
     var reviewedCount: Int { decisions.count }
 
-    func decide(_ it: MediaItem, _ d: Decision?) {
+    /// `learn` : faux quand ce n'est pas un vrai choix de tri (original remplacé par sa copie compressée)
+    func decide(_ it: MediaItem, _ d: Decision?, learn: Bool = true) {
+        if learn { self.learn(it, d) }
+        let wasFavorite = decisions[it.id] == .favorite
         if let d { decisions[it.id] = d } else { decisions.removeValue(forKey: it.id) }
-        if d == .favorite {
+        if wasFavorite != (d == .favorite) {   // annuler un favori le retire aussi de Photos
             PHPhotoLibrary.shared().performChanges({
-                PHAssetChangeRequest(for: it.asset).isFavorite = true
+                PHAssetChangeRequest(for: it.asset).isFavorite = d == .favorite
             }, completionHandler: nil)
         }
         saveStateSoon()
     }
 
+    private func learn(_ it: MediaItem, _ d: Decision?) {
+        if let old = learned.removeValue(forKey: it.id) { habits.learn(old.trait, binned: old.binned, undo: true) }
+        guard let d, let t = trait(for: it) else { return }
+        habits.learn(t, binned: d == .delete)
+        learned[it.id] = (t, d == .delete)
+    }
+    func forgetHabits() { habits = Habits(); learned = [:]; saveState() }
+
     func restoreAll() {
-        for (k, v) in decisions where v == .delete { decisions.removeValue(forKey: k) }
+        for it in binItems { learn(it, nil) }
+        decisions = decisions.filter { $0.value != .delete }
         saveState()
     }
+
+    /// Ce que vider la corbeille ferait vraiment gagner, copies compressées déduites
+    var binNetBytes: Int64 { bin.reduce(0) { $0 + $1.size - (copies[$1.id] ?? 0) } }
 
     /// Supprime les éléments de la corbeille. iOS affiche sa propre confirmation ;
     /// les photos vont dans « Supprimés récemment » (récupérables 30 jours).
@@ -557,12 +759,14 @@ final class Library {
 
     /// Supprime pour de vrai une sélection (iOS demande confirmation).
     func delete(_ ids: Set<String>) async -> (ok: Bool, bytes: Int64, count: Int) {
-        let bin = items.filter { ids.contains($0.id) }
+        // On relit l'état actuel dans Photos : ni élément disparu, ni favori ajouté entre-temps
+        var fresh: [PHAsset] = []
+        PHAsset.fetchAssets(withLocalIdentifiers: Array(ids), options: nil).enumerateObjects { a, _, _ in if !a.isFavorite { fresh.append(a) } }
+        let assets = fresh, bin = assets.compactMap { byId[$0.localIdentifier] }
         guard !bin.isEmpty else { return (false, 0, 0) }
-        let assets = PHAsset.fetchAssets(withLocalIdentifiers: bin.map(\.id), options: nil)
         do {
             try await PHPhotoLibrary.shared().performChanges {
-                PHAssetChangeRequest.deleteAssets(assets)
+                PHAssetChangeRequest.deleteAssets(assets as NSArray)
             }
         } catch {
             return (false, 0, 0)
@@ -570,7 +774,9 @@ final class Library {
         let bytes = bin.reduce(0) { $0 + $1.size }
         let gone = Set(bin.map(\.id))
         items.removeAll { gone.contains($0.id) }
-        for id in gone { decisions.removeValue(forKey: id) }
+        netFreed += bin.reduce(0) { $0 + $1.size - (copies[$1.id] ?? 0) }
+        for id in gone { copies.removeValue(forKey: id) }
+        decisions = decisions.filter { !gone.contains($0.key) }
         freedTotal += bytes
         history.insert(HistoryEntry(date: Date(), count: bin.count, bytes: bytes), at: 0)
         computeGroups(); applyAnalysisCache()
@@ -578,9 +784,16 @@ final class Library {
         return (true, bytes, bin.count)
     }
 
-    func markCompressed(_ newId: String?) {
-        if let newId { compressedIds.insert(newId); saveState() }
+    /// La copie est dans Photos : l'original va dans la corbeille de Tri
+    func replace(_ original: MediaItem, by copy: (size: Int64, newId: String?), compressed: Bool = true) {
+        if compressed, let id = copy.newId { compressedIds.insert(id) }
+        copies[original.id] = copy.size
+        decide(original, .delete, learn: false)
+        saveState()
     }
+
+    /// Toutes les vidéos que le studio peut traiter : ni favorites, ni déjà compressées, ni déjà triées
+    var studioVideos: [MediaItem] { items.filter { $0.isVideo && $0.duration > 0 && isPending($0) && !compressedIds.contains($0.id) } }
 
     /// Vidéos qui valent la peine d'être compressées, les plus rentables d'abord
     var compressible: [MediaItem] {
@@ -590,7 +803,7 @@ final class Library {
 
     /// Groupes à comparer, sans ceux déjà entièrement triés
     func compareGroups(for c: Category) -> [[MediaItem]] {
-        let src = c == .bursts ? burstGroups : similarGroups
+        let src = c == .bursts ? burstGroups : c == .scenes ? sceneGroups : similarGroups
         return src.filter { g in g.contains { decisions[$0.id] == nil && !$0.isProtected } }
     }
 
@@ -605,7 +818,8 @@ final class Library {
 
     /// Met plusieurs éléments à la corbeille d'un coup (rien n'est supprimé ici)
     func moveToBin(_ ids: Set<String>) {
-        for id in ids { decisions[id] = .delete }
+        for id in ids { if let it = byId[id] { learn(it, .delete) } }
+        decisions.merge(ids.map { ($0, .delete) }) { $1 }
         saveState()
     }
 
@@ -615,23 +829,17 @@ final class Library {
     func expressGroups() -> [ExpressGroup] {
         let base = items.filter { decisions[$0.id] == nil && !$0.isProtected }
         let month = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? .distantPast
-        func g(_ id: String, _ t: String, _ sub: String, _ sym: String, _ tint: Color, _ pre: Bool, _ f: (MediaItem) -> Bool) -> ExpressGroup {
-            ExpressGroup(id: id, title: t, subtitle: sub, symbol: sym, tint: tint, items: base.filter(f).sorted { $0.size > $1.size }, preselected: pre)
+        func g(_ id: String, _ t: String, _ sub: String, _ pre: Bool, _ f: (MediaItem) -> Bool) -> ExpressGroup {
+            ExpressGroup(id: id, title: t, subtitle: sub, items: base.filter(f).sorted { $0.size > $1.size }, preselected: pre)
         }
         return [
-            g("dup", "Doublons exacts", "Vérifiées au fichier près, une copie est gardée", "doc.on.doc.fill", .yellow, true) { self.duplicateExtras.contains($0.id) },
-            g("burst", "Rafales non choisies", "Tu gardes la photo choisie de chaque rafale", "square.stack.3d.down.right.fill", .mint, true) { self.burstExtras.contains($0.id) },
-            g("shots", "Vieilles captures d'écran", "Plus d'un mois, à vérifier", "iphone", .blue, false) { $0.isScreenshot && $0.date < month },
-            g("rec", "Enregistrements d'écran", "Souvent très lourds", "record.circle", .red, false) { $0.isScreenRecording },
-            g("blur", "Photos floues ou ratées", "À vérifier d'un coup d'œil", "camera.aperture", .purple, false) { self.blurry.contains($0.id) && !self.duplicateExtras.contains($0.id) && !self.burstExtras.contains($0.id) },
-            g("sim", "Presque identiques", "Prises à quelques secondes d'écart", "square.on.square.dashed", .cyan, false) { self.similarExtras.contains($0.id) && !self.blurry.contains($0.id) },
+            g("dup", "Doublons exacts", "Vérifiés au fichier près, une copie est gardée", true) { self.duplicateExtras.contains($0.id) },
+            g("burst", "Rafales non choisies", "Tu gardes la photo choisie de chaque rafale", false) { self.burstExtras.contains($0.id) },
+            g("shots", "Vieilles captures d'écran", "Plus d'un mois, à vérifier", false) { $0.isScreenshot && $0.date < month },
+            g("rec", "Enregistrements d'écran", "Souvent très lourds", false) { $0.isScreenRecording },
+            g("blur", "Photos floues ou ratées", "À vérifier d'un coup d'œil", false) { self.blurry.contains($0.id) && !self.duplicateExtras.contains($0.id) && !self.burstExtras.contains($0.id) },
+            g("sim", "Presque identiques", "Prises à quelques secondes d'écart", false) { self.similarExtras.contains($0.id) && !self.blurry.contains($0.id) },
         ].filter { !$0.items.isEmpty }
-    }
-
-    /// Ce que le nettoyage express libère avec les choix par défaut
-    var expressDefaultBytes: Int64 {
-        let ids = expressGroups().filter(\.preselected).reduce(into: Set<String>()) { s, g in s.formUnion(g.items.map(\.id)) }
-        return items.filter { ids.contains($0.id) }.reduce(0) { $0 + $1.size }
     }
 
     // MARK: Sauvegarde
@@ -646,11 +854,12 @@ final class Library {
         }
     }
     func saveState() {
-        Store.save(SavedState(decisions: decisions, freedTotal: freedTotal, history: history, compressed: Array(compressedIds)), "state.json")
+        Store.save(SavedState(decisions: decisions, freedTotal: freedTotal, history: history, compressed: Array(compressedIds), habits: habits, copies: copies, netFreed: netFreed), "state.json")
     }
     private func loadState() {
         if let s = Store.load(SavedState.self, "state.json") {
             decisions = s.decisions; freedTotal = s.freedTotal; history = s.history; compressedIds = Set(s.compressed ?? [])
+            habits = s.habits ?? Habits(); copies = s.copies ?? [:]; netFreed = s.netFreed ?? 0
         }
     }
 }
@@ -670,7 +879,7 @@ struct AnalysisResult: Codable {
         return blur < Analyzer.blurThreshold
     }
 }
-struct SavedState: Codable { let decisions: [String: Decision]; let freedTotal: Int64; let history: [HistoryEntry]; var compressed: [String]? = nil }
+struct SavedState: Codable { let decisions: [String: Decision]; let freedTotal: Int64; let history: [HistoryEntry]; var compressed: [String]? = nil; var habits: Habits? = nil; var copies: [String: Int64]? = nil; var netFreed: Int64? = nil }
 
 enum Store {
     static var dir: URL {
@@ -703,6 +912,13 @@ struct AnalysisOutput {
     let print: VNFeaturePrintObservation?
 }
 
+extension VNFeaturePrintObservation {
+    var floats: [Float]? {
+        guard elementType == .float, elementCount == Prints.length else { return nil }
+        return data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    }
+}
+
 final class Analyzer {
     static let blurThreshold: Float = 35
     static let similarThreshold: Float = 0.32
@@ -725,16 +941,14 @@ final class Analyzer {
         let (blur, lum) = Analyzer.sharpness(cg)
         let handler = VNImageRequestHandler(cgImage: cg, options: [:])
         let fpReq = VNGenerateImageFeaturePrintRequest()
-        var reqs: [VNRequest] = [fpReq]
+        // Chaque mesure est indépendante : si l'une échoue, les autres restent valables
+        try? handler.perform([fpReq])
         var quality: Float? = nil
         var utility = false
         if #available(iOS 18.0, *) {
             let aes = VNCalculateImageAestheticsScoresRequest()
-            reqs.append(aes)
-            do { try handler.perform(reqs) } catch { return nil }
+            try? handler.perform([aes])
             if let o = aes.results?.first { quality = o.overallScore; utility = o.isUtility }
-        } else {
-            do { try handler.perform(reqs) } catch { return nil }
         }
         return AnalysisOutput(blur: blur, lum: lum, quality: quality, utility: utility, print: fpReq.results?.first)
     }
@@ -774,7 +988,14 @@ enum Fmt {
         let f = ByteCountFormatter()
         f.countStyle = .file
         f.allowedUnits = [.useKB, .useMB, .useGB, .useTB]
+        f.allowsNonnumericFormatting = false   // « 0 ko », pas « Zéro ko »
         return f.string(fromByteCount: b)
+    }
+    /// « 195,9 » et « Mo »
+    static func parts(_ b: Int64) -> (value: String, unit: String) {
+        let s = size(b)
+        guard let i = s.lastIndex(where: \.isWhitespace) else { return (s, "") }
+        return (String(s[..<i]), String(s[s.index(after: i)...]))
     }
     static func date(_ d: Date) -> String {
         d.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR")))

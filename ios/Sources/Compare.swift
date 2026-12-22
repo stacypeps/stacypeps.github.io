@@ -20,21 +20,18 @@ struct CompareView: View {
             Group {
                 if groups.isEmpty {
                     ContentUnavailableView("Rien à comparer", systemImage: "square.on.square",
-                                           description: Text("Aucun groupe de photos similaires pour l'instant."))
+                                           description: Text("Aucun groupe pour l'instant."))
                 } else if index >= groups.count {
-                    VStack(spacing: 16) {
-                        Image(systemName: "checkmark.circle.fill").font(.system(size: 60)).foregroundStyle(.triAccent)
-                        Text("Tous les groupes sont triés").font(.title2.bold())
-                        Text("\(Fmt.count(binned)) photos mises dans la corbeille de Tri. Rien n'est supprimé tant que tu n'as pas vidé la corbeille.")
-                            .foregroundStyle(.triText2).multilineTextAlignment(.center).padding(.horizontal, 30)
-                        TriPrimaryButton(title: "Terminé") { dismiss() }.padding(.horizontal, 30)
+                    TriEndScreen(title: "Tous les groupes sont triés",
+                                 message: binned == 0 ? "Tu as tout gardé." : "\(Fmt.items(binned, "photo mise", "photos mises")) dans la corbeille de Tri. Rien n'est supprimé tant que tu ne l'as pas vidée.") {
+                        TriPrimaryButton(title: "Terminé") { lib.saveState(); dismiss() }
                     }
                 } else {
                     content
                 }
             }
-            .background(TriTheme.background.ignoresSafeArea())
-            .navigationTitle(category == .bursts ? "Rafales" : "Photos similaires")
+            .background(TableBackground())
+            .navigationTitle(category.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fermer") { lib.saveState(); dismiss() } } }
         }
@@ -47,17 +44,12 @@ struct CompareView: View {
 
     private var content: some View {
         VStack(spacing: 12) {
-            Text("Groupe \(index + 1) sur \(groups.count) · \(group.count) photos").font(.footnote).foregroundStyle(.triText2)
+            Text("Groupe \(index + 1) sur \(groups.count) · \(Fmt.items(group.count, "photo", "photos"))").font(.footnote).foregroundStyle(.triText2)
             if let f = focus ?? group.first {
-                AssetImage(asset: f.asset, target: CGSize(width: 400, height: 520), fill: false)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: TriTheme.radiusL, style: .continuous))
-                    .overlay(alignment: .topLeading) {
-                        Text(keep.contains(f.id) ? "Gardée" : "Corbeille").font(.caption.bold())
-                            .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(keep.contains(f.id) ? Color.triAccent : Color.triDanger, in: Capsule())
-                            .foregroundStyle(.black).padding(10)
-                    }
+                // La marque reste dans un coin : la photo doit se comparer sans rien devant
+                CardView(item: f, live: false, stamp: keep.contains(f.id) ? .circle : .cross)
+                    .padding(.horizontal, 14)
+                    .contentShape(Rectangle())
                     .onTapGesture { toggle(f) }
                     .id(f.id)
                 Text("\(Fmt.dateTime(f.date)) · \(f.resolution) · \(Fmt.size(f.size))").font(.caption).foregroundStyle(.triText2)
@@ -69,11 +61,12 @@ struct CompareView: View {
                 .padding(.horizontal, TriTheme.margin)
             }
             .frame(height: 96)
-            Text("Touche une miniature pour la voir, touche la grande photo pour la garder ou non. ★ = suggestion de Tri (netteté), c'est toi qui choisis.")
+            Text(category == .scenes ? "Elles se ressemblent, à toi de voir. Touche la grande photo pour la barrer."
+                 : "Touche une miniature pour la voir, touche la grande photo pour la garder ou non. « Conseil » : la plus nette selon Tri.")
                 .font(.caption).foregroundStyle(.triText2).multilineTextAlignment(.center).padding(.horizontal, TriTheme.margin)
             HStack(spacing: 10) {
                 TriSecondaryButton(title: "Tout garder") { commit(keepAll: true) }
-                TriPrimaryButton(title: toBin == 0 ? "Suivant" : "Corbeille : \(toBin)") { commit(keepAll: false) }
+                TriPrimaryButton(title: toBin == 0 ? "Suivant" : "Jeter \(toBin)") { commit(keepAll: false) }
             }
             .padding(.horizontal, TriTheme.margin).padding(.bottom, 8)
         }
@@ -89,16 +82,13 @@ struct CompareView: View {
         let kept = keep.contains(it.id)
         return Button { withAnimation(.snappy) { focus = it } } label: {
             AssetImage(asset: it.asset, target: CGSize(width: 90, height: 90))
-                .frame(width: 80, height: 80).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .opacity(kept ? 1 : 0.5)
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(focus?.id == it.id ? Color.white : .clear, lineWidth: 2))
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: kept ? "checkmark.circle.fill" : "trash.circle.fill").font(.title3)
-                        .symbolRenderingMode(.palette).foregroundStyle(.black, kept ? Color.triAccent : Color.triDanger).padding(3)
-                }
+                .frame(width: 80, height: 80)
+                .overlay { GreaseMark(kind: kept ? .circle : .cross, width: 5).padding(10) }
+                .padding(4)
+                .background(focus?.id == it.id ? TriTheme.film : .clear)
                 .overlay(alignment: .topLeading) {
-                    if it.id == best { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow).padding(5) }
+                    if category == .scenes { EdgePrint(it.date.formatted(.dateTime.month(.twoDigits).year(.twoDigits))).padding(6) }
+                    else if it.id == best { EdgePrint("Conseil").padding(6) }
                     else if it.isProtected { Image(systemName: "heart.fill").font(.caption).foregroundStyle(.white).padding(5) }
                 }
         }
@@ -124,6 +114,7 @@ struct CompareView: View {
         if category == .bursts {
             k.formUnion(group.filter { !lib.burstExtras.contains($0.id) }.map(\.id))
         }
+        if category == .scenes { k = Set(group.map(\.id)) }   // des jours différents : tout est gardé, tu barres ce que tu veux
         if k.isEmpty { k.insert(best ?? group[0].id) }
         keep = k
         focus = group.first

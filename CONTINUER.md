@@ -20,33 +20,42 @@ captures, compression vidéo). SwiftUI + PhotoKit, iOS 17, tout en local, rien n
   - Compress.swift
   - BinView.swift
   - Library.swift (analyse et état)
+  - Viewer.swift (visionneuse plein écran)
+  - Moments.swift (découpage en sorties et voyages, sans dépendance à Photos)
   - Views.swift
 - `.github/workflows/ios.yml` : build cloud, captures simulateur dans `dist/shots/`, IPA non signée dans `dist/Tri.ipa`.
 - Sur Mac avec Xcode : `brew install xcodegen && cd ios && xcodegen` puis ouvrir Tri.xcodeproj et lancer sur l'iPhone
   (signature : son Apple ID gratuit, à réinstaller tous les 7 jours).
 
-## Où on en est (v1.4)
-Fait :
-- refonte design (thème vert sombre) ;
-- doublons prouvés par SHA-256 ;
-- comparateur ;
-- compression avec choix de qualité et annulation ;
-- examiner le nettoyage ;
-- pluriels corrigés (`Fmt.items`).
+## Où on en est (v2.0)
+**Design « La table lumineuse »** (validé avec ChatGPT, l'utilisateur ne veut plus du look « IA vert ») :
+- Pellicule = vraies photos seulement. Crayon gras = un choix seulement (cercle bleu garder, croix vermillon jeter, étoile jaune favori).
+- Table claire le jour, « Chambre noire » rouge la nuit (Réglages > Lumière). Chiffres en SF compressé, jamais de texte long.
+- Interdit : cartes arrondies, dégradés de texte, halos, flou, fausses textures. Composants dans `Table.swift` et `Theme.swift`.
 
-## À faire ensuite (retours de l'utilisateur : « pas optimale, moche, il manque plein d'améliorations »)
-1. **Bug signalé :** « quand je quitte, ça met les détails ». Toucher la carte du swipe ouvre une feuille Détails moche
-   (une List système). La remplacer par une visionneuse plein écran soignée (zoom, infos dans un panneau, boutons Garder et Corbeille),
-   et vérifier qu'aucun geste de sortie ne l'ouvre par erreur.
-2. **Swipe :**
-   - en-tête plus simple (la grille va dans un menu « … ») ;
-   - fond flouté aussi pour les vidéos ;
-   - l'aide n'est plus une bulle posée sur la photo ;
-   - pastille Compresser aux couleurs du thème (elle est bleue) ;
-   - boutons plus grands, avec un fond teinté.
-3. **Écrans de fin** (DoneView, BinView, SuccessView) : un seul composant au thème, sans emoji 🎉 ni bouton système.
-4. Pluriels restants : « N photos », « N vidéos » quand N vaut 1 (Compare, Compress, Home).
-5. Discuter du design avec ChatGPT via Claude in Chrome (l'utilisateur le souhaite) et appliquer le meilleur, au niveau App Store.
-6. Plus tard : version Pro (StoreKit 2), fiche App Store, page de confidentialité.
+**Fonctions ajoutées** : tri intelligent (`Habits.swift`), objectif de place (`Plan.swift`), Siri (`Shortcuts.swift`), studio vidéo et
+test de qualité (`QualityLab.swift`), couper une vidéo sur la pellicule, sans perte possible (`Trimmer.swift`), trait groupé dans les
+grilles (`Express.swift`), « Même scène, autre jour » (`Scenes.swift`, empreintes Vision, seuil 0,42 mesuré), loupe en appui long.
+
+**Vérifié au simulateur** : accueil, tri par gestes, trait groupé, corbeille et vraie suppression, coupe sans perte (4K, 5 s, 71,9 -> 40,4 Mo),
+même scène, comparaison, objectif, express, réglages, thème nuit.
+
+**Pas encore vérifié** :
+- Vraie compression et test de qualité.
+- Planche-contact de fin de tri.
+- Loupe après sa dernière correction (la photo ne doit plus glisser avec).
+- Gestes enchaînés vite : sur 6 faits d'affilée en 60 secondes, 3 choix seulement ont été comptés. À reproduire en premier.
+- Visionneuse, Siri, texte très grand, VoiceOver, vrai iPhone.
+
+**Simulateur** : Vision n'y marche pas (pas d'empreintes), donc « similaires » et « même scène » se testent sur iPhone.
+Écrans directs avec `SIMCTL_CHILD_TRI_SCREEN=<nom>` : home, swipe, sprint, goal, express, scenes, compare, compressall, bin, settings.
+
+## À faire ensuite
+1. Finir la liste « Pas encore vérifié ».
+2. Montrer les captures à ChatGPT pour une dernière critique.
+3. Analyse la nuit en charge (BGProcessingTask) pour les grosses galeries.
+4. Plus tard : version Pro, fiche App Store, page de confidentialité.
+
+Les idées discutées avec ChatGPT, gardées ou écartées, sont dans `IDEES.md`.
 
 L'utilisateur parle français, de façon familière, et préfère recevoir des mises à jour groupées plutôt que des compilations fréquentes.

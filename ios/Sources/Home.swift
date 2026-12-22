@@ -5,16 +5,13 @@ import Photos
 
 struct OnboardingView: View {
     @Environment(Library.self) private var lib
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var appear = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 20)
-            TriLogo().frame(width: 76, height: 76)
-                .scaleEffect(appear || reduceMotion ? 1 : 0.85).opacity(appear ? 1 : 0)
+            TriLogo().frame(width: 124, height: 96)
             Text("Fais de la place.\nGarde l'essentiel.")
-                .font(.system(size: 34, weight: .bold)).padding(.top, 26)
+                .font(.big(64)).padding(.top, 26)
             Text("Tri analyse ta photothèque directement sur ton iPhone et te montre ce qui prend de la place. C'est toujours toi qui décides.")
                 .font(.body).foregroundStyle(.triText2).padding(.top, 12)
             VStack(alignment: .leading, spacing: 20) {
@@ -31,8 +28,7 @@ struct OnboardingView: View {
             }
         }
         .padding(.horizontal, 24).padding(.bottom, 12)
-        .background(TriTheme.background.ignoresSafeArea())
-        .onAppear { withAnimation(.spring(duration: 0.7)) { appear = true } }
+        .background(TableBackground())
     }
 }
 
@@ -40,8 +36,7 @@ struct Benefit: View {
     let symbol: String; let title: String; let text: String
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(.triAccent)
-                .frame(width: 40, height: 40).background(.triSurface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(TriTheme.text).frame(width: 30, height: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
                 Text(text).font(.subheadline).foregroundStyle(.triText2)
@@ -52,16 +47,13 @@ struct Benefit: View {
 }
 
 struct TriLogo: View {
+    @State private var drawn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.triSurface2)
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(TriTheme.text2.opacity(0.35))
-                .frame(width: 28, height: 36).rotationEffect(.degrees(-12)).offset(x: -9)
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.triAccent)
-                .frame(width: 28, height: 36).rotationEffect(.degrees(8)).offset(x: 8)
-                .overlay(Image(systemName: "checkmark").font(.system(size: 15, weight: .black)).foregroundStyle(.black).rotationEffect(.degrees(8)).offset(x: 8))
-        }
-        .accessibilityHidden(true)
+        FilmBase().overlay { Rectangle().fill(TriTheme.tableLight).padding(.vertical, 16).padding(.horizontal, 8) }
+            .overlay { GreaseMark(kind: .circle, amount: drawn || reduceMotion ? 1 : 0, width: 8).padding(-6) }
+            .onAppear { withAnimation(.easeInOut(duration: 0.8).delay(0.3)) { drawn = true } }
+            .accessibilityHidden(true)
     }
 }
 
@@ -78,7 +70,7 @@ struct DeniedView: View {
         }
         .padding(.horizontal, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(TriTheme.background.ignoresSafeArea())
+        .background(TableBackground())
     }
 }
 
@@ -86,67 +78,57 @@ struct DeniedView: View {
 
 struct MainView: View {
     @Environment(Library.self) private var lib
-    @State private var session: Category?
+    @State private var session: SortSource?
     @State private var showBin = false
     @State private var showExpress = false
     @State private var showCompress = false
     @State private var showSettings = false
+    @State private var showGoal = false
+    private var router = Router.shared
     @State private var compare: Category?
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if lib.scanning && lib.items.isEmpty {
+                VStack(alignment: .leading, spacing: 26) {
+                    topBar
+                    if lib.home.tiles.isEmpty && (lib.scanning || lib.home.photoCount + lib.home.videoCount < lib.items.count) {
                         ScanningCard(progress: lib.scanProgress)
                     } else {
                         StorageSummary()
-                        PotentialCard(express: { showExpress = true }, swipe: { session = .heaviest })
+                        HeavyStrip { session = .category(.heaviest) }
+                        MainActions(goal: { showGoal = true }, express: { showExpress = true }, smart: { session = .smart },
+                                    sprint: { session = .sprint }, studio: { showCompress = true })
                         if lib.status == .limited { LimitedBanner() }
+                        MomentsRow { session = .moment($0) }
                         ForEach(CategorySection.allCases, id: \.self) { section in
-                            let cats = section.categories.filter { lib.stats(for: $0).count > 0 }
+                            let cats = section.categories.filter { $0 != .heaviest && lib.home.tiles[$0] != nil }
                             if !cats.isEmpty {
                                 TriSectionHeader(title: section.title)
-                                VStack(spacing: 0) {
-                                    ForEach(Array(cats.enumerated()), id: \.element) { i, c in
-                                        OpportunityRow(category: c) { open(c) }
-                                        if i < cats.count - 1 { Divider().overlay(TriTheme.separator).padding(.leading, 76) }
-                                    }
-                                }
-                                .background(RoundedRectangle(cornerRadius: TriTheme.radiusL, style: .continuous).fill(.triSurface))
+                                ForEach(cats) { c in CategoryStrip(category: c) { open(c) } }
                             }
                         }
+                        YearRolls { session = .year($0) }
                         if !lib.history.isEmpty { HistoryCard() }
                     }
                 }
-                .padding(.horizontal, TriTheme.margin).padding(.bottom, 30)
+                .padding(.horizontal, TriTheme.margin).padding(.bottom, 40)
             }
-            .background(TriTheme.background.ignoresSafeArea())
-            .navigationTitle("Ta photothèque")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showBin = true } label: {
-                        Image(systemName: "trash")
-                            .overlay(alignment: .topTrailing) {
-                                if lib.binCount > 0 {
-                                    Text("\(min(lib.binCount, 999))").font(.system(size: 10, weight: .bold)).padding(.horizontal, 4).padding(.vertical, 1)
-                                        .background(.triDanger, in: Capsule()).foregroundStyle(.white).offset(x: 10, y: -8)
-                                }
-                            }
-                    }
-                    .accessibilityLabel(lib.binCount > 0 ? "Corbeille de Tri, \(Fmt.items(lib.binCount))" : "Corbeille de Tri, vide")
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                        .accessibilityLabel("Réglages")
-                }
-            }
+            .background(TableBackground())
+            .toolbar(.hidden, for: .navigationBar)
             .refreshable { await lib.scan() }
         }
-        .fullScreenCover(item: $session) { c in SwipeSession(category: c) }
+        .fullScreenCover(item: $session) { s in SwipeSession(source: s) }
         .fullScreenCover(isPresented: $showExpress) { ExpressView() }
         .fullScreenCover(item: $compare) { c in CompareView(category: c) }
         .fullScreenCover(isPresented: $showCompress) { CompressAllView() }
+        .fullScreenCover(isPresented: $showGoal) { GoalView() }
+        .task(id: "\(router.request?.id ?? "")|\(lib.items.isEmpty)") {
+            // Raccourci Siri : attendre que la galerie soit lue
+            guard let r = router.request, !lib.items.isEmpty else { return }
+            router.request = nil
+            if session == nil { session = r }
+        }
         .sheet(isPresented: $showBin) { BinView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .task(id: lib.items.count) {
@@ -155,21 +137,40 @@ struct MainView: View {
             try? await Task.sleep(for: .seconds(2))
             switch s {
             case "express": showExpress = true
-            case "swipe": session = .heaviest
-            case "compress": session = .videos
+            case "swipe", "viewer": session = .category(.heaviest)
+            case "sprint": session = .sprint
+            case "compress": session = .category(.videos)
             case "bin": showBin = true
             case "compressall": showCompress = true
+            case "goal": showGoal = true
             case "settings": showSettings = true
             case "compare": compare = lib.compareGroups(for: .bursts).isEmpty ? .similar : .bursts
+            case "scenes": compare = .scenes
             default: break
             }
         }
     }
 
+    private var topBar: some View {
+        HStack(spacing: 6) {
+            Text("Tri").font(.big(30))
+            Spacer()
+            Button { showBin = true } label: {
+                HStack(spacing: 6) {
+                    if lib.binCount > 0 { Text(Fmt.size(lib.binBytes)).font(.edge).foregroundStyle(.triDanger) }
+                    Image(systemName: "trash").font(.system(size: 18, weight: .semibold)).foregroundStyle(lib.binCount > 0 ? Color.triDanger : TriTheme.text)
+                }
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel(lib.binCount > 0 ? "Corbeille de Tri, \(Fmt.items(lib.binCount))" : "Corbeille de Tri, vide")
+            CircleIcon(symbol: "gearshape", label: "Réglages") { showSettings = true }
+        }
+        .padding(.bottom, -14)
+    }
+
     private func open(_ c: Category) {
-        if c == .videos, !lib.compressible.isEmpty { showCompress = true }
-        else if (c == .similar || c == .bursts), !lib.compareGroups(for: c).isEmpty { compare = c }
-        else { session = c }
+        if (c == .similar || c == .bursts || c == .scenes), !lib.compareGroups(for: c).isEmpty { compare = c }
+        else { session = .category(c) }
     }
 }
 
@@ -177,13 +178,13 @@ struct ScanningCard: View {
     let progress: Double
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Analyse de ta photothèque…").font(.headline)
-            ProgressView(value: progress).tint(.triAccent)
-            Text("Tri mesure chaque photo et vidéo, sur l'iPhone. La première fois, ça peut prendre une minute ; ensuite c'est instantané.")
+            Text("\(Int(progress * 100)) %").font(.big(168)).padding(.vertical, -22).contentTransition(.numericText())
+            GeometryReader { g in FilmBase().frame(width: max(26, g.size.width * progress)) }.frame(height: 40)
+            Text("Tri pèse chaque photo et chaque vidéo, sur l'iPhone. La première fois, ça peut prendre une minute.")
                 .font(.subheadline).foregroundStyle(.triText2)
         }
-        .triCard()
-        .padding(.top, 30)
+        .animation(.snappy, value: progress)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -192,157 +193,201 @@ struct ScanningCard: View {
 struct StorageSummary: View {
     @Environment(Library.self) private var lib
     var body: some View {
-        var pb: Int64 = 0, vb: Int64 = 0, pc = 0, vc = 0
-        for it in lib.items { if it.isVideo { vb += it.size; vc += 1 } else { pb += it.size; pc += 1 } }
-        let total = max(pb + vb, 1)
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Taille de tes photos et vidéos").font(.subheadline).foregroundStyle(.triText2)
-            Text(Fmt.size(pb + vb)).font(.system(size: 42, weight: .bold, design: .rounded)).monospacedDigit()
-                .contentTransition(.numericText())
-            GeometryReader { g in
-                HStack(spacing: 3) {
-                    Capsule().fill(.triMint).frame(width: max(6, (g.size.width - 3) * CGFloat(Double(pb) / Double(total))))
-                    Capsule().fill(.triInfo)
-                }
-            }
-            .frame(height: 8)
-            .accessibilityHidden(true)
-            HStack(spacing: 18) {
-                Legend(color: TriTheme.mint, text: "\(Fmt.count(pc)) photos · \(Fmt.size(pb))")
-                Legend(color: TriTheme.info, text: "\(Fmt.count(vc)) vidéos · \(Fmt.size(vb))")
-            }
+        let h = lib.home
+        VStack(alignment: .leading, spacing: 4) {
+            BigSize(bytes: h.photoBytes + h.videoBytes, size: 168)
+                .padding(.top, -22).padding(.bottom, -4)
+            Text("\(Fmt.items(h.photoCount, "photo", "photos")), \(Fmt.size(h.photoBytes)). \(Fmt.items(h.videoCount, "vidéo", "vidéos")), \(Fmt.size(h.videoBytes)).")
+                .font(.subheadline).foregroundStyle(.triText2)
             if let p = lib.analysisProgress {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Recherche des photos similaires et floues… \(Int(p * 100)) %").font(.footnote).foregroundStyle(.triText2)
-                }
-                .padding(.top, 2)
+                Text("Recherche des photos similaires et floues, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2)
             } else if lib.hashing {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Vérification des doublons…").font(.footnote).foregroundStyle(.triText2)
-                }
+                Text("Vérification des doublons…").font(.edge).foregroundStyle(.triText2)
             }
         }
-        .padding(.top, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// La bande des plus lourds : la largeur de chaque image, c'est son poids
+struct HeavyStrip: View {
+    @Environment(Library.self) private var lib
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let open: () -> Void
+    @State private var laid = false
+    var body: some View {
+        if let t = lib.home.tiles[.heaviest], !t.covers.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    Button(action: open) { FilmStrip(items: t.covers, height: 168, weighted: true) }
+                        .buttonStyle(.plain)
+                }
+                .scrollClipDisabled()
+                .offset(x: laid || reduceMotion ? 0 : 500)
+                .onAppear { withAnimation(.easeOut(duration: 0.8)) { laid = true } }   // la bande se pose sur la table
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("Trier les plus lourds, \(Fmt.items(t.count))")
+                .accessibilityAction(.default, open)
+                Text("Plus une image est large, plus elle pèse. Touche la bande pour trier.").font(.footnote).foregroundStyle(.triText2)
+            }
+        }
+    }
+}
+
+struct MainActions: View {
+    @Environment(Library.self) private var lib
+    let goal: () -> Void, express: () -> Void, smart: () -> Void, sprint: () -> Void, studio: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawn = false
+    var body: some View {
+        let potential = lib.home.potential
+        VStack(alignment: .leading, spacing: 16) {
+            if potential > 0 {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        BigSize(bytes: potential, size: 64)
+                            .overlay(alignment: .bottom) { GreaseMark(kind: .line, amount: drawn || reduceMotion ? 1 : 0, width: 5).frame(height: 12).offset(y: 5) }
+                        Text("à examiner").font(.title3.weight(.semibold))
+                    }
+                    Text("Au maximum. Rien n'est supprimé sans toi.").font(.footnote).foregroundStyle(.triText2).padding(.top, 8)
+                }
+                .onAppear { withAnimation(.easeOut(duration: 0.7).delay(0.7)) { drawn = true } }
+            }
+            TriPrimaryButton(title: "Faire de la place", action: goal)
+                .accessibilityHint("Choisis combien de place il te faut, Tri te propose un plan")
+            VStack(spacing: 0) {
+                row("Express", "Par groupes, en quelques touches", express)
+                row("Intelligent", "D'abord ce que tu jettes d'habitude", smart)
+                row("60 secondes", "Un tri contre la montre", sprint)
+                row("Studio vidéo", "Coupe, compresse, compare", studio)
+                Rule()
+            }
+        }
+    }
+    private func row(_ title: String, _ detail: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 0) {
+                Rule()
+                HStack(alignment: .center, spacing: 12) {
+                    Text(title).font(.big(28)).foregroundStyle(TriTheme.text).lineLimit(1).fixedSize()
+                    Text(detail).font(.footnote).foregroundStyle(.triText2).multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .frame(minHeight: 56)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)
     }
 }
 
-struct Legend: View {
-    let color: Color; let text: String
-    var body: some View {
-        HStack(spacing: 6) { Circle().fill(color).frame(width: 8, height: 8); Text(text).font(.caption).foregroundStyle(.triText2) }
-    }
-}
-
-struct PotentialCard: View {
-    @Environment(Library.self) private var lib
-    let express: () -> Void
-    let swipe: () -> Void
-    var body: some View {
-        let potential = potentialBytes
-        let safe = lib.expressDefaultBytes
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Potentiel de nettoyage").font(.subheadline).foregroundStyle(.triText2)
-                Text(potential > 0 ? "jusqu'à ≈ \(Fmt.size(potential))" : "Rien de lourd à signaler")
-                    .font(.title.bold()).foregroundStyle(potential > 0 ? Color.triAccent : TriTheme.text)
-                    .contentTransition(.numericText())
-                Text(potential > 0 ? "Estimation : doublons, rafales, captures, photos à vérifier et vidéos à compresser. Rien n'est supprimé sans toi." : "Tu peux quand même trier tes plus gros fichiers.")
-                    .font(.footnote).foregroundStyle(.triText2)
-            }
-            if potential > 0 {
-                TriPrimaryButton(title: "Examiner le nettoyage", symbol: "sparkles", action: express)
-                    .accessibilityHint(safe > 0 ? "Les doublons vérifiés sont présélectionnés, tu vérifies avant de supprimer" : "")
-            }
-            TriSecondaryButton(title: "Trier en swipant", symbol: "hand.draw", action: swipe)
-        }
-        .triCard()
-    }
-    private var potentialBytes: Int64 {
-        let ids = lib.duplicateExtras.union(lib.burstExtras).union(lib.similarExtras).union(lib.blurry)
-        var total: Int64 = 0
-        for it in lib.items where lib.decisions[it.id] == nil && !it.isProtected {
-            if ids.contains(it.id) || it.isScreenshot || it.isScreenRecording { total += it.size }
-            else if Compressor.worthIt(it) { total += it.size - Compressor.estimate(it) }
-        }
-        return total
-    }
-}
-
-struct OpportunityRow: View {
+/// Une catégorie = une bande de ses vraies photos
+struct CategoryStrip: View {
     @Environment(Library.self) private var lib
     let category: Category
     let action: () -> Void
     var body: some View {
-        let s = lib.stats(for: category)
-        let pending = category.needsAnalysis && lib.analysisProgress != nil
+        let s = lib.home.tiles[category] ?? .init()
         Button(action: action) {
-            HStack(spacing: 14) {
-                Mosaic(items: lib.sample(for: category), symbol: category.symbol, tint: category.tint)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(category.title).font(.headline).foregroundStyle(TriTheme.text)
-                    Text(subtitle(s.count)).font(.footnote).foregroundStyle(.triText2).lineLimit(2)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(category.title).font(.headline)
+                    Spacer()
+                    if category.needsAnalysis && lib.analysisProgress != nil { ProgressView().controlSize(.mini) }
+                    Text("\(Fmt.count(s.count)) · \(Fmt.size(s.bytes))").font(.edge).foregroundStyle(.triText2)
                 }
-                Spacer(minLength: 6)
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text(Fmt.size(s.bytes)).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(TriTheme.text)
-                    if pending { ProgressView().controlSize(.mini) }
-                    else { Text(Fmt.count(s.count)).font(.caption).foregroundStyle(.triText2) }
-                }
-                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
+                Color.clear.frame(height: 104)
+                    .overlay(alignment: .leading) { FilmStrip(items: s.covers, height: 72).allowsHitTesting(false) }   // la bande sort de l'écran à droite
             }
-            .padding(.horizontal, 14).padding(.vertical, 12)
+            .foregroundStyle(TriTheme.text)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel("\(category.title), \(Fmt.items(s.count)), \(Fmt.size(s.bytes))")
         .accessibilityHint(category.subtitle)
     }
-    private func subtitle(_ n: Int) -> String {
-        if category == .videos {
-            let gain = lib.compressible.reduce(Int64(0)) { $0 + $1.size - Compressor.estimate($1) }
-            if gain > 0 { return "Compresser peut faire gagner ≈ \(Fmt.size(gain))" }
+}
+
+/// Moments : des diapositives sous cadre blanc
+struct MomentsRow: View {
+    @Environment(Library.self) private var lib
+    let open: (Moment) -> Void
+    var body: some View {
+        let list = lib.home.moments
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                TriSectionHeader(title: "Moments", subtitle: "Trie une sortie ou un voyage d'un coup.")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(list) { e in
+                            Button { open(e.moment) } label: {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    AssetImage(asset: e.moment.items[e.moment.items.count / 2].asset, target: CGSize(width: 160, height: 112))
+                                        .frame(width: 160, height: 112)
+                                    Text(e.moment.title).font(.subheadline.weight(.semibold)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+                                    Text("\(Fmt.count(e.count)) · \(Fmt.size(e.bytes))").font(.edge).foregroundStyle(.triText2)
+                                }
+                                .foregroundStyle(TriTheme.text)
+                                .frame(width: 160).padding(14)
+                                .background(TriTheme.tableLight).overlay(Rectangle().strokeBorder(TriTheme.text.opacity(0.18)))
+                            }
+                            .buttonStyle(PressStyle())
+                            .accessibilityLabel("\(e.moment.title), \(Fmt.items(e.count)), \(Fmt.size(e.bytes))")
+                        }
+                    }
+                }
+                .scrollClipDisabled()
+            }
         }
-        return category.subtitle
     }
 }
 
-struct Mosaic: View {
-    let items: [MediaItem]
-    let symbol: String
-    let tint: Color
+/// Une année = une longueur de pellicule
+struct YearRolls: View {
+    @Environment(Library.self) private var lib
+    let open: (Int) -> Void
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            if let first = items.first {
-                AssetImage(asset: first.asset, target: CGSize(width: 64, height: 64))
-                    .frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            } else {
-                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.triSurface2).frame(width: 48, height: 48)
+        if lib.years.count > 1 {
+            let top = Double(max(lib.years.map(\.bytes).max() ?? 1, 1))
+            VStack(alignment: .leading, spacing: 10) {
+                TriSectionHeader(title: "Par année", subtitle: "La longueur de film, c'est le poids. Touche une année pour la trier.")
+                ForEach(lib.years.reversed()) { y in
+                    Button { open(y.id) } label: {
+                        HStack(spacing: 12) {
+                            Text(String(y.id)).font(.big(34)).fixedSize().frame(width: 64, alignment: .leading)
+                            GeometryReader { g in
+                                FilmBase().frame(width: max(26, (g.size.width - 76) * Double(y.bytes) / top))
+                                    .overlay(alignment: .trailing) {
+                                        Text(Fmt.size(y.bytes)).font(.edge).foregroundStyle(.triText2).fixedSize().alignmentGuide(.trailing) { $0[.leading] - 8 }
+                                    }
+                            }
+                            .frame(height: 34)
+                        }
+                        .foregroundStyle(TriTheme.text).frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel("\(String(y.id)), \(Fmt.items(y.count)), \(Fmt.size(y.bytes))")
+                }
             }
-            Image(systemName: symbol).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                .frame(width: 20, height: 20).background(tint, in: Circle())
-                .overlay(Circle().strokeBorder(TriTheme.surface, lineWidth: 2))
-                .offset(x: 5, y: 5)
         }
-        .frame(width: 54, height: 54, alignment: .topLeading)
-        .accessibilityHidden(true)
     }
 }
 
 struct LimitedBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.triDanger)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Accès limité").font(.subheadline.bold())
                 Text("Tri ne voit que les photos que tu as choisies : les chiffres ne concernent pas toute ta photothèque.").font(.footnote).foregroundStyle(.triText2)
                 Button("Autoriser toutes les photos") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.font(.footnote.bold())
             }
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.yellow.opacity(0.08), in: RoundedRectangle(cornerRadius: TriTheme.radiusS, style: .continuous))
+        .triBlock()
     }
 }
 
@@ -367,7 +412,7 @@ struct HistoryCard: View {
                 Text("Ces éléments sont passés par « Supprimés récemment » de Photos.").font(.caption).foregroundStyle(.triText2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .triCard()
+            .triBlock()
         }
     }
 }
@@ -378,35 +423,53 @@ struct SettingsView: View {
     @Environment(Library.self) private var lib
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
+    @AppStorage("light") private var light = LightMode.table
     var body: some View {
         NavigationStack {
             List {
+                Group {
+                Section {
+                    Picker("Lumière", selection: $light) { ForEach(LightMode.allCases) { Text($0.rawValue).tag($0) } }
+                } footer: { Text("La chambre noire passe l'app en rouge sombre, plus douce la nuit.") }
                 Section("Accès aux photos") {
                     HStack {
                         Text("État")
                         Spacer()
                         Text(lib.status == .authorized ? "Accès complet" : lib.status == .limited ? "Accès limité" : "Refusé").foregroundStyle(.triText2)
                     }
-                    Button("Modifier dans Réglages") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+                    Button("Modifier dans Réglages") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.foregroundStyle(.triAccent)
                 }
                 Section("Analyse") {
-                    Button("Relancer l'analyse") { Task { await lib.scan() }; dismiss() }
-                    Button("Effacer mes décisions de tri", role: .destructive) { confirmReset = true }
+                    Button("Relancer l'analyse") { Task { await lib.scan() }; dismiss() }.foregroundStyle(.triAccent)
+                    Button("Effacer mes décisions de tri", role: .destructive) { confirmReset = true }.foregroundStyle(.triDanger)
+                }
+                Section("Tes habitudes") {
+                    let known = Trait.allCases.filter { lib.habits.outOfTen($0) != nil }
+                    if known.isEmpty {
+                        Text("Tri apprend de tes choix pour te montrer d'abord ce que tu jettes d'habitude. Encore quelques tris et tu verras tes tendances ici.").font(.footnote).foregroundStyle(.triText2)
+                    }
+                    ForEach(known, id: \.self) { t in
+                        LabeledContent(t.plural.prefix(1).uppercased() + t.plural.dropFirst(), value: "\(lib.habits.outOfTen(t) ?? 0) sur 10 jetés")
+                    }
+                    if !known.isEmpty { Button("Oublier mes habitudes", role: .destructive) { lib.forgetHabits() }.foregroundStyle(.triDanger) }
                 }
                 Section("Confidentialité") {
                     Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. Tri garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions) dans son propre espace.")
                         .font(.footnote).foregroundStyle(.triText2)
                 }
                 Section("Bon à savoir") {
-                    Text("Les favoris ⭐ ne sont jamais proposés. Swiper à gauche met dans la corbeille de Tri : rien n'est supprimé avant ta confirmation dans iOS. Les éléments supprimés restent 30 jours dans Photos › Supprimés récemment.")
+                    Text("Les favoris ne sont jamais proposés. Glisser à gauche met dans la corbeille de Tri : rien n'est supprimé avant ta confirmation dans iOS. Les éléments supprimés restent 30 jours dans Photos › Supprimés récemment.")
                         .font(.footnote).foregroundStyle(.triText2)
                 }
                 Section {
                     HStack { Text("Version"); Spacer(); Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—").foregroundStyle(.triText2) }
                 }
+                }
+                .listRowBackground(Color.clear).listRowSeparatorTint(TriTheme.text.opacity(0.22))
             }
             .scrollContentBackground(.hidden)
-            .background(TriTheme.background)
+            .listStyle(.grouped)
+            .background(TableBackground())
             .navigationTitle("Réglages").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("OK") { dismiss() } } }
             .confirmationDialog("Effacer toutes tes décisions ?", isPresented: $confirmReset, titleVisibility: .visible) {

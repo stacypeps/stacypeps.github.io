@@ -30,9 +30,9 @@ enum CompressQuality: String, CaseIterable, Identifiable {
     }
     var detail: String {
         switch self {
-        case .hd720: return "Le plus léger. Correct sur téléphone, moins net sur grand écran."
-        case .fullHD: return "Conseillé : parfait sur téléphone, Insta et TikTok, beaucoup plus léger."
-        case .original: return "Garde la résolution (ex. 4K) avec un codage plus efficace. Gain plus faible."
+        case .hd720: return "Le plus léger. Perte visible sur grand écran ou en zoomant."
+        case .fullHD: return "Conseillé. Une vidéo 4K perd des détails fins, surtout visibles en zoomant ou sur une télé."
+        case .original: return "Même définition, réencodée. La perte la plus faible, mais le gain peut être petit."
         }
     }
     var presets: [String] {
@@ -69,7 +69,7 @@ enum Compressor {
     /// Vidéos créées par Tri (pas de double compression)
     nonisolated(unsafe) static var done: Set<String> = []
     /// Une vidéo vaut la peine d'être compressée si on gagne au moins ~40 Mo. Jamais les favoris.
-    static func worthIt(_ it: MediaItem) -> Bool { !done.contains(it.id) && !it.isProtected && it.isVideo && it.duration > 3 && it.size - estimate(it) > 40_000_000 }
+    static func worthIt(_ it: MediaItem, done: Set<String> = Compressor.done) -> Bool { !done.contains(it.id) && !it.isProtected && it.isVideo && !it.losesEffect && it.duration > 3 && it.size - estimate(it) > 40_000_000 }
 
     /// Estimation (pas une mesure) de la taille après compression
     static func estimate(_ it: MediaItem, quality: CompressQuality = .current) -> Int64 {
@@ -88,31 +88,30 @@ enum Compressor {
         return quality.presets.last ?? AVAssetExportPreset1920x1080
     }
 
-    final class IdBox: @unchecked Sendable { var id: String? }
-
-    /// Compresse la vidéo, enregistre la copie dans Photos (même date, même lieu) et renvoie sa taille réelle.
-    /// L'original n'est pas touché : c'est à l'utilisateur de le mettre à la corbeille.
-    static func compress(_ it: MediaItem, quality: CompressQuality = .current, canceller: CompressCanceller? = nil,
-                         progress: @escaping @MainActor (Double) -> Void) async throws -> (size: Int64, newId: String?) {
+    static func load(_ it: MediaItem) async throws -> AVAsset {
         let opts = PHVideoRequestOptions()
         opts.isNetworkAccessAllowed = true
         opts.deliveryMode = .highQualityFormat
         opts.version = .current
-        let source: AVAsset = try await withCheckedThrowingContinuation { c in
+        return try await withCheckedThrowingContinuation { c in
             PHImageManager.default().requestAVAsset(forVideo: it.asset, options: opts) { a, _, _ in
                 if let a { c.resume(returning: a) } else { c.resume(throwing: CompressError.load) }
             }
         }
-        if canceller?.cancelled == true { throw CompressError.cancelled }
-        let presetName = await preset(for: source, quality: quality)
-        guard let ex = AVAssetExportSession(asset: source, presetName: presetName) else { throw CompressError.export("préréglage indisponible") }
+    }
+
+    static func fileSize(_ u: URL) -> Int64 { ((try? FileManager.default.attributesOfItem(atPath: u.path)[.size]) as? NSNumber)?.int64Value ?? 0 }
+
+    /// Exporte vers un fichier temporaire, à supprimer par l'appelant
+    static func export(_ source: AVAsset, preset: String, range: CMTimeRange? = nil, canceller: CompressCanceller?,
+                       progress: @escaping @MainActor (Double) -> Void) async throws -> URL {
+        guard let ex = AVAssetExportSession(asset: source, presetName: preset) else { throw CompressError.export("préréglage indisponible") }
         let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov")
-        defer { try? FileManager.default.removeItem(at: out) }   // fichier temporaire toujours nettoyé
         ex.outputURL = out
         ex.outputFileType = .mov
         ex.shouldOptimizeForNetworkUse = false
+        if let range { ex.timeRange = range }
         canceller?.attach(ex)
-
         let poll = Task { @MainActor in
             while !Task.isCancelled {
                 progress(Double(ex.progress))
@@ -121,12 +120,32 @@ enum Compressor {
         }
         await ex.export()
         poll.cancel()
-        if ex.status == .cancelled || canceller?.cancelled == true { throw CompressError.cancelled }
-        guard ex.status == .completed, FileManager.default.fileExists(atPath: out.path) else {
-            throw CompressError.export(ex.error?.localizedDescription ?? "inconnue")
+        let cancelled = ex.status == .cancelled || canceller?.cancelled == true
+        guard !cancelled, ex.status == .completed, FileManager.default.fileExists(atPath: out.path) else {
+            try? FileManager.default.removeItem(at: out)
+            throw cancelled ? CompressError.cancelled : CompressError.export(ex.error?.localizedDescription ?? "inconnue")
         }
-        let newSize = ((try? FileManager.default.attributesOfItem(atPath: out.path)[.size]) as? NSNumber)?.int64Value ?? 0
-        guard newSize > 0, Double(newSize) < Double(it.size) * 0.85 else { throw CompressError.notWorth }
+        return out
+    }
+
+    final class IdBox: @unchecked Sendable { var id: String? }
+
+    /// Compresse la vidéo, enregistre la copie dans Photos (même date, même lieu) et renvoie sa taille réelle.
+    /// L'original n'est pas touché : c'est à l'utilisateur de le mettre à la corbeille.
+    /// `kept` : passage gardé en secondes. `lossless` : coupe sans réencoder, l'image reste exactement la même.
+    static func compress(_ it: MediaItem, quality: CompressQuality = .current, kept: ClosedRange<Double>? = nil, lossless: Bool = false, canceller: CompressCanceller? = nil,
+                         progress: @escaping @MainActor (Double) -> Void) async throws -> (size: Int64, newId: String?) {
+        let source = try await load(it)
+        if canceller?.cancelled == true { throw CompressError.cancelled }
+        let range = kept.map { CMTimeRange(start: CMTime(seconds: $0.lowerBound, preferredTimescale: 600), end: CMTime(seconds: $0.upperBound, preferredTimescale: 600)) }
+        let chosen = lossless ? AVAssetExportPresetPassthrough : await preset(for: source, quality: quality)
+        let out = try await export(source, preset: chosen, range: range, canceller: canceller, progress: progress)
+        defer { try? FileManager.default.removeItem(at: out) }   // fichier temporaire toujours nettoyé
+        let newSize = fileSize(out)
+        guard newSize > 0, Double(newSize) < Double(it.size) * (kept == nil ? 0.85 : 0.98) else { throw CompressError.notWorth }
+        // La copie doit être complète avant de remplacer quoi que ce soit
+        let copied = (try? await AVURLAsset(url: out).load(.duration).seconds) ?? 0
+        guard abs(copied - (kept.map { $0.upperBound - $0.lowerBound } ?? it.duration)) < 1 else { throw CompressError.export("la copie est incomplète") }
         let original = it.asset
         let box = IdBox()
         do {
@@ -162,72 +181,120 @@ struct CompressSheet: View {
     @State private var result: Int64?
     @State private var error: String?
     @State private var canceller: CompressCanceller?
+    @State private var sample: QualitySample?
+    @State private var sampling = false
+    @State private var kept: ClosedRange<Double> = 0...1
+    @State private var lossless = true
+    @State private var preview = VideoLoop()
+    private var cutting: Bool { kept != 0...1 }
+    private var asIs: Bool { cutting && lossless }
+    private var estimate: Int64 {
+        let whole = asIs ? item.size : sample?.size ?? Compressor.estimate(item, quality: quality)
+        return Int64(Double(whole) * (kept.upperBound - kept.lowerBound))
+    }
     @AppStorage("compressQuality") private var qualityRaw = CompressQuality.fullHD.rawValue
     private var quality: CompressQuality { CompressQuality(rawValue: qualityRaw) ?? .fullHD }
 
     var body: some View {
         VStack(spacing: 20) {
             Capsule().fill(.secondary.opacity(0.4)).frame(width: 40, height: 5).padding(.top, 8)
-            AssetImage(asset: item.asset, target: CGSize(width: 220, height: 220))
-                .frame(width: 130, height: 130).clipShape(RoundedRectangle(cornerRadius: 22))
-                .overlay(alignment: .bottomTrailing) {
-                    Text(Fmt.duration(item.duration)).font(.caption2.bold()).padding(.horizontal, 6).padding(.vertical, 3)
-                        .background(.black.opacity(0.6), in: Capsule()).padding(6)
-                }
             if let result {
-                Image(systemName: "checkmark.seal.fill").font(.system(size: 44)).foregroundStyle(.triAccent)
-                    .symbolEffect(.bounce, value: result)
+                BigSize(bytes: max(0, item.size - result), size: 120).padding(.top, 40)
+                Text("à gagner").font(.title2.bold())
                 HStack(spacing: 10) {
                     Text(Fmt.size(item.size)).strikethrough().foregroundStyle(.secondary)
                     Image(systemName: "arrow.right")
                     Text(Fmt.size(result)).foregroundStyle(.triAccent)
                 }
                 .font(.title2.bold())
-                Text("La version compressée est dans ta galerie (même date, même lieu). L'original est dans ta corbeille : supprime-le pour gagner \(Fmt.size(item.size - result)).")
+                Text("La nouvelle version est dans ta galerie (même date, même lieu). L'original est dans ta corbeille : supprime-le pour gagner \(Fmt.size(item.size - result)). Regarde la copie dans Photos avant, si tu veux.")
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
                 Spacer()
-                bigButton("Continuer", color: .white, fg: .black) { onDone?(); dismiss() }
+                TriPrimaryButton(title: "Continuer") { onDone?(); dismiss() }.padding(.horizontal, 24).padding(.bottom, 20)
             } else {
-                VStack(spacing: 6) {
-                    Text("Compresser cette vidéo").font(.title3.bold())
-                    HStack(spacing: 10) {
-                        Text(Fmt.size(item.size))
-                        Image(systemName: "arrow.right").foregroundStyle(.secondary)
-                        Text("≈ \(Fmt.size(Compressor.estimate(item, quality: quality)))").foregroundStyle(.triAccent)
-                            .contentTransition(.numericText())
+                ScrollView {
+                    VStack(spacing: 18) {
+                        if let sample, !asIs { CurtainCompare(sample: sample) } else {
+                            ZStack {
+                                AssetImage(asset: item.asset, target: CGSize(width: 360, height: 230), fill: false, placeholder: TriTheme.film)
+                                if let p = preview.player { LoopingVideo(player: p) }
+                            }
+                            .frame(height: 230)
+                        }
+                        FilmTrimmer(item: item, kept: $kept) { t in
+                            if preview.playing { preview.togglePlay() }
+                            preview.seek(to: t)
+                        }
+                        .disabled(running || sampling)
+                        VStack(spacing: 4) {
+                            HStack(spacing: 10) {
+                                Text(Fmt.size(item.size))
+                                Image(systemName: "arrow.right").foregroundStyle(.triText2)
+                                Text("≈ \(Fmt.size(estimate))").foregroundStyle(.triAccent)
+                                    .contentTransition(.numericText())
+                            }
+                            .font(.big(44))
+                            Text(asIs ? "Estimation. L'image reste exactement la même, seule la durée change." : sample == nil ? "Estimation. Teste la qualité pour un chiffre plus juste." : "Calculé sur des extraits vraiment compressés. Peut varier selon les scènes.")
+                                .font(.caption).foregroundStyle(.triText2).multilineTextAlignment(.center)
+                        }
+                        if cutting { Toggle("Couper sans perdre en qualité", isOn: $lossless).font(.subheadline.weight(.semibold)).tint(.triAccent).disabled(running) }
+                        if !asIs { QualityPicker(qualityRaw: $qualityRaw).disabled(running || sampling) }
+                        if asIs {
+                        } else if let sample {
+                            VStack(spacing: 8) {
+                                ForEach(sample.facts) { f in
+                                    HStack {
+                                        Text(f.name).foregroundStyle(.triText2)
+                                        Spacer()
+                                        Text(f.before == f.after ? "\(f.after), inchangé" : "\(f.before) → \(f.after)")
+                                            .foregroundStyle(f.before == f.after ? TriTheme.text : Color.triDanger)
+                                    }
+                                }
+                            }
+                            .font(.footnote).triBlock()
+                        } else if !running {
+                            TriSecondaryButton(title: sampling ? "Compression des extraits…" : "Tester la qualité avant", action: test).disabled(sampling)
+                        }
+                        if item.losesEffect {
+                            Text("Ralenti ou vidéo cinématique : l'effet sera figé dans la copie, tu ne pourras plus le modifier.").font(.footnote).foregroundStyle(.triDanger).multilineTextAlignment(.center)
+                        }
+                        Text((cutting ? "Ce que tu coupes n'existera plus que dans l'original. " : "") + (asIs ? "" : "Compresser enlève toujours un peu de qualité. ") + "L'original va dans la corbeille de Tri une fois la copie enregistrée : tu compares, puis tu décides.")
+                            .font(.footnote).foregroundStyle(.triText2).multilineTextAlignment(.center)
+                        if let error { Text(error).font(.footnote).foregroundStyle(.triDanger).multilineTextAlignment(.center) }
                     }
-                    .font(.headline)
-                    Text("\(item.resolution) · taille finale estimée").font(.caption).foregroundStyle(.triText2)
+                    .padding(.horizontal, 24)
                 }
-                QualityPicker(qualityRaw: $qualityRaw).disabled(running).padding(.horizontal, 24)
-                Text("L'original va dans ta corbeille seulement une fois la copie enregistrée. Tu décides ensuite.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
-                if let error {
-                    Text(error).font(.footnote).foregroundStyle(.orange).multilineTextAlignment(.center).padding(.horizontal, 24)
-                }
-                Spacer()
                 if running {
                     VStack(spacing: 8) {
                         ProgressView(value: progress).tint(.triAccent)
-                        Text("Compression… \(Int(progress * 100)) % — garde l'app ouverte").font(.footnote).foregroundStyle(.secondary)
+                        Text("\(Int(progress * 100)) %. Garde l'app ouverte.").font(.footnote).foregroundStyle(.secondary)
                         Button("Annuler", role: .cancel) { canceller?.cancel() }.padding(.top, 6)
                     }
                     .padding(.horizontal, 24).padding(.bottom, 24)
                 } else {
-                    bigButton("Compresser", color: .triAccent, fg: .black) { start() }
+                    TriPrimaryButton(title: asIs ? "Couper" : cutting ? "Couper et compresser" : "Compresser") { start() }.disabled(sampling).padding(.horizontal, 24).padding(.bottom, 20)
                 }
             }
         }
+        .background(TableBackground())
         .interactiveDismissDisabled(running)
         .onAppear { if autoStart { start() } }
+        .onChange(of: qualityRaw) { sample = nil }
+        .onAppear { preview.load(item.asset) }
+        .onDisappear { canceller?.cancel(); preview.stop() }
     }
 
-    private func bigButton(_ t: String, color: Color, fg: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(t).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 18)
-                .background(color, in: RoundedRectangle(cornerRadius: 18)).foregroundStyle(fg)
+    private func test() {
+        let c = CompressCanceller(), q = quality
+        canceller = c; sampling = true; error = nil
+        Task {
+            defer { sampling = false }
+            do {
+                let r = try await Compressor.sample(item, quality: q, canceller: c)
+                withAnimation(.snappy) { sample = r }
+            } catch CompressError.cancelled {
+            } catch { self.error = error.localizedDescription }
         }
-        .padding(.horizontal, 24).padding(.bottom, 20)
     }
 
     private func start() {
@@ -237,7 +304,8 @@ struct CompressSheet: View {
         UIApplication.shared.isIdleTimerDisabled = true
         let c = CompressCanceller()
         canceller = c
-        let q = quality
+        let q = quality, cut = cutting ? (kept.lowerBound * item.duration)...(kept.upperBound * item.duration) : nil, same = asIs
+        preview.stop()
         Task {
             defer {
                 running = false
@@ -245,10 +313,9 @@ struct CompressSheet: View {
                 UIApplication.shared.isIdleTimerDisabled = previousIdle
             }
             do {
-                let r = try await Compressor.compress(item, quality: q, canceller: c) { p in progress = p }
+                let r = try await Compressor.compress(item, quality: q, kept: cut, lossless: same, canceller: c) { p in progress = p }
                 let size = r.size
-                lib.markCompressed(r.newId)
-                lib.decide(item, .delete)
+                lib.replace(item, by: r, compressed: !same)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 withAnimation(.spring) { result = size }
             } catch {
@@ -275,10 +342,20 @@ struct QualityPicker: View {
 
 // MARK: - Compresser plusieurs vidéos d'un coup
 
+enum VideoSort: String, CaseIterable, Identifiable {
+    case gain = "Plus gros gain", size = "Plus lourdes", long = "Plus longues", recent = "Plus récentes", old = "Plus anciennes"
+    var id: String { rawValue }
+}
+
 struct CompressAllView: View {
+    /// Vidéos cochées à l'ouverture (plan d'un objectif) ; sinon rien n'est coché
+    var preselected: Set<String> = []
     @Environment(Library.self) private var lib
     @Environment(\.dismiss) private var dismiss
     @State private var videos: [MediaItem] = []
+    @State private var sort = VideoSort.gain
+    @State private var only4K = false
+    @State private var testing: MediaItem?
     @State private var selection: Set<String> = []
     @State private var running = false
     @State private var current = 0
@@ -295,6 +372,17 @@ struct CompressAllView: View {
     @State private var deleting = false
     @State private var freed: Int64?
 
+    private func gain(_ v: MediaItem) -> Int64 { max(0, v.size - Compressor.estimate(v, quality: quality)) }
+    private var shown: [MediaItem] {
+        let l = only4K ? videos.filter { max($0.asset.pixelWidth, $0.asset.pixelHeight) >= 3840 } : videos
+        switch sort {
+        case .gain: return l.map { ($0, gain($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
+        case .size: return l.sorted { $0.size > $1.size }
+        case .long: return l.sorted { $0.duration > $1.duration }
+        case .recent: return l.sorted { $0.date > $1.date }
+        case .old: return l.sorted { $0.date < $1.date }
+        }
+    }
     private var gain: Int64 {
         videos.filter { selection.contains($0.id) }.reduce(0) { $0 + max(0, $1.size - Compressor.estimate($1, quality: quality)) }
     }
@@ -307,13 +395,14 @@ struct CompressAllView: View {
                 } else if running || finished {
                     progressView
                 } else if videos.isEmpty {
-                    ContentUnavailableView("Rien à compresser", systemImage: "wand.and.stars",
-                                           description: Text("Tes vidéos sont déjà légères."))
+                    ContentUnavailableView("Rien à compresser", systemImage: "film",
+                                           description: Text("Aucune vidéo à traiter. Les favorites et celles déjà compressées ne sont pas proposées."))
                 } else {
                     picker
                 }
             }
-            .navigationTitle("Compresser les vidéos")
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(TableBackground())
+            .navigationTitle("Studio vidéo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -324,26 +413,40 @@ struct CompressAllView: View {
         .interactiveDismissDisabled(running)
         .onAppear {
             guard videos.isEmpty else { return }
-            videos = lib.compressible
-            selection = Set(videos.map(\.id))
+            videos = lib.studioVideos
+            selection = preselected.intersection(videos.map(\.id))
         }
+        .sheet(item: $testing, onDismiss: {
+            // La vidéo a pu être compressée depuis la feuille
+            videos = lib.studioVideos
+            selection.formIntersection(videos.map(\.id))
+        }) { CompressSheet(item: $0) }
     }
 
     private var picker: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
-                VStack(spacing: 6) {
-                    Text("≈ \(Fmt.size(gain))").font(.system(size: 46, weight: .heavy, design: .rounded))
-                        .foregroundStyle(LinearGradient(colors: [.blue, .cyan], startPoint: .leading, endPoint: .trailing))
-                        .contentTransition(.numericText()).animation(.snappy, value: gain)
-                    Text("gain estimé en compressant \(Fmt.count(selection.count)) vidéos").font(.subheadline).foregroundStyle(.secondary)
-                    QualityPicker(qualityRaw: $qualityRaw).padding(.horizontal, 20).padding(.top, 8)
-                    Text("Full HD : parfait pour Insta, TikTok et ton écran. Même date, même lieu. Tes favoris ⭐ ne sont jamais compressés. Les originaux vont dans ta corbeille, c'est toi qui les supprimes à la fin.")
-                        .font(.footnote).foregroundStyle(.tertiary).multilineTextAlignment(.center).padding(.horizontal, 24).padding(.top, 2)
+                VStack(alignment: .leading, spacing: 6) {
+                    BigSize(bytes: gain, size: 128, approx: gain > 0).animation(.snappy, value: gain).padding(.horizontal, TriTheme.margin)
+                    Text(selection.isEmpty ? "Choisis les vidéos à alléger" : "gain estimé sur \(Fmt.items(selection.count, "vidéo", "vidéos"))").font(.subheadline).foregroundStyle(.triText2).padding(.horizontal, TriTheme.margin)
+                    QualityPicker(qualityRaw: $qualityRaw).padding(.horizontal, TriTheme.margin).padding(.top, 8)
+                    HStack(spacing: 10) {
+                        Menu {
+                            Picker("Trier", selection: $sort) { ForEach(VideoSort.allCases) { Text($0.rawValue).tag($0) } }
+                        } label: { chip(sort.rawValue, "arrow.up.arrow.down", on: false) }
+                        Button { withAnimation(.snappy) { only4K.toggle() } } label: { chip("4K", "4k.tv", on: only4K) }
+                            .accessibilityAddTraits(only4K ? .isSelected : [])
+                        Spacer()
+                        Button(allShown ? "Aucune" : "Toutes") {
+                            withAnimation(.snappy) { if allShown { selection.subtract(shown.map(\.id)) } else { selection.formUnion(shown.map(\.id)) } }
+                        }
+                        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                    }
+                    .padding(.horizontal, 16).padding(.top, 10)
                 }
                 .padding(.vertical, 16)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
-                    ForEach(videos) { v in
+                    ForEach(shown) { v in
                         let on = selection.contains(v.id)
                         Button {
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -352,54 +455,53 @@ struct CompressAllView: View {
                             Color.clear.aspectRatio(1, contentMode: .fit)
                                 .overlay(AssetImage(asset: v.asset, target: CGSize(width: 130, height: 130)))
                                 .clipped()
-                                .opacity(on ? 1 : 0.45)
                                 .overlay(alignment: .bottomLeading) {
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text("\(Fmt.size(v.size)) → ≈\(Fmt.size(Compressor.estimate(v, quality: quality)))").font(.caption2.bold())
                                         Text(Fmt.duration(v.duration)).font(.caption2)
                                     }
-                                    .padding(6).frame(maxWidth: .infinity, alignment: .leading)
+                                    .foregroundStyle(.white).padding(6).frame(maxWidth: .infinity, alignment: .leading)
                                     .background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom))
                                 }
-                                .overlay(alignment: .topTrailing) {
-                                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3)
-                                        .symbolRenderingMode(.palette).foregroundStyle(.white, on ? Color.blue : Color.black.opacity(0.3)).padding(5)
-                                }
+                                .overlay { GreaseMark(kind: .circle, amount: on ? 1 : 0, width: 6).padding(14).padding(.bottom, 26).animation(.easeOut(duration: 0.3), value: on) }
                         }
                         .buttonStyle(.plain)
+                        .contextMenu { Button("Couper ou tester la qualité", systemImage: "scissors") { testing = v } }
+                        .accessibilityLabel("Vidéo du \(Fmt.date(v.date)), \(Fmt.duration(v.duration)), \(Fmt.size(v.size))")
+                        .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                Color.clear.frame(height: 130)
+                Color.clear.frame(height: 190)
             }
             VStack(spacing: 8) {
-                Button { Task { await run() } } label: {
-                    Label("Compresser \(Fmt.count(selection.count)) vidéos", systemImage: "wand.and.stars").font(.headline)
-                        .frame(maxWidth: .infinity).padding(.vertical, 18)
-                        .background(selection.isEmpty ? Color(white: 0.2) : Color.blue, in: RoundedRectangle(cornerRadius: 18))
-                        .foregroundStyle(.white)
+                if let first = shown.first(where: { selection.contains($0.id) }) {
+                    TriSecondaryButton(title: selection.count == 1 ? "Couper ou tester la qualité" : "Tester la qualité sur une vidéo") { testing = first }
                 }
-                .disabled(selection.isEmpty)
+                TriPrimaryButton(title: selection.isEmpty ? "Choisis une vidéo" : "Compresser \(Fmt.items(selection.count, "vidéo", "vidéos"))") { Task { await run() } }
+                    .disabled(selection.isEmpty)
                 Text("Garde l'app ouverte et l'iPhone branché pendant la compression.").font(.caption2).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 16).padding(.vertical, 12).background(.ultraThinMaterial)
+            .padding(.horizontal, 16).padding(.vertical, 12).background(TriTheme.background.ignoresSafeArea()).overlay(alignment: .top) { Rule() }
         }
+    }
+
+    private var allShown: Bool { !shown.isEmpty && shown.allSatisfy { selection.contains($0.id) } }
+    private func chip(_ t: String, _ symbol: String, on: Bool) -> some View {
+        Label(t, systemImage: symbol).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44)
+            .background(on ? TriTheme.text : .clear).overlay(Rectangle().strokeBorder(TriTheme.text, lineWidth: 1.5)).foregroundStyle(on ? TriTheme.onColor : TriTheme.text)
     }
 
     private var progressView: some View {
         VStack(spacing: 22) {
             Spacer()
-            ZStack {
-                Circle().stroke(Color.triSurface2, lineWidth: 14)
-                Circle().trim(from: 0, to: overall).stroke(LinearGradient(colors: [.blue, .cyan], startPoint: .top, endPoint: .bottom), style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                    .rotationEffect(.degrees(-90)).animation(.easeInOut, value: overall)
-                VStack(spacing: 4) {
-                    Text(finished ? "Terminé" : "\(min(current + 1, total)) / \(total)").font(.title.bold()).contentTransition(.numericText())
-                    Text("\(Fmt.size(saved)) gagnés").font(.subheadline).foregroundStyle(.secondary).contentTransition(.numericText())
-                }
+            VStack(alignment: .leading, spacing: 14) {
+                BigSize(bytes: saved, size: 128)
+                Text(finished ? "gagnés, une fois les originaux supprimés" : "gagnés. Vidéo \(min(current + 1, total)) sur \(total)").font(.title3.bold())
+                GeometryReader { g in FilmBase().frame(width: max(26, g.size.width * overall)).animation(.easeInOut, value: overall) }.frame(height: 48)
             }
-            .frame(width: 200, height: 200)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if failures > 0 {
-                Text("\(failures) vidéo(s) ignorée(s) : déjà légères ou illisibles.").font(.footnote).foregroundStyle(.orange)
+                Text("\(Fmt.items(failures, "vidéo ignorée : déjà légère ou illisible.", "vidéos ignorées : déjà légères ou illisibles."))").font(.footnote).foregroundStyle(.triDanger)
             }
             Spacer()
             if finished {
@@ -411,7 +513,7 @@ struct CompressAllView: View {
                         Button("Plus tard (ils restent dans la corbeille)") { dismiss() }.font(.subheadline).padding(.bottom, 8)
                     }
                 } else {
-                    Button("Fermer") { dismiss() }.buttonStyle(.borderedProminent).controlSize(.large).padding(.bottom, 30)
+                    TriPrimaryButton(title: "Fermer") { dismiss() }.padding(.bottom, 12)
                 }
             } else {
                 VStack(spacing: 10) {
@@ -440,8 +542,7 @@ struct CompressAllView: View {
                 let c = CompressCanceller()
                 canceller = c
                 let r = try await Compressor.compress(v, quality: quality, canceller: c) { p in currentProgress = p }
-                lib.markCompressed(r.newId)
-                lib.decide(v, .delete)
+                lib.replace(v, by: r)
                 originals.insert(v.id)
                 withAnimation { saved += v.size - r.size }
             } catch CompressError.cancelled {
@@ -458,8 +559,9 @@ struct CompressAllView: View {
 
     private func deleteOriginals() async {
         deleting = true
+        let before = lib.netFreed
         let r = await lib.delete(originals)
         deleting = false
-        if r.ok { withAnimation(.spring) { freed = r.bytes } }
+        if r.ok { withAnimation(.spring) { freed = lib.netFreed - before } }   // copies déduites
     }
 }

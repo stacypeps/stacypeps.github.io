@@ -2,17 +2,26 @@ import SwiftUI
 import Photos
 
 struct SwipeSession: View {
-    let category: Category
+    let source: SortSource
     @Environment(Library.self) private var lib
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
 
     @State private var queue: [MediaItem] = []
+    @State private var loaded = false
     @State private var index = 0
     @State private var offset: CGSize = .zero
     @State private var flying = false
+    /// Loupe en main : le geste de tri est suspendu
+    @State private var looking = false
+    @GestureState private var dragging = false
     @State private var undoStack: [UndoStep] = []
     @State private var showBin = false
-    @State private var detailsFor: MediaItem?
+    @State private var viewing: MediaItem?
+    @State private var chosenInViewer: Decision?
+    /// Chrono du tri de 60 secondes : part au premier geste, `nil` = sans chrono
+    @State private var secondsLeft: Double?
+    @State private var clockStarted = false
     @State private var lastHapticZone = 0
     @State private var showGrid = false
     @State private var gridSelection: Set<String> = []
@@ -24,68 +33,84 @@ struct SwipeSession: View {
 
     private var current: MediaItem? { index < queue.count ? queue[index] : nil }
     private var next: MediaItem? { index + 1 < queue.count ? queue[index + 1] : nil }
-    private var remainingBytes: Int64 { queue.dropFirst(index).reduce(0) { $0 + $1.size } }
+    private var timeUp: Bool { secondsLeft == 0 }
+    private var finished: Bool { current == nil || timeUp }
+    private var clockRunning: Bool { clockStarted && !finished && phase == .active && viewing == nil && compressing == nil && !showBin && !showGrid }
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            ZStack {
-                if let current {
+            if !loaded {
+                Color.clear
+            } else if finished {
+                DoneView(sheet: undoStack.compactMap { s in lib.decisions[s.item.id].map { (s.item, $0) } }, timeUp: timeUp && current != nil, showBin: $showBin, resume: { secondsLeft = nil }, close: close)
+            } else if let current {
+                ZStack {
                     if let next {
-                        CardView(item: next, tags: lib.tags(for: next), live: false)
-                            .scaleEffect(0.94 + 0.06 * progress).offset(y: 14 - 14 * progress)
-                            .opacity(0.6 + 0.4 * progress)
+                        CardView(item: next, live: false)
+                            .scaleEffect(0.9 + 0.1 * progress)
+                            .opacity(progress)
                             .id("n-" + next.id)
                     }
-                    CardView(item: current, tags: lib.tags(for: current), live: true)
-                        .overlay(stamps)
+                    CardView(item: current, live: viewing == nil && compressing == nil, mark: offset, looking: $looking)
+                        .contentShape(Rectangle())
+                        .onTapGesture { if !flying, !looking { viewing = current } }
                         .offset(offset)
-                        .rotationEffect(.degrees(Double(offset.width) / 18), anchor: .bottom)
-                        .gesture(drag)
-                        .onTapGesture { detailsFor = current }
+                        .rotationEffect(.degrees(max(-5, min(5, Double(offset.width) / 30))), anchor: .bottom)
+                        .simultaneousGesture(drag)   // avec la loupe ; après offset : le repère du geste ne bouge pas avec la carte
                         .id("c-" + current.id)
                         .transition(.identity)
-                } else {
-                    DoneView(category: category, showBin: $showBin, close: { dismiss() })
                 }
-            }
-            .padding(.horizontal, 14).padding(.top, 8)
-            .frame(maxHeight: .infinity)
-            buttons
-        }
-        .background(TriTheme.background.ignoresSafeArea())
-        .overlay(alignment: .top) {
-            if showHint && current != nil {
-                Text("← corbeille de Tri · garder → · ↑ favori\nRien n'est supprimé avant ta confirmation.")
-                    .font(.footnote).multilineTextAlignment(.center).foregroundStyle(.triText2)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .padding(.top, 150).transition(.opacity)
-                    .allowsHitTesting(false)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .frame(maxHeight: .infinity)
+                caption(current)
+                buttons
             }
         }
-        .onAppear { if queue.isEmpty { queue = lib.queue(for: category) } }
+        .background(TableBackground())
+        .task(id: clockRunning) {
+            guard clockRunning else { return }
+            while let left = secondsLeft, left > 0 {
+                try? await Task.sleep(for: .milliseconds(500))
+                if Task.isCancelled { return }
+                secondsLeft = max(0, left - 0.5)
+            }
+            if timeUp { UINotificationFeedbackGenerator().notificationOccurred(.success); offset = .zero }
+        }
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            queue = lib.queue(for: source)
+            if source == .sprint { secondsLeft = 60 }
+        }
+        .onChange(of: dragging) { _, on in
+            // Geste interrompu par iOS (appel, notification) : `onEnded` n'arrive pas, la carte revient à sa place
+            if !on, !flying, offset != .zero { withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { offset = .zero } }
+        }
         .sheet(isPresented: $showBin) { BinView() }
-        .sheet(item: $detailsFor) { it in DetailsSheet(item: it).presentationDetents([.medium, .large]) }
+        .fullScreenCover(item: $viewing, onDismiss: {
+            if let d = chosenInViewer { chosenInViewer = nil; decide(d) }
+        }) { it in MediaViewer(item: it) { chosenInViewer = $0 } }
         .sheet(item: $compressing) { it in
             CompressSheet(item: it, autoStart: ProcessInfo.processInfo.environment["TRI_SCREEN"] == "compress") { skipCompressed(it) }.presentationDetents([.large])
         }
         .sheet(isPresented: $showGrid) {
             NavigationStack {
-                PickGridScreen(title: category.title, items: Array(queue.dropFirst(index)), selection: $gridSelection, commitTitle: "Mettre à la corbeille") {
+                PickGridScreen(title: source.title, items: Array(queue.dropFirst(index)), selection: $gridSelection, commitTitle: "Mettre à la corbeille") {
                     lib.moveToBin(gridSelection)
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     gridSelection = []
-                    queue = lib.queue(for: category); index = 0; undoStack = []
+                    queue = lib.queue(for: source); index = 0; undoStack = []
                     showGrid = false
                 }
                 .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fermer") { showGrid = false } } }
             }
         }
         .task {
-            if ProcessInfo.processInfo.environment["TRI_SCREEN"] == "compress", let v = queue.first(where: Compressor.worthIt) {
+            if ProcessInfo.processInfo.environment["TRI_SCREEN"] == "compress", let v = queue.first(where: { Compressor.worthIt($0) }) {
                 compressing = v
             }
+            if ProcessInfo.processInfo.environment["TRI_SCREEN"] == "viewer" { viewing = queue.first { !$0.isVideo } }
         }
     }
 
@@ -93,64 +118,52 @@ struct SwipeSession: View {
 
     private var header: some View {
         VStack(spacing: 10) {
-            HStack {
-                Button { lib.saveState(); dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).frame(width: 36, height: 36).background(Color.triSurface2, in: Circle())
+            HStack(spacing: 12) {
+                CircleIcon(symbol: "xmark", label: "Fermer", action: close)
+                Group {
+                    if let s = secondsLeft, loaded, !finished {
+                        Text("\(Int(s.rounded(.up)))").font(.big(44)).foregroundStyle(s < 10 ? Color.triDanger : TriTheme.text).contentTransition(.numericText())
+                            .accessibilityLabel("\(Int(s.rounded(.up))) secondes")
+                    } else { Text(source.title).font(.headline).lineLimit(1).minimumScaleFactor(0.8) }
                 }
-                Spacer()
-                VStack(spacing: 2) {
-                    Text(category.title).font(.headline)
-                    Text(current == nil ? "Terminé" : "\(Fmt.count(index + 1)) sur \(Fmt.count(queue.count)) · \(Fmt.size(remainingBytes)) restants")
-                        .font(.caption).foregroundStyle(.secondary).contentTransition(.numericText())
-                }
-                Spacer()
-                Button { showGrid = true } label: {
-                    Image(systemName: "square.grid.3x3.fill").font(.system(size: 14, weight: .semibold)).frame(width: 36, height: 36).background(Color.triSurface2, in: Circle())
-                }
-                .disabled(current == nil)
-                Button { showBin = true } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "trash.fill")
-                        if lib.binCount > 0 { Text(Fmt.size(lib.binBytes)).font(.caption.bold()).contentTransition(.numericText()) }
-                    }
-                    .font(.system(size: 14, weight: .semibold))
-                    .padding(.horizontal, 12).frame(height: 36)
-                    .background(lib.binCount > 0 ? Color.red.opacity(0.2) : Color.triSurface2, in: Capsule())
-                    .foregroundStyle(lib.binCount > 0 ? .red : .primary)
-                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                Menu {
+                    if let current, !finished { Button("Voir en grand", systemImage: "arrow.up.left.and.arrow.down.right") { viewing = current } }
+                    if !finished { Button("Choisir dans la grille", systemImage: "square.grid.3x3") { showGrid = true } }
+                    Button("Ouvrir la corbeille", systemImage: "trash") { showBin = true }
+                } label: { CircleIconLabel(symbol: "ellipsis") }
+                    .accessibilityLabel("Plus d'options")
             }
-            ProgressView(value: Double(index), total: Double(max(queue.count, 1))).tint(.triAccent)
+            if loaded && !finished {
+                GeometryReader { g in
+                    let part = secondsLeft.map { $0 / 60 } ?? Double(index) / Double(max(queue.count, 1))
+                    Rule().overlay(alignment: .leading) { Rectangle().fill(TriTheme.text).frame(width: g.size.width * part, height: 4) }
+                        .animation(.linear(duration: secondsLeft == nil ? 0.2 : 0.5), value: part)
+                }
+                .frame(height: 4).accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, 16).padding(.top, 6)
     }
 
-    // MARK: Tampons GARDER / SUPPRIMER
+    private func close() { lib.saveState(); dismiss() }
 
     private var progress: CGFloat { min(1, max(abs(offset.width), -offset.height) / 220) }
-    private var stamps: some View {
-        ZStack {
-            Stamp(text: "GARDER", color: .triAccent, angle: -14).opacity(Double(max(0, min(1, offset.width / 110))))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(28)
-            Stamp(text: "CORBEILLE", color: .triDanger, angle: 14).opacity(Double(max(0, min(1, -offset.width / 110))))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(28)
-            Stamp(text: "FAVORI", color: .yellow, angle: 0).opacity(abs(offset.width) < 70 ? Double(max(0, min(1, (-offset.height - 30) / 110))) : 0)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 140)
-        }
-        .allowsHitTesting(false)
-    }
 
     // MARK: Geste
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 8)
+            .updating($dragging) { _, d, _ in d = true }
             .onChanged { v in
-                guard !flying else { return }
+                guard !flying, !looking else { return }
+                clockStarted = true
                 offset = v.translation
                 let zone = v.translation.width > 110 ? 1 : v.translation.width < -110 ? -1 : (v.translation.height < -120 && abs(v.translation.width) < 70 ? 2 : 0)
                 if zone != lastHapticZone { if zone != 0 { UIImpactFeedbackGenerator(style: .light).impactOccurred() }; lastHapticZone = zone }
             }
             .onEnded { v in
-                guard !flying else { return }
+                guard !flying, offset != .zero else { return }
                 let w = v.translation.width, h = v.translation.height
                 let pw = v.predictedEndTranslation.width
                 if w > 110 || pw > 320 { decide(.keep) }
@@ -163,32 +176,53 @@ struct SwipeSession: View {
 
     // MARK: Boutons
 
-    private var buttons: some View {
-        VStack(spacing: 0) {
-            if let c = current, Compressor.worthIt(c) {
-                Button { compressing = c } label: {
-                    Label("Compresser · gagner ≈ \(Fmt.size(c.size - Compressor.estimate(c)))", systemImage: "wand.and.stars")
-                        .font(.subheadline.weight(.semibold)).padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(Color.blue.opacity(0.2), in: Capsule()).foregroundStyle(.blue)
+    /// Tout ce qui se lit est sur la table, jamais sur la photo
+    private func caption(_ it: MediaItem) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .lastTextBaseline) {
+                BigSize(bytes: it.size, size: 60)
+                Spacer(minLength: 12)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(Fmt.count(index + 1)) sur \(Fmt.count(queue.count))")
+                    Text(it.isVideo ? "\(Fmt.date(it.date)) · \(Fmt.duration(it.duration))" : Fmt.date(it.date))
+                    if lib.binCount > 0 {
+                        Text("\(Fmt.size(lib.binBytes)) à jeter").foregroundStyle(.triDanger).contentTransition(.numericText())
+                    }
                 }
-                .buttonStyle(PressStyle())
-                .padding(.top, 12)
-                .transition(.opacity)
+                .font(.edge).foregroundStyle(.triText2).lineLimit(1).minimumScaleFactor(0.7)
             }
-            actionButtons
+            if showHint {
+                Text("À gauche pour jeter, à droite pour garder, vers le haut pour un favori. Appui long : la loupe.")
+                    .font(.footnote).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
+            } else if let reason = lib.reason(for: it) {
+                Text(reason).font(.subheadline.weight(.semibold)).lineLimit(2)
+            }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)   // la photo reste visible en très grand texte
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, TriTheme.margin)
     }
 
-    private var actionButtons: some View {
-        HStack(spacing: 22) {
-            RoundButton(symbol: "arrow.uturn.backward", color: .white, size: 52, label: "Annuler le dernier choix") { undo() }.disabled(undoStack.isEmpty).opacity(undoStack.isEmpty ? 0.35 : 1)
-            RoundButton(symbol: "trash", color: .triDanger, size: 72, label: "Mettre dans la corbeille de Tri") { decide(.delete) }
-            RoundButton(symbol: "star.fill", color: .yellow, size: 52, label: "Garder en favori") { decide(.favorite) }
-            RoundButton(symbol: "checkmark", color: .triAccent, size: 72, label: "Garder") { decide(.keep) }
+    private var buttons: some View {
+        VStack(spacing: 0) {
+            if !showHint, let c = current, secondsLeft == nil, Compressor.worthIt(c) {
+                Button { compressing = c } label: {
+                    Text("Compresser et gagner ≈ \(Fmt.size(c.size - Compressor.estimate(c)))").underline()
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.triAccent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, TriTheme.margin).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+            }
+            Rule().padding(.top, 10)
+            HStack(spacing: 0) {
+                PencilButton(kind: .cross, title: "Jeter", label: "Mettre dans la corbeille de Tri") { decide(.delete) }
+                CircleIcon(symbol: "arrow.uturn.backward", label: "Annuler le dernier choix") { undo() }.disabled(undoStack.isEmpty).opacity(undoStack.isEmpty ? 0.3 : 1)
+                Button { decide(.favorite) } label: { GreaseMark(kind: .star, width: 3.5).frame(width: 26, height: 26).frame(width: 52, height: 52).contentShape(Rectangle()) }
+                    .buttonStyle(PressStyle()).accessibilityLabel("Garder en favori")
+                PencilButton(kind: .circle, title: "Garder", label: "Garder") { decide(.keep) }
+            }
+            .padding(.bottom, 4)
         }
-        .disabled(current == nil)
-        .opacity(current == nil ? 0 : 1)
-        .padding(.vertical, 18)
     }
 
     // MARK: Actions
@@ -196,6 +230,7 @@ struct SwipeSession: View {
     private func decide(_ d: Decision) {
         guard let it = current, !flying else { return }
         flying = true
+        clockStarted = true
         UIImpactFeedbackGenerator(style: d == .delete ? .rigid : .medium).impactOccurred()
         let target: CGSize
         switch d {
@@ -213,6 +248,8 @@ struct SwipeSession: View {
             var t = Transaction(); t.disablesAnimations = true
             withTransaction(t) { index += 1; offset = .zero }
             flying = false
+            let said = d == .keep ? "Gardé" : d == .delete ? "Dans la corbeille" : "Favori"
+            AccessibilityNotification.Announcement(current.map { "\(said). Suivant : \(Fmt.size($0.size)), \(lib.reason(for: $0) ?? Fmt.date($0.date))" } ?? said).post()
         }
     }
 
@@ -225,7 +262,7 @@ struct SwipeSession: View {
     }
 
     private func undo() {
-        guard let step = undoStack.popLast(), !flying else { return }
+        guard !flying, let step = undoStack.popLast() else { return }
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         lib.decide(step.item, step.previous)
         index = step.index
@@ -234,158 +271,150 @@ struct SwipeSession: View {
     }
 }
 
-struct Stamp: View {
-    let text: String; let color: Color; let angle: Double
-    var body: some View {
-        Text(text).font(.system(size: 30, weight: .black)).tracking(2).foregroundStyle(color)
-            .padding(.horizontal, 14).padding(.vertical, 6)
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(color, lineWidth: 4))
-            .rotationEffect(.degrees(angle))
-    }
-}
-
-struct RoundButton: View {
-    let symbol: String; let color: Color; let size: CGFloat; var label: String = ""; let action: () -> Void
+/// Grand bouton : la marque au crayon gras et son nom
+struct PencilButton: View {
+    let kind: GreaseMark.Kind; let title: String; let label: String; let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: size * 0.38, weight: .bold)).foregroundStyle(color)
-                .frame(width: size, height: size)
-                .background(Color.triSurface, in: Circle())
-                .overlay(Circle().strokeBorder(.white.opacity(0.1)))
+            HStack(spacing: 12) {
+                GreaseMark(kind: kind, width: 5).frame(width: 32, height: 32)
+                Text(title).font(.big(30)).foregroundStyle(TriTheme.text)
+            }
+            .frame(maxWidth: .infinity, minHeight: 84).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(label)
     }
 }
 
-// MARK: - Carte
+// MARK: - Vue de film
 
+/// Une vue découpée dans la pellicule, à la forme de la photo. Appui long : la loupe.
 struct CardView: View {
     let item: MediaItem
-    let tags: [String]
     let live: Bool
+    var mark: CGSize = .zero
+    var looking: Binding<Bool> = .constant(false)
+    /// Petite marque posée dans un coin
+    var stamp: GreaseMark.Kind? = nil
+    @GestureState private var pressing = false
+    @State private var touch = CGPoint.zero
+    @State private var moved = false
+    @State private var held = false
+    private static let edge: CGFloat = 18, side: CGFloat = 7
+
     var body: some View {
         GeometryReader { g in
+            let p = photoSize(in: g.size)
             ZStack {
-                if !item.isVideo {
-                    AssetImage(asset: item.asset, target: CGSize(width: 60, height: 60), fill: true)
-                        .frame(width: g.size.width, height: g.size.height).blur(radius: 30).opacity(0.55).clipped()
-                }
-                if item.isVideo && live {
-                    AssetVideo(asset: item.asset)
-                } else {
-                    AssetImage(asset: item.asset, target: g.size, fill: false).background(Color.clear)
-                }
-                VStack(alignment: .leading) {
-                    if !tags.isEmpty || item.isVideo {
-                        FlowTags(tags: (item.isVideo ? ["Vidéo · \(Fmt.duration(item.duration))"] : []) + tags)
-                    }
-                    Spacer()
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(Fmt.size(item.size)).font(.system(size: 34, weight: .heavy, design: .rounded))
-                        Text("\(Fmt.date(item.date)) · \(item.resolution)").font(.subheadline).foregroundStyle(.white.opacity(0.8))
-                    }
-                    .padding(.top, 60)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom).padding(-20).allowsHitTesting(false))
-                }
-                .padding(18)
-                .allowsHitTesting(false)
+                if item.isVideo && live { AssetVideo(asset: item.asset) }
+                else { AssetImage(asset: item.asset, target: p, placeholder: Color(white: 0.2)) }
             }
+            .frame(width: p.width, height: p.height)
+            .overlay { SwipeMark(offset: mark) }
+            .overlay(alignment: .bottomTrailing) {
+                if let stamp { GreaseMark(kind: stamp, width: 6).frame(width: 40, height: 40).padding(12).background(TriTheme.background) }
+            }
+            .overlay { if held { Loupe(asset: item.asset, photo: p, at: touch) } }
+            .contentShape(Rectangle())
+            .coordinateSpace(.named("photo"))
+            .simultaneousGesture(loupe, including: live && !item.isVideo ? .all : .subviews)
+            .padding(.vertical, Self.edge).padding(.horizontal, Self.side)
+            .background(FilmBase())
             .frame(width: g.size.width, height: g.size.height)
-            .background(Color(white: 0.06))
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.08)))
-            .shadow(color: .black.opacity(0.5), radius: 20, y: 10)
         }
-    }
-}
-
-struct FlowTags: View {
-    let tags: [String]
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(tags.prefix(3), id: \.self) { t in
-                let alert = ["Doublon", "Rafale", "Presque identique", "Floue / ratée"].contains(t)
-                Text(t).font(.caption.weight(.bold)).padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(alert ? AnyShapeStyle(Color.red.opacity(0.85)) : AnyShapeStyle(.ultraThinMaterial), in: Capsule())
+        .task(id: pressing) {
+            if pressing {
+                moved = false
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled, !moved else { return }
+                held = true; looking.wrappedValue = true
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            } else if held {
+                held = false
+                try? await Task.sleep(for: .milliseconds(150))   // lever le doigt ne doit pas ouvrir la photo
+                looking.wrappedValue = false
             }
         }
     }
-}
 
-struct DetailsSheet: View {
-    @Environment(Library.self) private var lib
-    let item: MediaItem
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    row("Poids", Fmt.size(item.size))
-                    row("Date", Fmt.dateTime(item.date))
-                    row("Résolution", item.resolution)
-                    if item.isVideo { row("Durée", Fmt.duration(item.duration)) }
-                    row("Fichier", item.filename)
-                    if item.asset.location != nil { row("Lieu", "Oui (GPS)") }
-                }
-                if let o = lib.duplicateOriginal[item.id], let orig = lib.items.first(where: { $0.id == o }) {
-                    Section("Original conservé") {
-                        HStack(spacing: 12) {
-                            AssetImage(asset: orig.asset, target: CGSize(width: 70, height: 70)).frame(width: 70, height: 70).clipShape(RoundedRectangle(cornerRadius: 10))
-                            VStack(alignment: .leading) { Text(Fmt.date(orig.date)); Text(Fmt.size(orig.size)).foregroundStyle(.secondary) }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Détails").navigationBarTitleDisplayMode(.inline)
-        }
+    private func photoSize(in s: CGSize) -> CGSize {
+        let w = max(1, s.width - Self.side * 2), h = max(1, s.height - Self.edge * 2)
+        let ratio = CGFloat(max(item.asset.pixelWidth, 1)) / CGFloat(max(item.asset.pixelHeight, 1))
+        return w / h > ratio ? CGSize(width: h * ratio, height: h) : CGSize(width: w, height: w / ratio)
     }
-    private func row(_ k: String, _ v: String) -> some View { HStack { Text(k).foregroundStyle(.secondary); Spacer(); Text(v).multilineTextAlignment(.trailing) } }
+
+    /// Doigt posé sans bouger 0,3 s : la loupe apparaît et suit le doigt
+    private var loupe: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named("photo"))
+            .updating($pressing) { _, p, _ in p = true }
+            .onChanged { v in
+                touch = v.location
+                if !held, hypot(v.translation.width, v.translation.height) > 8 { moved = true }
+            }
+    }
 }
 
-// MARK: - Fin de catégorie
+struct Loupe: View {
+    let asset: PHAsset
+    let photo: CGSize
+    let at: CGPoint
+    private static let size: CGFloat = 170, zoom: CGFloat = 3
+    var body: some View {
+        let x = min(max(at.x, 0), photo.width), y = min(max(at.y, 0), photo.height)
+        let big = CGSize(width: photo.width * Self.zoom, height: photo.height * Self.zoom)
+        TriTheme.film
+            .overlay {
+                AssetImage(asset: asset, target: big, placeholder: .clear).frame(width: big.width, height: big.height)
+                    .offset(x: big.width / 2 - x * Self.zoom, y: big.height / 2 - y * Self.zoom)
+            }
+            .frame(width: Self.size, height: Self.size)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(.white, lineWidth: 3)).overlay(Circle().strokeBorder(TriTheme.film, lineWidth: 1.5))
+            .position(x: x, y: y - 110)   // au-dessus du doigt
+            .allowsHitTesting(false)
+    }
+}
+
+// MARK: - Fin d'une session
 
 struct DoneView: View {
     @Environment(Library.self) private var lib
-    let category: Category
+    let sheet: [(item: MediaItem, decision: Decision)]
+    /// Le chrono est fini mais il reste des éléments
+    let timeUp: Bool
     @Binding var showBin: Bool
+    let resume: () -> Void
     let close: () -> Void
     @State private var deleting = false
     @State private var freed: Int64?
     var body: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            if let freed {
-                Text("🎉").font(.system(size: 70))
-                Text(Fmt.size(freed)).font(.system(size: 48, weight: .heavy, design: .rounded)).foregroundStyle(.triAccent)
-                Text("supprimés de ta galerie. Ils restent 30 jours dans « Supprimés récemment » : vide cet album pour récupérer la place tout de suite.")
-                    .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 30)
-                Button("Continuer", action: close).buttonStyle(.borderedProminent).controlSize(.large)
-            } else {
-                Image(systemName: "checkmark.circle.fill").font(.system(size: 64)).foregroundStyle(.triAccent)
-                Text("Catégorie terminée").font(.title2.bold())
-                if lib.binCount > 0 {
-                    Text("\(Fmt.items(lib.binCount)) dans ta corbeille").foregroundStyle(.secondary)
-                    Button {
-                        Task {
-                            deleting = true
-                            let r = await lib.emptyBin()
-                            deleting = false
-                            if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); withAnimation(.spring) { freed = r.bytes } }
-                        }
-                    } label: {
-                        HStack { if deleting { ProgressView().tint(.white) }; Text("Supprimer \(Fmt.size(lib.binBytes))").font(.headline) }
-                            .frame(maxWidth: .infinity).padding(.vertical, 18).background(.red, in: RoundedRectangle(cornerRadius: 18)).foregroundStyle(.white)
+        if let freed {
+            SuccessView(bytes: freed, doneTitle: "Continuer", done: close)
+        } else if lib.binCount > 0 {
+            TriEndScreen(bytes: lib.binBytes, title: timeUp ? "à jeter, en 60 secondes" : "à jeter",
+                         message: "\(Fmt.items(lib.binCount)) dans la corbeille de Tri. Rien n'est encore supprimé.", sheet: sheet) {
+                TriSecondaryButton(title: "Vérifier la corbeille") { showBin = true }.disabled(deleting)
+                TriPrimaryButton(title: "Supprimer maintenant", color: TriTheme.danger, busy: deleting) {
+                    Task {
+                        deleting = true
+                        let r = await lib.emptyBin()
+                        deleting = false
+                        if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); withAnimation(.spring) { freed = r.bytes } }
                     }
-                    .padding(.horizontal, 30)
-                    Button("Revoir la corbeille avant") { showBin = true }.font(.subheadline)
-                } else {
-                    Text("Rien à supprimer ici.").foregroundStyle(.secondary)
                 }
-                Button("Retour à l'accueil", action: close).padding(.top, 8)
+                more
             }
-            Spacer()
+        } else {
+            TriEndScreen(title: timeUp ? "60 secondes, c'est fini" : "Tout est trié ici", message: "Rien à jeter.", sheet: sheet) { more }
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    private var more: some View {
+        Group {
+            if timeUp { TriSecondaryButton(title: "Continuer sans chrono", action: resume) }
+            Button(action: close) { Text("Retour à l'accueil").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }
+        }
+        .disabled(deleting)
     }
 }
