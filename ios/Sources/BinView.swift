@@ -52,12 +52,7 @@ struct BinView: View {
                                     .overlay(AssetImage(asset: it.asset, target: CGSize(width: 130, height: 130)))
                                     .clipped()
                                     .overlay(alignment: .bottomLeading) {
-                                        HStack {
-                                            Text(Fmt.size(it.size)).font(.caption2.bold())
-                                            Spacer()
-                                            if it.isVideo { Text(Fmt.duration(it.duration)).font(.caption2) }
-                                        }
-                                        .foregroundStyle(.white).padding(6).background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                                        EdgePrint(it.isVideo ? "\(Fmt.size(it.size)) · \(Fmt.duration(it.duration))" : Fmt.size(it.size)).padding(4)
                                     }
                                     .overlay(alignment: .topTrailing) { GreaseMark(kind: .cross, width: 4).frame(width: 22, height: 22).padding(8) }
                                     .accessibilityElement()

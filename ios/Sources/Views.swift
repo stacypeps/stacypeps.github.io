@@ -74,12 +74,14 @@ struct AssetImage: View {
             }
             .clipped()
         .onAppear(perform: load)
+        .onChange(of: key) { load() }
         .onDisappear {
             if let r = requestID { PHImageManager.default().cancelImageRequest(r); requestID = nil }
         }
         .accessibilityHidden(true)
     }
     private func load() {
+        if let r = requestID { PHImageManager.default().cancelImageRequest(r); requestID = nil }
         if let cached = ThumbCache.shared.object(forKey: key) { image = cached; return }
         let o = PHImageRequestOptions()
         o.deliveryMode = .opportunistic

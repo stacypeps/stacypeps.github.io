@@ -42,11 +42,11 @@ enum CompressQuality: String, CaseIterable, Identifiable {
         case .original: return [AVAssetExportPresetHEVCHighestQuality, AVAssetExportPresetHighestQuality]
         }
     }
-    /// Débit moyen visé (vidéo + son), d'après la taille de la vidéo source
+    /// Débit moyen (vidéo + son), d'après la taille de la vidéo source. Plutôt haut : mieux vaut gagner plus que promis.
     func bitrate(longSide: Int) -> Double {
         switch self {
         case .hd720: return longSide >= 1200 ? 4_000_000 : 2_500_000
-        case .fullHD: return longSide >= 1900 ? 7_500_000 : longSide >= 1200 ? 4_500_000 : 2_500_000
+        case .fullHD: return longSide >= 1900 ? 11_000_000 : longSide >= 1200 ? 4_500_000 : 2_500_000
         case .original: return longSide >= 3000 ? 22_000_000 : longSide >= 1900 ? 8_000_000 : 3_000_000
         }
     }
@@ -146,26 +146,36 @@ enum Compressor {
         // La copie doit être complète avant de remplacer quoi que ce soit
         let copied = (try? await AVURLAsset(url: out).load(.duration).seconds) ?? 0
         guard abs(copied - (kept.map { $0.upperBound - $0.lowerBound } ?? it.duration)) < 1 else { throw CompressError.export("la copie est incomplète") }
-        let original = it.asset
-        let box = IdBox()
+        let newId = try await saveCopy(of: it.asset, file: out, as: .video)
+        await progress(1)
+        return (newSize, newId)
+    }
+
+    /// Enregistre une copie avec la date, le lieu et les albums de l'original
+    static func saveCopy(of original: PHAsset, file: URL, as type: PHAssetResourceType, name: String? = nil) async throws -> String {
+        var albums: [PHAssetCollection] = []
+        PHAssetCollection.fetchAssetCollectionsContaining(original, with: .album, options: nil).enumerateObjects { c, _, _ in if c.canPerform(.addContent) { albums.append(c) } }
+        let targets = albums, box = IdBox()
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 let r = PHAssetCreationRequest.forAsset()
                 let o = PHAssetResourceCreationOptions()
-                o.shouldMoveFile = false   // copie : le fichier temporaire est supprimé par le defer
-                r.addResource(with: .video, fileURL: out, options: o)
+                o.shouldMoveFile = false   // copie : l'appelant supprime son fichier temporaire
+                o.originalFilename = name
+                r.addResource(with: type, fileURL: file, options: o)
                 r.creationDate = original.creationDate
                 r.location = original.location
                 r.isFavorite = original.isFavorite
-                box.id = r.placeholderForCreatedAsset?.localIdentifier
+                guard let new = r.placeholderForCreatedAsset else { return }
+                box.id = new.localIdentifier
+                for a in targets { PHAssetCollectionChangeRequest(for: a)?.addAssets([new] as NSArray) }
             }
         } catch {
             throw CompressError.save
         }
         // On ne valide que si la copie existe vraiment dans Photos
         guard let newId = box.id, PHAsset.fetchAssets(withLocalIdentifiers: [newId], options: nil).count == 1 else { throw CompressError.save }
-        await progress(1)
-        return (newSize, newId)
+        return newId
     }
 }
 
@@ -199,17 +209,16 @@ struct CompressSheet: View {
         VStack(spacing: 20) {
             Capsule().fill(.secondary.opacity(0.4)).frame(width: 40, height: 5).padding(.top, 8)
             if let result {
-                BigSize(bytes: max(0, item.size - result), size: 120).padding(.top, 40)
-                Text("à gagner").font(.title2.bold())
-                HStack(spacing: 10) {
-                    Text(Fmt.size(item.size)).strikethrough().foregroundStyle(.secondary)
-                    Image(systemName: "arrow.right")
-                    Text(Fmt.size(result)).foregroundStyle(.triAccent)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        BigSize(bytes: max(0, item.size - result), size: 120)
+                        Text("à gagner").font(.title2.bold())
+                        BeforeAfterFilm(item: item, after: result).padding(.vertical, 12)
+                        Text("La nouvelle version est dans ta galerie, même date et même lieu. L'original attend dans la corbeille de Tri. La place se libère quand tu le supprimes : regarde la copie dans Photos avant, si tu veux.")
+                            .font(.subheadline).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, TriTheme.margin).padding(.top, 28)
                 }
-                .font(.title2.bold())
-                Text("La nouvelle version est dans ta galerie (même date, même lieu). L'original est dans ta corbeille : supprime-le pour gagner \(Fmt.size(item.size - result)). Regarde la copie dans Photos avant, si tu veux.")
-                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
-                Spacer()
                 TriPrimaryButton(title: "Continuer") { onDone?(); dismiss() }.padding(.horizontal, 24).padding(.bottom, 20)
             } else {
                 ScrollView {
@@ -323,6 +332,38 @@ struct CompressSheet: View {
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
             }
         }
+    }
+}
+
+/// Avant et après, à la même échelle : la longueur de pellicule est la place prise
+struct BeforeAfterFilm: View {
+    let item: MediaItem
+    let after: Int64
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawn = false
+    var body: some View {
+        GeometryReader { g in
+            VStack(alignment: .leading, spacing: 8) {
+                film(width: g.size.width)
+                    .overlay { GreaseMark(kind: .cross, amount: drawn ? 1 : 0, width: 7).padding(.horizontal, 60).padding(.vertical, 8) }
+                Text("Avant, \(Fmt.size(item.size))").font(.edge).foregroundStyle(.triText2)
+                film(width: max(52, g.size.width * Double(after) / Double(max(item.size, 1))))
+                    .overlay { GreaseMark(kind: .circle, amount: drawn ? 1 : 0, width: 5).padding(-9) }
+                    .padding(.top, 14)
+                Text("Après, \(Fmt.size(after))").font(.edge).foregroundStyle(.triAccent).padding(.top, 6)
+            }
+        }
+        .frame(height: 248)
+        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.7).delay(0.3)) { drawn = true } }
+        .accessibilityElement().accessibilityLabel("Avant \(Fmt.size(item.size)), après \(Fmt.size(after))")
+    }
+    private func film(width: CGFloat) -> some View {
+        Color.clear.overlay(alignment: .leading) {
+            HStack(spacing: 3) { ForEach(0..<7, id: \.self) { _ in AssetImage(asset: item.asset, target: CGSize(width: 78, height: 50)).frame(width: 78, height: 50) } }
+        }
+        .clipped()
+        .padding(.vertical, 16).padding(.horizontal, 5)
+        .frame(width: width, height: 82).background(FilmBase())
     }
 }
 
@@ -456,12 +497,7 @@ struct CompressAllView: View {
                                 .overlay(AssetImage(asset: v.asset, target: CGSize(width: 130, height: 130)))
                                 .clipped()
                                 .overlay(alignment: .bottomLeading) {
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text("\(Fmt.size(v.size)) → ≈\(Fmt.size(Compressor.estimate(v, quality: quality)))").font(.caption2.bold())
-                                        Text(Fmt.duration(v.duration)).font(.caption2)
-                                    }
-                                    .foregroundStyle(.white).padding(6).frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom))
+                                    EdgePrint("\(Fmt.size(v.size)) · \(Fmt.duration(v.duration))").padding(4)
                                 }
                                 .overlay { GreaseMark(kind: .circle, amount: on ? 1 : 0, width: 6).padding(14).padding(.bottom, 26).animation(.easeOut(duration: 0.3), value: on) }
                         }
@@ -496,7 +532,7 @@ struct CompressAllView: View {
             Spacer()
             VStack(alignment: .leading, spacing: 14) {
                 BigSize(bytes: saved, size: 128)
-                Text(finished ? "gagnés, une fois les originaux supprimés" : "gagnés. Vidéo \(min(current + 1, total)) sur \(total)").font(.title3.bold())
+                Text(finished ? "à gagner, une fois les originaux supprimés" : "à gagner. Vidéo \(min(current + 1, total)) sur \(total)").font(.title3.bold())
                 GeometryReader { g in FilmBase().frame(width: max(26, g.size.width * overall)).animation(.easeInOut, value: overall) }.frame(height: 48)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

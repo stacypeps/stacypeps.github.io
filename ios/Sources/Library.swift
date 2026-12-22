@@ -14,6 +14,8 @@ struct MediaItem: Identifiable, Hashable {
     let asset: PHAsset
     let size: Int64
     let filename: String
+    /// Poids du petit film d'une Live Photo qu'on peut séparer sans rien perdre de l'image ; 0 sinon
+    var motion: Int64 = 0
 
     var isVideo: Bool { asset.mediaType == .video }
     var date: Date { asset.creationDate ?? .distantPast }
@@ -37,13 +39,14 @@ struct MediaItem: Identifiable, Hashable {
 }
 
 enum Category: String, CaseIterable, Identifiable {
-    case heaviest, videos, duplicates, bursts, similar, scenes, blurry, screenshots, utility, screenRecordings, shortVideos, old, all
+    case heaviest, videos, live, duplicates, bursts, similar, scenes, blurry, screenshots, utility, screenRecordings, shortVideos, old, all
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .heaviest: return "Les plus lourds"
         case .videos: return "Vidéos volumineuses"
+        case .live: return "Live Photos"
         case .duplicates: return "Doublons exacts"
         case .bursts: return "Rafales"
         case .similar: return "Photos similaires"
@@ -61,12 +64,13 @@ enum Category: String, CaseIterable, Identifiable {
         switch self {
         case .heaviest: return "Les fichiers qui prennent le plus de place"
         case .videos: return "Les plus lourdes d'abord"
+        case .live: return "Garde l'image, jette le petit film"
         case .duplicates: return "Copies identiques au fichier près, une est gardée"
         case .bursts: return "Les photos non choisies de tes rafales"
         case .similar: return "Prises à la suite, à comparer"
         case .scenes: return "La même chose, photographiée à des moments différents"
         case .blurry: return "Peut-être floues ou trop sombres, à vérifier"
-        case .screenshots: return "Souvent inutiles après coup"
+        case .screenshots: return "Rangées par usage : codes, billets, colis, conversations"
         case .utility: return "Photos de reçus, papiers, écrans"
         case .screenRecordings: return "Souvent très lourds"
         case .shortVideos: return "Moins de 3 secondes, peut-être lancées par erreur"
@@ -105,7 +109,7 @@ enum CategorySection: CaseIterable {
     }
     var categories: [Category] {
         switch self {
-        case .priority: return [.heaviest, .videos, .duplicates, .screenshots]
+        case .priority: return [.heaviest, .videos, .live, .duplicates, .screenshots]
         case .sort: return [.similar, .scenes, .bursts, .blurry]
         case .other: return [.screenRecordings, .shortVideos, .utility, .old, .all]
         }
@@ -132,6 +136,7 @@ struct Marks {
         switch c {
         case .heaviest, .all: return true
         case .videos: return it.isVideo
+        case .live: return it.motion > 0
         case .duplicates: return duplicateExtras.contains(it.id)
         case .bursts: return burstExtras.contains(it.id)
         case .similar: return similarExtras.contains(it.id)
@@ -167,7 +172,7 @@ struct HomeStats {
             pending[it.id] = it.size
             for c in Category.allCases where marks.matches(it, c, old: old) {
                 var t = tiles[c] ?? Tile()
-                t.count += 1; t.bytes += it.size
+                t.count += 1; t.bytes += c == .live ? it.motion : it.size
                 if t.covers.count < 8 { t.covers.append(it) }
                 tiles[c] = t
             }
@@ -175,7 +180,7 @@ struct HomeStats {
             compressGain += gain
             let flagged = it.isScreenshot || it.isScreenRecording || marks.duplicateExtras.contains(it.id) || marks.burstExtras.contains(it.id)
                 || marks.similarExtras.contains(it.id) || marks.blurry.contains(it.id)
-            potential += flagged ? it.size : gain
+            potential += flagged ? it.size : gain + it.motion
         }
         // La grande bande de l'accueil : les fichiers les plus lourds, du plus gros au plus petit
         tiles[.heaviest]?.covers = Array(items.filter { pending[$0.id] != nil }.sorted { $0.size > $1.size }.prefix(14))
@@ -255,7 +260,17 @@ final class Library {
 
     // Vue d'ensemble, recalculée à chaque scan
     private(set) var home = HomeStats()
-    private(set) var moments: [Moment] = [] { didSet { homeChanged() } }
+    private(set) var moments: [Moment] = [] {
+        didSet {
+            momentOf = Dictionary(moments.enumerated().flatMap { i, m in m.items.map { ($0.id, i) } }, uniquingKeysWith: { a, _ in a })
+            homeChanged()
+        }
+    }
+    @ObservationIgnored private var momentOf: [String: Int] = [:]
+    /// Usage de chaque capture d'écran (le texte lu n'est jamais gardé)
+    private var shots: [String: ShotInfo] = Store.load([String: ShotInfo].self, "shots.json") ?? [:]
+    private(set) var shotProgress: Double?
+    @ObservationIgnored private var shotTask: Task<Void, Never>?
     private(set) var years: [YearStat] = []
     private var averagePhoto: Int64 = 0
     /// Seules photos ou vidéos de leur journée
@@ -338,7 +353,7 @@ final class Library {
                 let a = result.object(at: i)
                 let mod = a.modificationDate?.timeIntervalSince1970 ?? 0
                 let info: SizeInfo
-                if let c = cache[a.localIdentifier], c.mod == mod {
+                if let c = cache[a.localIdentifier], c.mod == mod, c.motion != nil || !a.mediaSubtypes.contains(.photoLive) {
                     info = c
                 } else {
                     // Taille = somme des ressources originales (photo, vidéo de la Live Photo, version modifiée).
@@ -346,14 +361,18 @@ final class Library {
                     // méthode largement utilisée ; si elle manque, la taille vaut 0 = inconnue (jamais classée doublon).
                     // C'est une estimation : iOS peut garder des versions optimisées ou des caches en plus.
                     let res = PHAssetResource.assetResources(for: a)
-                    var size: Int64 = 0
+                    var size: Int64 = 0, motion: Int64 = 0
                     for r in res {
-                        if let v = r.value(forKey: "fileSize") as? CLong { size += Int64(v) }
+                        guard let v = r.value(forKey: "fileSize") as? CLong else { continue }
+                        size += Int64(v)
+                        if r.type == .pairedVideo { motion += Int64(v) }
                     }
-                    info = SizeInfo(size: size, name: res.first?.originalFilename ?? "", mod: mod)
+                    // Séparer une Live Photo modifiée ou doublée d'un RAW perdrait la retouche ou le RAW : on n'y touche pas
+                    if a.hasAdjustments || res.contains(where: { $0.type == .alternatePhoto }) { motion = 0 }
+                    info = SizeInfo(size: size, name: res.first?.originalFilename ?? "", mod: mod, motion: motion)
                 }
                 fresh[a.localIdentifier] = info
-                out.append(MediaItem(id: a.localIdentifier, asset: a, size: info.size, filename: info.name))
+                out.append(MediaItem(id: a.localIdentifier, asset: a, size: info.size, filename: info.name, motion: info.motion ?? 0))
                 if i % 400 == 0 {
                     let p = Double(i) / Double(max(total, 1))
                     await MainActor.run { self?.scanProgress = p }
@@ -373,6 +392,7 @@ final class Library {
         scanProgress = 1
         saveState()
         startAnalysis()
+        readShots()
         await computeOverview()
         if rescanPending {
             rescanPending = false
@@ -516,7 +536,8 @@ final class Library {
             guard let r = analysisCache[it.id] else { continue }
             if r.isBlurry { b.insert(it.id) }
             if r.utility && !it.isScreenshot { u.insert(it.id) }
-            if r.similarToPrevious && !duplicateExtras.contains(it.id) && !burstExtras.contains(it.id) { s.insert(it.id) }
+            // Une copie faite par Tri ressemble forcément à son original : ne jamais proposer de la jeter
+            if r.similarToPrevious && !duplicateExtras.contains(it.id) && !burstExtras.contains(it.id) && !compressedIds.contains(it.id) { s.insert(it.id) }
         }
         var m = marks
         m.blurry = b; m.utility = u; m.similarExtras = s
@@ -525,7 +546,7 @@ final class Library {
         let photos = items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }
         var groups: [[MediaItem]] = [], cur: [MediaItem] = []
         for p in photos {
-            if let r = analysisCache[p.id], r.similarToPrevious, !cur.isEmpty, !burstExtras.contains(p.id), !duplicateExtras.contains(p.id) {
+            if let r = analysisCache[p.id], r.similarToPrevious, !cur.isEmpty, !burstExtras.contains(p.id), !duplicateExtras.contains(p.id), !compressedIds.contains(p.id) {
                 cur.append(p)
             } else {
                 if cur.count > 1 { groups.append(cur) }
@@ -595,6 +616,32 @@ final class Library {
         }
     }
 
+    /// Lit les nouvelles captures, les plus récentes d'abord. Reprend là où elle en était.
+    private func readShots() {
+        shotTask?.cancel()
+        let known = shots, all = items.filter(\.isScreenshot), todo = all.filter { known[$0.id] == nil }
+        guard !todo.isEmpty else { shotProgress = nil; return }
+        shotProgress = 0
+        shotTask = Task.detached(priority: .utility) { [weak self] in
+            let alive = Set(all.map(\.id))
+            var out = known.filter { alive.contains($0.key) }
+            for (i, it) in todo.enumerated() {
+                if Task.isCancelled { return }
+                if let info = autoreleasepool(invoking: { ShotSorter.read(it.asset) }) { out[it.id] = info }
+                guard i % (i < 50 ? 5 : 50) == 4 || i == todo.count - 1 else { continue }
+                let snap = out, p = Double(i + 1) / Double(todo.count)
+                Store.save(snap, "shots.json")
+                await MainActor.run { if !Task.isCancelled { self?.shots = snap; self?.shotProgress = p < 1 ? p : nil } }
+            }
+        }
+    }
+
+    /// Captures à trier, par usage. Celles qui n'ont pas pu être lues restent dans « toutes les captures ».
+    var shotGroups: [(kind: ShotKind, items: [MediaItem])] {
+        let by = Dictionary(grouping: queue(for: Category.screenshots).filter { shots[$0.id] != nil }) { shots[$0.id]!.current() }
+        return ShotKind.allCases.compactMap { k in by[k].map { (k, $0) } }
+    }
+
     /// Dernière étape de l'analyse : retrouver les mêmes scènes à des jours différents
     private func findScenes(_ photos: [MediaItem], _ prints: Prints) async {
         guard !Task.isCancelled else { return }
@@ -637,6 +684,7 @@ final class Library {
         let list = items.filter { isPending($0) && m.matches($0, c, old: old) }
         switch c {
         case .heaviest, .videos, .duplicates, .blurry, .screenRecordings: return list.sorted { $0.size > $1.size }
+        case .live: return list.sorted { $0.motion > $1.motion }
         case .bursts, .similar, .scenes, .shortVideos: return list.sorted { $0.date > $1.date }
         case .screenshots, .utility, .old: return list.sorted { $0.date < $1.date }
         case .all: return list
@@ -664,6 +712,7 @@ final class Library {
 
     /// Pourquoi Tri propose cet élément, en une phrase. Un indice, jamais un verdict.
     func reason(for it: MediaItem) -> String? {
+        if let m = emptied(by: it) { return "La dernière qu'il te reste de ce moment : \(m.title.prefix(1).lowercased() + m.title.dropFirst())" }
         if let t = trait(for: it) {
             let why = sentence(t, it)
             guard let n = habits.outOfTen(t), n >= 6 else { return why }
@@ -671,6 +720,13 @@ final class Library {
         }
         guard averagePhoto > 0, it.size > averagePhoto * 10 else { return nil }
         return "Prend autant de place que \(Fmt.count(Int(it.size / averagePhoto))) photos"
+    }
+
+    /// Le moment dont cet élément est le dernier survivant : tout le reste est déjà à jeter
+    private func emptied(by it: MediaItem) -> Moment? {
+        guard let i = momentOf[it.id], moments.indices.contains(i) else { return nil }
+        let others = moments[i].items.filter { $0.id != it.id && byId[$0.id] != nil }
+        return !others.isEmpty && others.allSatisfy { decisions[$0.id] == .delete && copies[$0.id] == nil } ? moments[i] : nil   // une copie allégée compte comme gardée
     }
 
     private func trait(for it: MediaItem) -> Trait? {
@@ -692,7 +748,10 @@ final class Library {
         case .blurry: return (analysisCache[it.id]?.lum ?? 255) < 18 ? "Très sombre, peut-être prise par erreur" : "Semble floue, à vérifier"
         case .similar: return "Presque la même que la photo prise juste avant"
         case .recording: return "Enregistrement d'écran"
-        case .screenshot: return "Capture d'écran"
+        case .screenshot:
+            guard let s = shots[it.id], s.kind != .picture, s.kind != .text else { return "Capture d'écran" }
+            if let d = s.last { return "Capture, billet ou rendez-vous. Dernière date lue : \(Fmt.date(d))" }
+            return "Capture, rangée dans \(s.kind.title.prefix(1).lowercased() + s.kind.title.dropFirst())"
         case .short: return "Moins de 3 secondes, peut-être lancée par erreur"
         case .document: return "Ressemble à un document ou un ticket"
         }
@@ -703,6 +762,9 @@ final class Library {
     /// Pourquoi cet élément mérite un dernier regard. Peu d'alertes, sinon plus personne ne les lit.
     func caution(for it: MediaItem) -> String? {
         if marks.duplicateExtras.contains(it.id) || marks.burstExtras.contains(it.id) || it.isScreenshot || it.isScreenRecording { return nil }
+        if copies[it.id] != nil { return nil }   // la copie reste dans la galerie
+        // Une seule alerte par moment, pas une par photo
+        if decisions[it.id] == .delete, let m = emptied(by: it) { return m.items.first?.id == it.id ? "Moment vidé" : nil }
         if marks.utility.contains(it.id) { return "Document ?" }
         if lonely.contains(it.id) { return "Seul de ce jour" }
         return nil
@@ -866,7 +928,7 @@ final class Library {
 
 // MARK: - Persistance (petits fichiers JSON, aucune photo stockée)
 
-struct SizeInfo: Codable { let size: Int64; let name: String; let mod: Double }
+struct SizeInfo: Codable { let size: Int64; let name: String; let mod: Double; var motion: Int64? = nil }
 struct AnalysisResult: Codable {
     let blur: Float
     let lum: Float

@@ -4,7 +4,7 @@ import Photos
 // MARK: - Objectif : « j'ai besoin de 5 Go », Tri propose le plan qui touche le moins de souvenirs
 
 struct PlanStep: Identifiable {
-    enum Kind: String { case duplicates, compress, bursts, recordings, screenshots, blurry, heavy }
+    enum Kind: String { case duplicates, compress, live, bursts, recordings, screenshots, blurry, heavy }
     let kind: Kind
     let items: [MediaItem]
     let gain: Int64
@@ -14,6 +14,7 @@ struct PlanStep: Identifiable {
         switch kind {
         case .duplicates: return "Retirer les doublons exacts"
         case .compress: return "Compresser des vidéos"
+        case .live: return "Garder l'image des Live Photos"
         case .bursts: return "Alléger les rafales"
         case .recordings: return "Revoir les enregistrements d'écran"
         case .screenshots: return "Revoir les captures d'écran"
@@ -25,6 +26,7 @@ struct PlanStep: Identifiable {
         switch kind {
         case .duplicates: return "Aucun souvenir perdu, une copie reste"
         case .compress: return "Tu gardes toutes les vidéos, en plus léger"
+        case .live: return "La photo reste intacte, son petit film disparaît"
         case .bursts: return "La photo choisie de chaque rafale reste"
         default: return "Tu décides pour chacun"
         }
@@ -41,6 +43,7 @@ struct PlanStep: Identifiable {
         }
         add(.duplicates, items.filter { marks.duplicateExtras.contains($0.id) }) { $0.size }
         add(.compress, items.filter { Compressor.worthIt($0, done: compressed) }) { $0.size - Compressor.estimate($0) }
+        add(.live, items) { $0.motion }
         add(.bursts, items.filter { marks.burstExtras.contains($0.id) }) { $0.size }
         add(.recordings, items.filter(\.isScreenRecording)) { $0.size }
         add(.screenshots, items.filter(\.isScreenshot)) { $0.size }
@@ -65,6 +68,7 @@ struct GoalView: View {
     @State private var steps: [PlanStep] = []
     @State private var session: SortSource?
     @State private var studio: PlanStep?
+    @State private var lives: PlanStep?
     @State private var showBin = false
     private static let choices = [1, 5, 10, 20, 50].map { $0 * 1_000_000_000 }
 
@@ -73,7 +77,7 @@ struct GoalView: View {
     /// Avec ce qui attend dans la corbeille de Tri : sert à calculer ce qui manque
     private var done: Int64 { max(0, freed + lib.binNetBytes) }
     /// Éléments que le plan te demande de revoir (ni doublon, ni vidéo que tu gardes en plus léger)
-    private var touched: Int { steps.filter { $0.kind != .duplicates && $0.kind != .compress }.reduce(0) { $0 + $1.items.count } }
+    private var touched: Int { steps.filter { ![.duplicates, .compress, .live].contains($0.kind) }.reduce(0) { $0 + $1.items.count } }
     private var reachable: Int64 { done + steps.reduce(0) { $0 + $1.gain } }
 
     var body: some View {
@@ -99,6 +103,7 @@ struct GoalView: View {
         .onAppear(perform: refresh)
         .fullScreenCover(item: $session, onDismiss: refresh) { SwipeSession(source: $0) }
         .fullScreenCover(item: $studio, onDismiss: refresh) { s in CompressAllView(preselected: Set(s.items.map(\.id))) }
+        .fullScreenCover(item: $lives, onDismiss: refresh) { s in LiveView(preselected: Set(s.items.map(\.id))) }
         .sheet(isPresented: $showBin, onDismiss: refresh) { BinView() }
     }
 
@@ -169,7 +174,7 @@ struct GoalView: View {
     }
 
     private func open(_ s: PlanStep) {
-        if s.kind == .compress { studio = s } else { session = .list(title: s.title, items: s.items) }
+        if s.kind == .compress { studio = s } else if s.kind == .live { lives = s } else { session = .list(title: s.title, items: s.items) }
     }
 
     private func refresh() {

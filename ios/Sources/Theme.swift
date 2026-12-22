@@ -166,6 +166,7 @@ struct TriEndScreen<Actions: View>: View {
 struct TriSecondaryButton: View {
     let title: String
     var symbol: String? = nil
+    var color = TriTheme.text
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -174,9 +175,9 @@ struct TriSecondaryButton: View {
                 Text(title).font(.headline)
             }
             .frame(maxWidth: .infinity, minHeight: 50)
-            .overlay(Rectangle().strokeBorder(TriTheme.text, lineWidth: 1.5))
+            .overlay(Rectangle().strokeBorder(color, lineWidth: 1.5))
             .contentShape(Rectangle())
-            .foregroundStyle(TriTheme.text)
+            .foregroundStyle(color)
         }
         .buttonStyle(PressStyle())
     }

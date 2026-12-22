@@ -11,9 +11,11 @@ struct SwipeSession: View {
     @State private var loaded = false
     @State private var index = 0
     @State private var offset: CGSize = .zero
-    @State private var flying = false
-    /// Loupe en main : le geste de tri est suspendu
-    @State private var looking = false
+    /// Photos déjà choisies qui finissent de s'envoler : elles ne bloquent jamais le geste suivant
+    @State private var flyers: [Flyer] = []
+    /// Où la loupe regarde ; `nil` = pas de loupe, le doigt trie
+    @State private var loupe: CGPoint?
+    @State private var touch = CGPoint.zero
     @GestureState private var dragging = false
     @State private var undoStack: [UndoStep] = []
     @State private var showBin = false
@@ -29,10 +31,15 @@ struct SwipeSession: View {
     @AppStorage("swipeHintSeen") private var hintSeen = 0
     private var showHint: Bool { hintSeen < 3 && index < 2 }
 
+    struct Flyer { let item: MediaItem; var offset: CGSize }
     struct UndoStep { let index: Int; let item: MediaItem; let previous: Decision? }
 
     private var current: MediaItem? { index < queue.count ? queue[index] : nil }
-    private var next: MediaItem? { index + 1 < queue.count ? queue[index + 1] : nil }
+    /// Celle qu'on trie, la suivante, puis celles qui partent. L'identité est la photo : elle ne se recharge pas en changeant de rôle.
+    private var stack: [MediaItem] {
+        let gone = Set(flyers.map(\.item.id))
+        return (finished ? [] : queue[index...].prefix(2).filter { !gone.contains($0.id) }) + flyers.map(\.item)
+    }
     private var timeUp: Bool { secondsLeft == 0 }
     private var finished: Bool { current == nil || timeUp }
     private var clockRunning: Bool { clockStarted && !finished && phase == .active && viewing == nil && compressing == nil && !showBin && !showGrid }
@@ -42,28 +49,31 @@ struct SwipeSession: View {
             header
             if !loaded {
                 Color.clear
-            } else if finished {
+            } else if finished && flyers.isEmpty {
                 DoneView(sheet: undoStack.compactMap { s in lib.decisions[s.item.id].map { (s.item, $0) } }, timeUp: timeUp && current != nil, showBin: $showBin, resume: { secondsLeft = nil }, close: close)
-            } else if let current {
+            } else {
                 ZStack {
-                    if let next {
-                        CardView(item: next, live: false)
-                            .scaleEffect(0.9 + 0.1 * progress)
-                            .opacity(progress)
-                            .id("n-" + next.id)
+                    ForEach(stack) { it in
+                        let flyer = flyers.first { $0.item.id == it.id }
+                        let top = it.id == current?.id
+                        let at = flyer?.offset ?? (top ? offset : .zero)
+                        let depth = flyer == nil && !top ? progress : 1
+                        CardView(item: it, live: flyer != nil || (top && viewing == nil && compressing == nil), mark: at, loupe: top && flyer == nil ? loupe : nil)
+                            .offset(at)
+                            .rotationEffect(.degrees(max(-5, min(5, Double(at.width) / 30))), anchor: .bottom)
+                            .scaleEffect(0.9 + 0.1 * depth)
+                            .opacity(depth)
+                            .allowsHitTesting(flyer == nil && top)
+                            .accessibilityHidden(flyer != nil || !top)
+                            .zIndex(flyer != nil ? 2 : top ? 1 : 0)
+                            .transition(.identity)
                     }
-                    CardView(item: current, live: viewing == nil && compressing == nil, mark: offset, looking: $looking)
-                        .contentShape(Rectangle())
-                        .onTapGesture { if !flying, !looking { viewing = current } }
-                        .offset(offset)
-                        .rotationEffect(.degrees(max(-5, min(5, Double(offset.width) / 30))), anchor: .bottom)
-                        .simultaneousGesture(drag)   // avec la loupe ; après offset : le repère du geste ne bouge pas avec la carte
-                        .id("c-" + current.id)
-                        .transition(.identity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(drag)   // sur la pile, qui ne bouge pas avec la photo
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .frame(maxHeight: .infinity)
-                caption(current)
+                if let shown = current ?? flyers.last?.item { caption(shown) }
                 buttons
             }
         }
@@ -85,7 +95,18 @@ struct SwipeSession: View {
         }
         .onChange(of: dragging) { _, on in
             // Geste interrompu par iOS (appel, notification) : `onEnded` n'arrive pas, la carte revient à sa place
-            if !on, !flying, offset != .zero { withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { offset = .zero } }
+            if !on, offset != .zero { withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { offset = .zero } }
+        }
+        .task(id: dragging) {
+            if dragging {   // doigt posé sans bouger : la loupe
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled, offset == .zero, let current, !current.isVideo else { return }
+                loupe = touch
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            } else if loupe != nil {   // geste interrompu : `onEnded` ne l'a pas rangée
+                try? await Task.sleep(for: .milliseconds(100))
+                loupe = nil
+            }
         }
         .sheet(isPresented: $showBin) { BinView() }
         .fullScreenCover(item: $viewing, onDismiss: {
@@ -152,18 +173,24 @@ struct SwipeSession: View {
 
     // MARK: Geste
 
+    /// Un seul geste pour tout : toucher ouvre en grand, rester posé sort la loupe, glisser trie
     private var drag: some Gesture {
-        DragGesture(minimumDistance: 8)
+        DragGesture(minimumDistance: 0)
             .updating($dragging) { _, d, _ in d = true }
             .onChanged { v in
-                guard !flying, !looking else { return }
+                guard !finished else { return }
+                touch = v.location
+                if loupe != nil { loupe = v.location; return }
+                guard offset != .zero || Self.moved(v) else { return }
                 clockStarted = true
                 offset = v.translation
                 let zone = v.translation.width > 110 ? 1 : v.translation.width < -110 ? -1 : (v.translation.height < -120 && abs(v.translation.width) < 70 ? 2 : 0)
                 if zone != lastHapticZone { if zone != 0 { UIImpactFeedbackGenerator(style: .light).impactOccurred() }; lastHapticZone = zone }
             }
             .onEnded { v in
-                guard !flying, offset != .zero else { return }
+                if loupe != nil { loupe = nil; return }
+                guard !finished else { return }
+                guard Self.moved(v) else { offset = .zero; viewing = current; return }
                 let w = v.translation.width, h = v.translation.height
                 let pw = v.predictedEndTranslation.width
                 if w > 110 || pw > 320 { decide(.keep) }
@@ -173,6 +200,8 @@ struct SwipeSession: View {
                 lastHapticZone = 0
             }
     }
+
+    private static func moved(_ v: DragGesture.Value) -> Bool { hypot(v.translation.width, v.translation.height) > 8 }
 
     // MARK: Boutons
 
@@ -228,28 +257,28 @@ struct SwipeSession: View {
     // MARK: Actions
 
     private func decide(_ d: Decision) {
-        guard let it = current, !flying else { return }
-        flying = true
+        guard let it = current, !finished else { return }
         clockStarted = true
         UIImpactFeedbackGenerator(style: d == .delete ? .rigid : .medium).impactOccurred()
-        let target: CGSize
-        switch d {
-        case .keep: target = CGSize(width: 600, height: offset.height + 40)
-        case .delete: target = CGSize(width: -600, height: offset.height + 40)
-        case .favorite: target = CGSize(width: offset.width, height: -1000)
+        undoStack.append(UndoStep(index: index, item: it, previous: lib.decisions[it.id]))
+        if undoStack.count > 300 { undoStack.removeFirst() }
+        lib.decide(it, d)
+        if index == 0 { hintSeen += 1 }
+        let target = switch d {
+        case .keep: CGSize(width: 600, height: offset.height + 40)
+        case .delete: CGSize(width: -600, height: offset.height + 40)
+        case .favorite: CGSize(width: offset.width / 2, height: -1000)
         }
-        withAnimation(.easeIn(duration: 0.22)) { offset = target }
+        withAnimation(.easeIn(duration: 0.22)) {
+            flyers.append(Flyer(item: it, offset: target))
+            index += 1
+            offset = .zero
+        }
+        let said = d == .keep ? "Gardé" : d == .delete ? "Dans la corbeille" : "Favori"
+        AccessibilityNotification.Announcement(current.map { "\(said). Suivant : \(Fmt.size($0.size)), \(lib.reason(for: $0) ?? Fmt.date($0.date))" } ?? said).post()
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(220))
-            undoStack.append(UndoStep(index: index, item: it, previous: lib.decisions[it.id]))
-            if undoStack.count > 300 { undoStack.removeFirst() }
-            lib.decide(it, d)
-            if index == 0 { hintSeen += 1 }
-            var t = Transaction(); t.disablesAnimations = true
-            withTransaction(t) { index += 1; offset = .zero }
-            flying = false
-            let said = d == .keep ? "Gardé" : d == .delete ? "Dans la corbeille" : "Favori"
-            AccessibilityNotification.Announcement(current.map { "\(said). Suivant : \(Fmt.size($0.size)), \(lib.reason(for: $0) ?? Fmt.date($0.date))" } ?? said).post()
+            try? await Task.sleep(for: .milliseconds(240))
+            flyers.removeAll { $0.item.id == it.id }
         }
     }
 
@@ -262,9 +291,10 @@ struct SwipeSession: View {
     }
 
     private func undo() {
-        guard !flying, let step = undoStack.popLast() else { return }
+        guard let step = undoStack.popLast() else { return }
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         lib.decide(step.item, step.previous)
+        flyers.removeAll { $0.item.id == step.item.id }
         index = step.index
         offset = CGSize(width: 0, height: -700)
         withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) { offset = .zero }
@@ -289,18 +319,15 @@ struct PencilButton: View {
 
 // MARK: - Vue de film
 
-/// Une vue découpée dans la pellicule, à la forme de la photo. Appui long : la loupe.
+/// Une vue découpée dans la pellicule, à la forme de la photo
 struct CardView: View {
     let item: MediaItem
     let live: Bool
     var mark: CGSize = .zero
-    var looking: Binding<Bool> = .constant(false)
+    /// Point regardé à la loupe, dans le repère de la vue
+    var loupe: CGPoint? = nil
     /// Petite marque posée dans un coin
     var stamp: GreaseMark.Kind? = nil
-    @GestureState private var pressing = false
-    @State private var touch = CGPoint.zero
-    @State private var moved = false
-    @State private var held = false
     private static let edge: CGFloat = 18, side: CGFloat = 7
 
     var body: some View {
@@ -315,26 +342,12 @@ struct CardView: View {
             .overlay(alignment: .bottomTrailing) {
                 if let stamp { GreaseMark(kind: stamp, width: 6).frame(width: 40, height: 40).padding(12).background(TriTheme.background) }
             }
-            .overlay { if held { Loupe(asset: item.asset, photo: p, at: touch) } }
-            .contentShape(Rectangle())
-            .coordinateSpace(.named("photo"))
-            .simultaneousGesture(loupe, including: live && !item.isVideo ? .all : .subviews)
+            .overlay {
+                if let loupe { Loupe(asset: item.asset, photo: p, at: CGPoint(x: loupe.x - (g.size.width - p.width) / 2, y: loupe.y - (g.size.height - p.height) / 2)) }
+            }
             .padding(.vertical, Self.edge).padding(.horizontal, Self.side)
             .background(FilmBase())
             .frame(width: g.size.width, height: g.size.height)
-        }
-        .task(id: pressing) {
-            if pressing {
-                moved = false
-                try? await Task.sleep(for: .milliseconds(300))
-                guard !Task.isCancelled, !moved else { return }
-                held = true; looking.wrappedValue = true
-                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-            } else if held {
-                held = false
-                try? await Task.sleep(for: .milliseconds(150))   // lever le doigt ne doit pas ouvrir la photo
-                looking.wrappedValue = false
-            }
         }
     }
 
@@ -342,16 +355,6 @@ struct CardView: View {
         let w = max(1, s.width - Self.side * 2), h = max(1, s.height - Self.edge * 2)
         let ratio = CGFloat(max(item.asset.pixelWidth, 1)) / CGFloat(max(item.asset.pixelHeight, 1))
         return w / h > ratio ? CGSize(width: h * ratio, height: h) : CGSize(width: w, height: w / ratio)
-    }
-
-    /// Doigt posé sans bouger 0,3 s : la loupe apparaît et suit le doigt
-    private var loupe: some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .named("photo"))
-            .updating($pressing) { _, p, _ in p = true }
-            .onChanged { v in
-                touch = v.location
-                if !held, hypot(v.translation.width, v.translation.height) > 8 { moved = true }
-            }
     }
 }
 
@@ -388,14 +391,17 @@ struct DoneView: View {
     let close: () -> Void
     @State private var deleting = false
     @State private var freed: Int64?
+    /// Jeté pendant cette session, sans ce qui attendait déjà
+    private var here: Int64 { sheet.reduce(0) { $0 + ($1.decision == .delete ? $1.item.size : 0) } }
     var body: some View {
         if let freed {
             SuccessView(bytes: freed, doneTitle: "Continuer", done: close)
         } else if lib.binCount > 0 {
-            TriEndScreen(bytes: lib.binBytes, title: timeUp ? "à jeter, en 60 secondes" : "à jeter",
-                         message: "\(Fmt.items(lib.binCount)) dans la corbeille de Tri. Rien n'est encore supprimé.", sheet: sheet) {
-                TriSecondaryButton(title: "Vérifier la corbeille") { showBin = true }.disabled(deleting)
-                TriPrimaryButton(title: "Supprimer maintenant", color: TriTheme.danger, busy: deleting) {
+            TriEndScreen(bytes: here > 0 ? here : lib.binBytes,
+                         title: here == 0 ? "dans la corbeille de Tri" : timeUp ? "à jeter, en 60 secondes" : "à jeter",
+                         message: (here > 0 && here < lib.binBytes ? "Avec tes choix d'avant, la corbeille de Tri contient \(Fmt.items(lib.binCount)), \(Fmt.size(lib.binBytes))." : "\(Fmt.items(lib.binCount)) en tout.") + " Rien n'est encore supprimé.", sheet: sheet) {
+                TriPrimaryButton(title: "Vérifier \(Fmt.items(lib.binCount))") { showBin = true }.disabled(deleting)
+                TriSecondaryButton(title: deleting ? "Suppression…" : "Tout supprimer", color: TriTheme.danger) {
                     Task {
                         deleting = true
                         let r = await lib.emptyBin()
@@ -403,6 +409,7 @@ struct DoneView: View {
                         if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); withAnimation(.spring) { freed = r.bytes } }
                     }
                 }
+                .disabled(deleting)
                 more
             }
         } else {

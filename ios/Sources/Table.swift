@@ -42,6 +42,8 @@ struct FilmStrip: View {
     let items: [MediaItem]
     var height: CGFloat = 84
     var weighted = false
+    /// Images entières, à leur forme (captures d'écran) au lieu d'un recadrage
+    var whole = false
     var crossed: Set<String> = []
     private static let edge: CGFloat = 16
 
@@ -49,7 +51,7 @@ struct FilmStrip: View {
         let top = Double(items.map(\.size).max() ?? 1)
         HStack(spacing: 3) {
             ForEach(items) { it in
-                let w = weighted ? height * (0.42 + 1.25 * sqrt(Double(it.size) / max(top, 1))) : height * 1.12
+                let w = weighted ? height * (0.42 + 1.25 * sqrt(Double(it.size) / max(top, 1))) : whole ? height * min(1.8, Double(it.asset.pixelWidth) / Double(max(it.asset.pixelHeight, 1))) : height * 1.12
                 AssetImage(asset: it.asset, target: CGSize(width: w, height: height), placeholder: Color(white: 0.2))
                     .frame(width: w, height: height)
                     .overlay(alignment: .bottomLeading) {

@@ -22,6 +22,8 @@ captures, compression vidéo). SwiftUI + PhotoKit, iOS 17, tout en local, rien n
   - Library.swift (analyse et état)
   - Viewer.swift (visionneuse plein écran)
   - Moments.swift (découpage en sorties et voyages, sans dépendance à Photos)
+  - Shots.swift (captures d'écran rangées par usage)
+  - Stills.swift (Live Photos en image seule)
   - Views.swift
 - `.github/workflows/ios.yml` : build cloud, captures simulateur dans `dist/shots/`, IPA non signée dans `dist/Tri.ipa`.
 - Sur Mac avec Xcode : `brew install xcodegen && cd ios && xcodegen` puis ouvrir Tri.xcodeproj et lancer sur l'iPhone
@@ -37,22 +39,26 @@ captures, compression vidéo). SwiftUI + PhotoKit, iOS 17, tout en local, rien n
 test de qualité (`QualityLab.swift`), couper une vidéo sur la pellicule, sans perte possible (`Trimmer.swift`), trait groupé dans les
 grilles (`Express.swift`), « Même scène, autre jour » (`Scenes.swift`, empreintes Vision, seuil 0,42 mesuré), loupe en appui long.
 
-**Vérifié au simulateur** : accueil, tri par gestes, trait groupé, corbeille et vraie suppression, coupe sans perte (4K, 5 s, 71,9 -> 40,4 Mo),
-même scène, comparaison, objectif, express, réglages, thème nuit.
+**Captures par usage** (`Shots.swift`) : texte lu sur l'iPhone puis oublié, `shots.json` ne garde que le rangement et la dernière date.
+Une date sans année n'est jamais devinée. **Live Photos en image seule** (`Stills.swift`) : le fichier photo est recopié octet pour octet,
+l'original attend dans la corbeille ; les photos retouchées, favorites ou avec RAW ne sont pas proposées.
+**Dernière du moment** : alerte dans le tri, puis « Moment vidé » (une fois par moment) dans la corbeille.
 
-**Pas encore vérifié** :
-- Vraie compression et test de qualité.
-- Planche-contact de fin de tri.
-- Loupe après sa dernière correction (la photo ne doit plus glisser avec).
-- Gestes enchaînés vite : sur 6 faits d'affilée en 60 secondes, 3 choix seulement ont été comptés. À reproduire en premier.
-- Visionneuse, Siri, texte très grand, VoiceOver, vrai iPhone.
+**Vérifié au simulateur** (iPhone 18 Pro Max) : accueil, tri par gestes, trait groupé, corbeille et vraie suppression, coupe sans perte,
+loupe, test de qualité, vraie compression (90,4 -> 8,3 Mo), planche de fin, zoom de la visionneuse, objectif, express, réglages, texte très
+grand, thème nuit, 9 captures de test bien rangées, 2 Live Photos séparées avec image identique (md5), alerte du dernier souvenir.
+Gestes rapides : 8 sur 8 à trois par seconde. Deux fois, un geste s'est perdu juste après une installation (simulateur à froid, blocages
+jusqu'à 0,9 s) ; une première analyse rejouée n'a montré aucun blocage de plus de 92 ms. À confirmer sur un vrai iPhone.
 
-**Simulateur** : Vision n'y marche pas (pas d'empreintes), donc « similaires » et « même scène » se testent sur iPhone.
-Écrans directs avec `SIMCTL_CHILD_TRI_SCREEN=<nom>` : home, swipe, sprint, goal, express, scenes, compare, compressall, bin, settings.
+**Pas encore vérifié** : Siri, VoiceOver, vrai iPhone, vraies captures d'apps (les 9 de test sont fabriquées), vraies Live Photos d'iPhone,
+copie dans les albums de l'original, très grosse galerie.
+
+**Simulateur** : Vision n'y calcule pas d'empreintes, donc « similaires » et « même scène » se testent sur iPhone. La lecture de texte y marche.
+Écrans directs avec `SIMCTL_CHILD_TRI_SCREEN=<nom>` : home, swipe, sprint, goal, express, scenes, compare, compressall, bin, settings, shots, live, moment, viewer, compress.
 
 ## À faire ensuite
-1. Finir la liste « Pas encore vérifié ».
-2. Montrer les captures à ChatGPT pour une dernière critique.
+1. Essayer sur un vrai iPhone (liste ci-dessus).
+2. Bilan mensuel et « rouleau silencieux », gardés avec ChatGPT pour plus tard.
 3. Analyse la nuit en charge (BGProcessingTask) pour les grosses galeries.
 4. Plus tard : version Pro, fiche App Store, page de confidentialité.
 

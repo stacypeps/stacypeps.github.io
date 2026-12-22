@@ -19,17 +19,21 @@ Règle retenue : Tri ne décide jamais à la place de l'utilisateur, il lui donn
 | Trait groupé | Un trait barre plusieurs photos, rien n'est supprimé directement |
 | Même scène, autre jour | Ressemblances à des jours différents, tout est gardé par défaut |
 | Table lumineuse | Nouvelle direction artistique complète |
+| Captures par usage | Codes, billets, colis, conversations, date passée. Le texte lu n'est jamais gardé |
+| Live Photos : l'image seule | La photo reste identique, l'original attend dans la corbeille |
+| Dernier souvenir d'un moment | Une phrase dans le tri, une alerte dans la corbeille |
+| Fin de tri | Le bouton principal vérifie, supprimer passe en second |
 
 ## Écartées
 - Photo limitée à 55 % de l'écran : la photo est le sujet, elle prend toute la place.
 - Vouvoiement : Tri tutoie.
 - Pause de 18 h pour les Moments : quelqu'un qui photographie tous les jours aurait un seul moment géant.
 - « Gros mangeurs » : c'est déjà « Les plus lourds ».
+- Photo inclinée en permanence : seulement pendant le geste.
 - Nom de la ville dans les Moments : il faudrait envoyer la position à un service de cartes.
 
 ## Pour plus tard
-- Live Photos : garder l'image, jeter le mouvement.
-- Captures périmées par lecture du texte : proposer « à vérifier », jamais « inutile ».
+- Bilan mensuel et « rouleau silencieux ».
 - Analyse en arrière-plan pendant la charge.
 - Vidéos accidentelles : croiser la durée avec un écran noir ou l'absence de mouvement.
 - Annoncer « Original sur iCloud » quand le réseau manque.

@@ -15,8 +15,10 @@
 		540F8795F6661E6FBA9BB7A2 /* Compare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B19E6A3F4A55E5DE0341FE3 /* Compare.swift */; };
 		6BEF08312719264CDF1A57AD /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44A366949DB853D91F322642 /* Habits.swift */; };
 		6DE2947103F7747BF646A7DD /* Plan.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEB75CD9295B7F43A463C6B9 /* Plan.swift */; };
+		7246BFF31303AA56B824E241 /* Stills.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77886C39150D5FA74EFC2C46 /* Stills.swift */; };
 		7AFBA2D234D6843F6BEA07D3 /* Trimmer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42F69FCCC951ACD77ED9C84E /* Trimmer.swift */; };
 		8908E21060ABAF1EB5E9E10D /* Table.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B88BCFFD120E0381BAD5466 /* Table.swift */; };
+		A5E03330AD2DF1DAD7EA0028 /* Shots.swift in Sources */ = {isa = PBXBuildFile; fileRef = B26403DB7E89BEA43F09D0ED /* Shots.swift */; };
 		A8B0F97E8A3D1914B47A00CE /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E67829C1A855483FB0898E /* Home.swift */; };
 		A94513EA68B43DECB6E68802 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0C00D0AA6191AA3F310547C7 /* Assets.xcassets */; };
 		B5FAE6F0E64C67CB8A6B66B3 /* QualityLab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49BB1D8F11F48AEA85DA3FD8 /* QualityLab.swift */; };
@@ -56,12 +58,14 @@
 		5C4E1B7D410EAB781F142001 /* Compress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compress.swift; sourceTree = "<group>"; };
 		5FB9C40B96FAE6C719A14574 /* TriUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TriUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6835ED20FB6AF7DCB303C61B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		77886C39150D5FA74EFC2C46 /* Stills.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stills.swift; sourceTree = "<group>"; };
 		7B19E6A3F4A55E5DE0341FE3 /* Compare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compare.swift; sourceTree = "<group>"; };
 		7FD2B284BCA389C6F22D675F /* Express.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Express.swift; sourceTree = "<group>"; };
 		81D569878B4DB00C6D15A8FA /* Viewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Viewer.swift; sourceTree = "<group>"; };
 		83B8D9C93C1F9A3E04AC926E /* GrantTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrantTests.swift; sourceTree = "<group>"; };
 		8EDBEB5757C3508E8B127698 /* BinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinView.swift; sourceTree = "<group>"; };
 		AEB75CD9295B7F43A463C6B9 /* Plan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Plan.swift; sourceTree = "<group>"; };
+		B26403DB7E89BEA43F09D0ED /* Shots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shots.swift; sourceTree = "<group>"; };
 		D250D36590E6B9FB3307F4BF /* SwipeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeSession.swift; sourceTree = "<group>"; };
 		DB9B4F89998442B8FA222950 /* Scenes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scenes.swift; sourceTree = "<group>"; };
 		E655E6F4E4B2C546FD4EED0B /* Moments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Moments.swift; sourceTree = "<group>"; };
@@ -92,6 +96,8 @@
 				49BB1D8F11F48AEA85DA3FD8 /* QualityLab.swift */,
 				DB9B4F89998442B8FA222950 /* Scenes.swift */,
 				3369FA5BF3B6E05189FD85A0 /* Shortcuts.swift */,
+				B26403DB7E89BEA43F09D0ED /* Shots.swift */,
+				77886C39150D5FA74EFC2C46 /* Stills.swift */,
 				D250D36590E6B9FB3307F4BF /* SwipeSession.swift */,
 				3B88BCFFD120E0381BAD5466 /* Table.swift */,
 				4BB3409428E0E0D763CF509A /* Theme.swift */,
@@ -235,6 +241,8 @@
 				B5FAE6F0E64C67CB8A6B66B3 /* QualityLab.swift in Sources */,
 				1B3682106CB3FA4954A67242 /* Scenes.swift in Sources */,
 				E7E7D98AED5B7DA76CF8D496 /* Shortcuts.swift in Sources */,
+				A5E03330AD2DF1DAD7EA0028 /* Shots.swift in Sources */,
+				7246BFF31303AA56B824E241 /* Stills.swift in Sources */,
 				08CF0B18C5E222BF3699E683 /* SwipeSession.swift in Sources */,
 				8908E21060ABAF1EB5E9E10D /* Table.swift in Sources */,
 				C03B942387E2643F68FE9D3A /* Theme.swift in Sources */,

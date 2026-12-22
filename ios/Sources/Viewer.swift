@@ -15,6 +15,7 @@ struct MediaViewer: View {
     @State private var zoomed = false
     @State private var pull: CGFloat = 0
     @State private var video = VideoLoop()
+    @State private var moving = false
 
     var body: some View {
         ZStack {
@@ -52,6 +53,7 @@ struct MediaViewer: View {
             .onAppear { video.load(item.asset, muted: false) }
         } else {
             ZoomablePhoto(asset: item.asset, zoomed: $zoomed) { toggleChrome() }
+                .overlay { if moving { LivePlayer(asset: item.asset).allowsHitTesting(false) } }
         }
     }
 
@@ -74,6 +76,7 @@ struct MediaViewer: View {
         HStack {
             CircleIcon(symbol: "xmark", label: "Fermer", onPhoto: true) { dismiss() }
             Spacer()
+            if item.isLive { CircleIcon(symbol: moving ? "livephoto.slash" : "livephoto", label: moving ? "Revoir l'image fixe" : "Voir le mouvement", onPhoto: true) { moving.toggle() } }
             CircleIcon(symbol: showInfo ? "info.circle.fill" : "info", label: showInfo ? "Masquer les infos" : "Voir les infos", onPhoto: true) {
                 withAnimation(.snappy) { showInfo.toggle() }
             }

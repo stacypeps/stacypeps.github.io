@@ -84,6 +84,8 @@ struct MainView: View {
     @State private var showCompress = false
     @State private var showSettings = false
     @State private var showGoal = false
+    @State private var showLive = false
+    @State private var showShots = false
     private var router = Router.shared
     @State private var compare: Category?
 
@@ -123,6 +125,8 @@ struct MainView: View {
         .fullScreenCover(item: $compare) { c in CompareView(category: c) }
         .fullScreenCover(isPresented: $showCompress) { CompressAllView() }
         .fullScreenCover(isPresented: $showGoal) { GoalView() }
+        .fullScreenCover(isPresented: $showLive) { LiveView() }
+        .fullScreenCover(isPresented: $showShots) { ShotsView() }
         .task(id: "\(router.request?.id ?? "")|\(lib.items.isEmpty)") {
             // Raccourci Siri : attendre que la galerie soit lue
             guard let r = router.request, !lib.items.isEmpty else { return }
@@ -143,6 +147,9 @@ struct MainView: View {
             case "bin": showBin = true
             case "compressall": showCompress = true
             case "goal": showGoal = true
+            case "live": showLive = true
+            case "shots": showShots = true
+            case "moment": session = lib.moments.first { $0.items.count == 8 }.map { .moment($0) }
             case "settings": showSettings = true
             case "compare": compare = lib.compareGroups(for: .bursts).isEmpty ? .similar : .bursts
             case "scenes": compare = .scenes
@@ -170,6 +177,8 @@ struct MainView: View {
 
     private func open(_ c: Category) {
         if (c == .similar || c == .bursts || c == .scenes), !lib.compareGroups(for: c).isEmpty { compare = c }
+        else if c == .live { showLive = true }
+        else if c == .screenshots { showShots = true }
         else { session = .category(c) }
     }
 }
@@ -195,8 +204,8 @@ struct StorageSummary: View {
     var body: some View {
         let h = lib.home
         VStack(alignment: .leading, spacing: 4) {
-            BigSize(bytes: h.photoBytes + h.videoBytes, size: 168)
-                .padding(.top, -22).padding(.bottom, -4)
+            BigSize(bytes: h.photoBytes + h.videoBytes, size: 132)
+                .padding(.top, -14).padding(.bottom, -4)
             Text("\(Fmt.items(h.photoCount, "photo", "photos")), \(Fmt.size(h.photoBytes)). \(Fmt.items(h.videoCount, "vidéo", "vidéos")), \(Fmt.size(h.videoBytes)).")
                 .font(.subheadline).foregroundStyle(.triText2)
             if let p = lib.analysisProgress {
@@ -290,16 +299,35 @@ struct CategoryStrip: View {
     let action: () -> Void
     var body: some View {
         let s = lib.home.tiles[category] ?? .init()
+        StripRow(title: category.title, hint: category.subtitle, count: s.count, bytes: s.bytes, covers: s.covers,
+                 busy: category.needsAnalysis && lib.analysisProgress != nil, action: action)
+    }
+}
+
+/// Un titre, un compte, et la bande des vraies photos
+struct StripRow: View {
+    let title: String
+    var detail: String? = nil
+    var hint = ""
+    let count: Int
+    let bytes: Int64
+    let covers: [MediaItem]
+    var busy = false
+    var whole = false
+    let action: () -> Void
+    private var height: CGFloat { whole ? 150 : 72 }
+    var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(category.title).font(.headline)
+                    Text(title).font(.headline)
                     Spacer()
-                    if category.needsAnalysis && lib.analysisProgress != nil { ProgressView().controlSize(.mini) }
-                    Text("\(Fmt.count(s.count)) · \(Fmt.size(s.bytes))").font(.edge).foregroundStyle(.triText2)
+                    if busy { ProgressView().controlSize(.mini) }
+                    Text("\(Fmt.count(count)) · \(Fmt.size(bytes))").font(.edge).foregroundStyle(.triText2)
                 }
-                Color.clear.frame(height: 104)
-                    .overlay(alignment: .leading) { FilmStrip(items: s.covers, height: 72).allowsHitTesting(false) }   // la bande sort de l'écran à droite
+                if let detail { Text(detail).font(.footnote).foregroundStyle(.triText2).multilineTextAlignment(.leading) }
+                Color.clear.frame(height: height + 32)
+                    .overlay(alignment: .leading) { FilmStrip(items: covers, height: height, whole: whole).allowsHitTesting(false) }   // la bande sort de l'écran à droite
             }
             .foregroundStyle(TriTheme.text)
             .contentShape(Rectangle())
@@ -307,8 +335,8 @@ struct CategoryStrip: View {
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("\(category.title), \(Fmt.items(s.count)), \(Fmt.size(s.bytes))")
-        .accessibilityHint(category.subtitle)
+        .accessibilityLabel("\(title), \(Fmt.items(count)), \(Fmt.size(bytes))")
+        .accessibilityHint(detail ?? hint)
     }
 }
 

@@ -167,6 +167,11 @@ struct PickGridScreen: View {
     let title: String
     let items: [MediaItem]
     @Binding var selection: Set<String>
+    /// Ce que veut dire cocher : une croix pour jeter, un cercle pour garder
+    var kind = GreaseMark.Kind.cross
+    /// Ce que cocher fait gagner
+    var weight: (MediaItem) -> Int64 = \.size
+    var hint = "Touche une photo, ou barre toute une rangée d'un trait. Appui long pour voir en grand."
     var commitTitle: String? = nil
     var onCommit: (() -> Void)? = nil
 
@@ -213,16 +218,17 @@ struct PickGridScreen: View {
     }
     private func horizontal(_ v: DragGesture.Value) -> Bool { abs(v.translation.width) > abs(v.translation.height) * 1.2 }
 
-    private var bytes: Int64 { items.filter { selection.contains($0.id) }.reduce(0) { $0 + $1.size } }
+    private var bytes: Int64 { items.filter { selection.contains($0.id) }.reduce(0) { $0 + weight($1) } }
+    private var ink: Color { kind == .cross ? TriTheme.danger : TriTheme.accent }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Touche une photo, ou barre toute une rangée d'un trait. Appui long pour voir en grand.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.top, 6)
+                    Text(hint).font(.footnote).foregroundStyle(.triText2).padding(.horizontal, 16).padding(.top, 6)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
                         ForEach(items) { it in
-                            PickTile(item: it, selected: selection.contains(it.id)) {
+                            PickTile(item: it, selected: selection.contains(it.id), kind: kind, weight: weight(it)) {
                                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 if selection.contains(it.id) { selection.remove(it.id) } else { selection.insert(it.id) }
                             }
@@ -231,7 +237,7 @@ struct PickGridScreen: View {
                     .background { GeometryReader { g in Color.clear.onAppear { side = (g.size.width - Self.gap * 2) / 3 }.onChange(of: g.size.width) { _, w in side = (w - Self.gap * 2) / 3 } } }
                     .overlay {
                         Path { p in if stroke.count > 1 { p.addLines(stroke) } }
-                            .stroke(adding ? TriTheme.danger : TriTheme.accent, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round))
+                            .stroke(adding ? ink : TriTheme.text2, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round))
                             .allowsHitTesting(false)
                     }
                     .simultaneousGesture(pencil)
@@ -241,7 +247,7 @@ struct PickGridScreen: View {
             .scrollDisabled(!stroke.isEmpty)
             if let onCommit {
                 BottomAction(title: selection.isEmpty ? (commitTitle ?? "Valider") : "\(commitTitle ?? "Valider") · \(Fmt.size(bytes))",
-                             subtitle: nil, busy: false, disabled: selection.isEmpty, action: onCommit)
+                             subtitle: nil, busy: false, disabled: selection.isEmpty, color: ink, action: onCommit)
             }
         }
         .background(TableBackground())
@@ -260,6 +266,8 @@ struct PickGridScreen: View {
 struct PickTile: View {
     let item: MediaItem
     let selected: Bool
+    var kind = GreaseMark.Kind.cross
+    let weight: Int64
     let toggle: () -> Void
     var body: some View {
         Button(action: toggle) {
@@ -267,24 +275,22 @@ struct PickTile: View {
                 .overlay(AssetImage(asset: item.asset, target: CGSize(width: 130, height: 130)))
                 .clipped()
                 .overlay(alignment: .bottomLeading) {
-                    HStack {
-                        Text(Fmt.size(item.size)).font(.caption2.bold())
-                        Spacer()
-                        if item.isVideo { Text(Fmt.duration(item.duration)).font(.caption2) }
-                    }
-                    .foregroundStyle(.white).padding(6).background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                    EdgePrint(item.isVideo ? "\(Fmt.size(weight)) · \(Fmt.duration(item.duration))" : Fmt.size(weight)).padding(4)
                 }
-                .overlay { GreaseMark(kind: .cross, amount: selected ? 1 : 0, width: 7).padding(18).animation(.easeOut(duration: 0.25), value: selected) }
+                .overlay { GreaseMark(kind: kind, amount: selected ? 1 : 0, width: 7).padding(18).animation(.easeOut(duration: 0.25), value: selected) }
                 .accessibilityElement()
                 .accessibilityLabel("\(item.isVideo ? "Vidéo" : "Photo") du \(Fmt.date(item.date)), \(Fmt.size(item.size))")
                 .accessibilityAddTraits(selected ? .isSelected : [])
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button(selected ? "Garder" : "Supprimer", systemImage: selected ? "checkmark" : "trash", action: toggle)
+            Button(kind == .cross ? (selected ? "Garder" : "Supprimer") : (selected ? "Laisser telle quelle" : "Choisir"), systemImage: kind == .cross && !selected ? "trash" : "checkmark", action: toggle)
         } preview: {
-            AssetImage(asset: item.asset, target: CGSize(width: 360, height: 480), fill: false)
-                .frame(width: 360, height: 480)
+            Group {
+                if item.motion > 0 { LivePlayer(asset: item.asset) }
+                else { AssetImage(asset: item.asset, target: CGSize(width: 360, height: 480), fill: false) }
+            }
+            .frame(width: 360, height: 480)
         }
     }
 }
@@ -296,10 +302,11 @@ struct BottomAction: View {
     let subtitle: String?
     let busy: Bool
     let disabled: Bool
+    var color = TriTheme.danger
     let action: () -> Void
     var body: some View {
         VStack(spacing: 8) {
-            TriPrimaryButton(title: title, color: TriTheme.danger, busy: busy, action: action)
+            TriPrimaryButton(title: title, color: color, busy: busy, action: action)
                 .disabled(disabled || busy)
             if let subtitle {
                 Text(subtitle).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
