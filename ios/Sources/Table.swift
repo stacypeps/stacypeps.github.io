@@ -196,7 +196,7 @@ struct BigSize: View {
 
 extension Font {
     /// Chiffres et titres courts seulement : jamais de texte long en compressé
-    static func big(_ size: CGFloat) -> Font { .system(size: size, weight: .black).width(.compressed) }
+    static func big(_ size: CGFloat) -> Font { .system(size: size, weight: .black).width(.compressed).leading(.tight) }
     static let edge = Font.system(.caption, design: .monospaced).weight(.medium)
 }
 

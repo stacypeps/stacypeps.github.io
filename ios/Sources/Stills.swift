@@ -42,16 +42,16 @@ struct LiveView: View {
                 if let freed { SuccessView(bytes: freed) { dismiss() } }
                 else if running || finished { progress }
                 else if items.isEmpty {
-                    ContentUnavailableView("Aucune Live Photo", systemImage: "livephoto", description: Text("Les favorites et celles que tu as modifiées ne sont pas proposées."))
+                    TriEmpty(title: "Aucune Live Photo", text: "Les favorites et celles que tu as modifiées ne sont pas proposées.")
                 } else {
                     PickGridScreen(title: "Live Photos", items: items, selection: $selection, kind: .circle, weight: \.motion,
-                                   hint: "Entoure celles dont l'image suffit. La photo reste exactement la même, son petit film et son son disparaissent. Appui long pour revoir le mouvement.",
+                                   hint: "Entoure celles dont l'image suffit : seul le petit film disparaît. Appui long pour revoir le mouvement.",
                                    commitTitle: "Garder l'image seule") { Task { await run() } }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(TableBackground())
             .navigationTitle("Live Photos").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { if !running { Button("Fermer") { dismiss() } } } }
+            .toolbar { if !running { TriClose { dismiss() } } }
         }
         .interactiveDismissDisabled(running)
         .onAppear {
@@ -66,7 +66,7 @@ struct LiveView: View {
             Spacer()
             BigSize(bytes: saved, size: 128)
             Text(finished ? "à gagner, une fois les originaux supprimés" : "à gagner. Photo \(min(done + 1, total)) sur \(total)").font(.title3.bold())
-            GeometryReader { g in FilmBase().frame(width: max(26, g.size.width * (finished ? 1 : Double(done) / Double(max(total, 1))))) }.frame(height: 48)
+            TriProgress(value: finished ? 1 : Double(done) / Double(max(total, 1))).frame(height: 48)
             if failures > 0 { Text("\(Fmt.items(failures, "photo laissée telle quelle : illisible ou seulement sur iCloud.", "photos laissées telles quelles : illisibles ou seulement sur iCloud."))").font(.footnote).foregroundStyle(.triDanger) }
             Spacer()
             if !finished {

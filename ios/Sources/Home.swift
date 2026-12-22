@@ -86,6 +86,7 @@ struct MainView: View {
     @State private var showGoal = false
     @State private var showLive = false
     @State private var showShots = false
+    @State private var allCategories = false
     private var router = Router.shared
     @State private var compare: Category?
 
@@ -103,12 +104,17 @@ struct MainView: View {
                                     sprint: { session = .sprint }, studio: { showCompress = true })
                         if lib.status == .limited { LimitedBanner() }
                         MomentsRow { session = .moment($0) }
-                        ForEach(CategorySection.allCases, id: \.self) { section in
-                            let cats = section.categories.filter { $0 != .heaviest && lib.home.tiles[$0] != nil }
-                            if !cats.isEmpty {
+                        let filled = CategorySection.allCases.map { s in (section: s, cats: s.categories.filter { $0 != .heaviest && lib.home.tiles[$0] != nil }) }.filter { !$0.cats.isEmpty }
+                        let more = filled.dropFirst().reduce(0) { $0 + $1.cats.count }
+                        ForEach(filled, id: \.section) { section, cats in
+                            // Les autres catégories attendent qu'on les demande : l'accueil reste court
+                            if section == filled.first?.section || allCategories {
                                 TriSectionHeader(title: section.title)
                                 ForEach(cats) { c in CategoryStrip(category: c) { open(c) } }
                             }
+                        }
+                        if more > 0 {
+                            TriSecondaryButton(title: allCategories ? "Montrer moins" : "\(more) autre\(more > 1 ? "s" : "") catégorie\(more > 1 ? "s" : "")") { withAnimation(.snappy) { allCategories.toggle() } }
                         }
                         YearRolls { session = .year($0) }
                         if !lib.history.isEmpty { HistoryCard() }
@@ -164,7 +170,7 @@ struct MainView: View {
             Spacer()
             Button { showBin = true } label: {
                 HStack(spacing: 6) {
-                    if lib.binCount > 0 { Text(Fmt.size(lib.binBytes)).font(.edge).foregroundStyle(.triDanger) }
+                    if lib.binCount > 0 { Text(Fmt.size(lib.binBytes)).font(.edge).dynamicTypeSize(...DynamicTypeSize.xxxLarge).foregroundStyle(.triDanger) }
                     Image(systemName: "trash").font(.system(size: 18, weight: .semibold)).foregroundStyle(lib.binCount > 0 ? Color.triDanger : TriTheme.text)
                 }
                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
@@ -188,7 +194,7 @@ struct ScanningCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("\(Int(progress * 100)) %").font(.big(168)).padding(.vertical, -22).contentTransition(.numericText())
-            GeometryReader { g in FilmBase().frame(width: max(26, g.size.width * progress)) }.frame(height: 40)
+            TriProgress(value: progress).frame(height: 40)
             Text("Tri pèse chaque photo et chaque vidéo, sur l'iPhone. La première fois, ça peut prendre une minute.")
                 .font(.subheadline).foregroundStyle(.triText2)
         }
@@ -238,7 +244,7 @@ struct HeavyStrip: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityLabel("Trier les plus lourds, \(Fmt.items(t.count))")
                 .accessibilityAction(.default, open)
-                Text("Plus une image est large, plus elle pèse. Touche la bande pour trier.").font(.footnote).foregroundStyle(.triText2)
+                Text("Plus c'est large, plus c'est lourd. Touche pour trier.").font(.footnote).foregroundStyle(.triText2)
             }
         }
     }
@@ -248,6 +254,7 @@ struct MainActions: View {
     @Environment(Library.self) private var lib
     let goal: () -> Void, express: () -> Void, smart: () -> Void, sprint: () -> Void, studio: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var drawn = false
     var body: some View {
         let potential = lib.home.potential
@@ -265,26 +272,23 @@ struct MainActions: View {
             }
             TriPrimaryButton(title: "Faire de la place", action: goal)
                 .accessibilityHint("Choisis combien de place il te faut, Tri te propose un plan")
-            VStack(spacing: 0) {
-                row("Express", "Par groupes, en quelques touches", express)
-                row("Intelligent", "D'abord ce que tu jettes d'habitude", smart)
-                row("60 secondes", "Un tri contre la montre", sprint)
-                row("Studio vidéo", "Coupe, compresse, compare", studio)
-                Rule()
+            // Quatre façons de trier, deux par deux ; l'une sous l'autre en très grand texte
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20, alignment: .topLeading), count: typeSize.isAccessibilitySize ? 1 : 2), alignment: .leading, spacing: 0) {
+                mode("Express", "Par groupes", express)
+                mode("60 secondes", "Contre la montre", sprint)
+                mode("Intelligent", "Selon tes habitudes", smart)
+                mode("Studio vidéo", "Coupe et compresse", studio)
             }
         }
     }
-    private func row(_ title: String, _ detail: String, _ action: @escaping () -> Void) -> some View {
+    private func mode(_ title: String, _ detail: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 0) {
-                Rule()
-                HStack(alignment: .center, spacing: 12) {
-                    Text(title).font(.big(28)).foregroundStyle(TriTheme.text).lineLimit(1).fixedSize()
-                    Text(detail).font(.footnote).foregroundStyle(.triText2).multilineTextAlignment(.trailing)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-                .frame(minHeight: 56)
+            VStack(alignment: .leading, spacing: 2) {
+                Rule().padding(.bottom, 12)
+                Text(title).font(.big(28)).foregroundStyle(TriTheme.text).lineLimit(1).minimumScaleFactor(0.7)
+                Text(detail).font(.footnote).foregroundStyle(.triText2)
             }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 16)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -499,7 +503,7 @@ struct SettingsView: View {
             .listStyle(.grouped)
             .background(TableBackground())
             .navigationTitle("Réglages").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("OK") { dismiss() } } }
+            .toolbar { TriClose { dismiss() } }
             .confirmationDialog("Effacer toutes tes décisions ?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Effacer", role: .destructive) { lib.resetDecisions() }
             } message: { Text("Aucune photo n'est supprimée : elles redeviennent simplement « à trier ».") }

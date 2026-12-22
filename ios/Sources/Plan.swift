@@ -98,7 +98,7 @@ struct GoalView: View {
             }
             .background(TableBackground())
             .navigationTitle("Objectif").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fermer") { dismiss() } } }
+            .toolbar { TriClose { dismiss() } }
         }
         .onAppear(perform: refresh)
         .fullScreenCover(item: $session, onDismiss: refresh) { SwipeSession(source: $0) }

@@ -84,7 +84,7 @@ struct TriPrimaryButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if busy { ProgressView().tint(TriTheme.onColor) } else if let symbol { Image(systemName: symbol) }
-                Text(title).font(.headline).contentTransition(.numericText())
+                Text(title).font(.headline).contentTransition(.numericText()).dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: TriTheme.buttonHeight)
@@ -119,6 +119,98 @@ struct CircleIconLabel: View {
     }
 }
 
+/// Élément d'en-tête posé à même la table, sans la bulle de verre d'iOS 26
+struct TriBarItem<Label: View>: ToolbarContent {
+    let placement: ToolbarItemPlacement
+    @ViewBuilder let label: Label
+    var body: some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            ToolbarItem(placement: placement) { label }.sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: placement) { label }
+        }
+        #else
+        ToolbarItem(placement: placement) { label }
+        #endif
+    }
+}
+/// La croix en haut à gauche, la même sur tous les écrans
+struct TriClose: ToolbarContent {
+    let action: () -> Void
+    var body: some ToolbarContent {
+        TriBarItem(placement: .topBarLeading) { CircleIcon(symbol: "xmark", label: "Fermer", action: action) }
+    }
+}
+/// Action en toutes lettres à droite de l'en-tête
+struct TriBarText: ToolbarContent {
+    let title: String
+    let action: () -> Void
+    var body: some ToolbarContent {
+        TriBarItem(placement: .topBarTrailing) {
+            Button(action: action) { Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(TriTheme.text).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
+                .buttonStyle(PressStyle())
+        }
+    }
+}
+
+/// Rien à montrer : dit en grand, comme le reste de l'app
+struct TriEmpty: View {
+    let title: String
+    let text: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            FilmBase().frame(height: 72).padding(.trailing, -TriTheme.margin).accessibilityHidden(true)
+            Text(title).font(.big(52)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            Text(text).font(.body).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(TriTheme.margin)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Avancement : la pellicule se déroule sur sa piste, visible aussi dans la chambre noire
+struct TriProgress: View {
+    let value: Double
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.triSurface2)
+                FilmBase().frame(width: min(g.size.width, max(26, g.size.width * value)))
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Avancement")
+        .accessibilityValue("\(Int(value * 100)) %")
+    }
+}
+
+/// Choix parmi quelques valeurs : des cases carrées, la choisie est pleine
+struct TriSegments<T: Hashable>: View {
+    let label: String
+    let options: [(value: T, title: String)]
+    @Binding var selection: T
+    @Environment(\.isEnabled) private var enabled
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.value) { o in
+                let on = o.value == selection
+                Button { withAnimation(.snappy) { selection = o.value } } label: {
+                    Text(o.title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(on ? TriTheme.text : .clear).foregroundStyle(on ? TriTheme.onColor : TriTheme.text)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .opacity(enabled || on ? 1 : 0.4)   // le choix en cours reste lisible
+                .accessibilityLabel("\(label), \(o.title)")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .overlay(Rectangle().strokeBorder(TriTheme.text.opacity(enabled ? 1 : 0.4), lineWidth: 1.5))
+    }
+}
+
 /// Écran de fin unique : le chiffre, puis ta planche-contact annotée
 struct TriEndScreen<Actions: View>: View {
     var bytes: Int64? = nil
@@ -149,11 +241,11 @@ struct TriEndScreen<Actions: View>: View {
         .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.9).delay(0.2)) { drawn = true } }
     }
     private var contact: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 4), spacing: 3) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: min(4, max(2, sheet.count))), spacing: 3) {
             ForEach(sheet.prefix(60), id: \.item.id) { e in
                 Color.clear.aspectRatio(1, contentMode: .fit)
-                    .overlay(AssetImage(asset: e.item.asset, target: CGSize(width: 90, height: 90)))
-                    .clipped()
+                    .overlay(AssetImage(asset: e.item.asset, target: sheet.count > 3 ? CGSize(width: 90, height: 90) : CGSize(width: 180, height: 180)))
+                    .clipped().contentShape(Rectangle())   // une image large ne prend pas les touches de sa voisine
                     .overlay { GreaseMark(kind: .init(e.decision), amount: drawn ? 1 : 0, width: 4).padding(9) }
             }
         }

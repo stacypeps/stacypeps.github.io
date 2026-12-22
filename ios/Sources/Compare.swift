@@ -19,8 +19,7 @@ struct CompareView: View {
         NavigationStack {
             Group {
                 if groups.isEmpty {
-                    ContentUnavailableView("Rien à comparer", systemImage: "square.on.square",
-                                           description: Text("Aucun groupe pour l'instant."))
+                    TriEmpty(title: "Rien à comparer", text: "Aucun groupe pour l'instant.")
                 } else if index >= groups.count {
                     TriEndScreen(title: "Tous les groupes sont triés",
                                  message: binned == 0 ? "Tu as tout gardé." : "\(Fmt.items(binned, "photo mise", "photos mises")) dans la corbeille de Tri. Rien n'est supprimé tant que tu ne l'as pas vidée.") {
@@ -33,7 +32,7 @@ struct CompareView: View {
             .background(TableBackground())
             .navigationTitle(category.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fermer") { lib.saveState(); dismiss() } } }
+            .toolbar { TriClose { lib.saveState(); dismiss() } }
         }
         .onAppear {
             guard groups.isEmpty else { return }

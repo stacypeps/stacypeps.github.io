@@ -14,7 +14,7 @@ struct BinView: View {
                 if let freed {
                     SuccessView(bytes: freed) { dismiss() }
                 } else if lib.binItems.isEmpty {
-                    ContentUnavailableView("Corbeille vide", systemImage: "trash", description: Text("Swipe à gauche pour ajouter des photos ici. Rien n'est supprimé avant que tu confirmes."))
+                    TriEmpty(title: "Corbeille vide", text: "Swipe à gauche pour ajouter des photos ici. Rien n'est supprimé avant que tu confirmes.")
                 } else {
                     grid
                 }
@@ -23,9 +23,9 @@ struct BinView: View {
             .navigationTitle("Corbeille")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Fermer") { dismiss() } }
+                TriClose { dismiss() }
                 if !lib.binItems.isEmpty && freed == nil {
-                    ToolbarItem(placement: .topBarTrailing) { Button("Tout restaurer") { confirmRestore = true } }
+                    TriBarText(title: "Tout restaurer") { confirmRestore = true }
                 }
             }
             .confirmationDialog("Tout restaurer ?", isPresented: $confirmRestore, titleVisibility: .visible) {
@@ -41,7 +41,7 @@ struct BinView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     BigSize(bytes: lib.binBytes, size: 128).padding(.horizontal, 16)
                     SafetyNet(items: items) { lib.decide($0, nil) }.padding(.horizontal, 16).padding(.top, 8)
-                    Text("Touche une photo pour la restaurer.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.top, 8)
+                    Text("Touche une photo pour la restaurer.").font(.footnote).foregroundStyle(.triText2).padding(.horizontal, 16).padding(.top, 8)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
                         ForEach(items) { it in
                             Button {
@@ -50,7 +50,7 @@ struct BinView: View {
                             } label: {
                                 Color.clear.aspectRatio(1, contentMode: .fit)
                                     .overlay(AssetImage(asset: it.asset, target: CGSize(width: 130, height: 130)))
-                                    .clipped()
+                                    .clipped().contentShape(Rectangle())   // une image large ne prend pas les touches de sa voisine
                                     .overlay(alignment: .bottomLeading) {
                                         EdgePrint(it.isVideo ? "\(Fmt.size(it.size)) · \(Fmt.duration(it.duration))" : Fmt.size(it.size)).padding(4)
                                     }

@@ -219,32 +219,32 @@ struct CompressSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, TriTheme.margin).padding(.top, 28)
                 }
-                TriPrimaryButton(title: "Continuer") { onDone?(); dismiss() }.padding(.horizontal, 24).padding(.bottom, 20)
+                TriPrimaryButton(title: "Continuer") { onDone?(); dismiss() }.padding(.horizontal, TriTheme.margin).padding(.bottom, 20)
             } else {
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(alignment: .leading, spacing: 18) {
                         if let sample, !asIs { CurtainCompare(sample: sample) } else {
                             ZStack {
                                 AssetImage(asset: item.asset, target: CGSize(width: 360, height: 230), fill: false, placeholder: TriTheme.film)
                                 if let p = preview.player { LoopingVideo(player: p) }
                             }
-                            .frame(height: 230)
+                            .frame(maxWidth: .infinity).frame(height: 230)
                         }
                         FilmTrimmer(item: item, kept: $kept) { t in
                             if preview.playing { preview.togglePlay() }
                             preview.seek(to: t)
                         }
                         .disabled(running || sampling)
-                        VStack(spacing: 4) {
+                        VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 10) {
                                 Text(Fmt.size(item.size))
-                                Image(systemName: "arrow.right").foregroundStyle(.triText2)
+                                Image(systemName: "arrow.right").font(.title3.bold()).foregroundStyle(.triText2)
                                 Text("≈ \(Fmt.size(estimate))").foregroundStyle(.triAccent)
                                     .contentTransition(.numericText())
                             }
-                            .font(.big(44))
-                            Text(asIs ? "Estimation. L'image reste exactement la même, seule la durée change." : sample == nil ? "Estimation. Teste la qualité pour un chiffre plus juste." : "Calculé sur des extraits vraiment compressés. Peut varier selon les scènes.")
-                                .font(.caption).foregroundStyle(.triText2).multilineTextAlignment(.center)
+                            .font(.big(56)).lineLimit(1).minimumScaleFactor(0.5)
+                            Text(asIs ? "Image identique, seule la durée change." : sample == nil ? "Estimation. Le test de qualité donne un chiffre plus juste." : "Calculé sur de vrais extraits compressés.")
+                                .font(.footnote).foregroundStyle(.triText2)
                         }
                         if cutting { Toggle("Couper sans perdre en qualité", isOn: $lossless).font(.subheadline.weight(.semibold)).tint(.triAccent).disabled(running) }
                         if !asIs { QualityPicker(qualityRaw: $qualityRaw).disabled(running || sampling) }
@@ -265,23 +265,23 @@ struct CompressSheet: View {
                             TriSecondaryButton(title: sampling ? "Compression des extraits…" : "Tester la qualité avant", action: test).disabled(sampling)
                         }
                         if item.losesEffect {
-                            Text("Ralenti ou vidéo cinématique : l'effet sera figé dans la copie, tu ne pourras plus le modifier.").font(.footnote).foregroundStyle(.triDanger).multilineTextAlignment(.center)
+                            Text("Ralenti ou vidéo cinématique : l'effet sera figé dans la copie, tu ne pourras plus le modifier.").font(.footnote).foregroundStyle(.triDanger)
                         }
-                        Text((cutting ? "Ce que tu coupes n'existera plus que dans l'original. " : "") + (asIs ? "" : "Compresser enlève toujours un peu de qualité. ") + "L'original va dans la corbeille de Tri une fois la copie enregistrée : tu compares, puis tu décides.")
-                            .font(.footnote).foregroundStyle(.triText2).multilineTextAlignment(.center)
-                        if let error { Text(error).font(.footnote).foregroundStyle(.triDanger).multilineTextAlignment(.center) }
+                        Text((cutting ? "Ce que tu coupes n'existera plus que dans l'original. " : "") + (asIs ? "" : "Compresser enlève toujours un peu de qualité. ") + "L'original attend dans la corbeille de Tri : tu compares, puis tu décides.")
+                            .font(.footnote).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
+                        if let error { Text(error).font(.footnote).foregroundStyle(.triDanger) }
                     }
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, TriTheme.margin).padding(.bottom, 16)
                 }
                 if running {
-                    VStack(spacing: 8) {
-                        ProgressView(value: progress).tint(.triAccent)
-                        Text("\(Int(progress * 100)) %. Garde l'app ouverte.").font(.footnote).foregroundStyle(.secondary)
-                        Button("Annuler", role: .cancel) { canceller?.cancel() }.padding(.top, 6)
+                    VStack(alignment: .leading, spacing: 8) {
+                        TriProgress(value: progress).frame(height: 32)
+                        Text("\(Int(progress * 100)) %. Garde l'app ouverte.").font(.footnote).foregroundStyle(.triText2)
+                        TriSecondaryButton(title: "Annuler") { canceller?.cancel() }.padding(.top, 6)
                     }
-                    .padding(.horizontal, 24).padding(.bottom, 24)
+                    .padding(.horizontal, TriTheme.margin).padding(.bottom, 20)
                 } else {
-                    TriPrimaryButton(title: asIs ? "Couper" : cutting ? "Couper et compresser" : "Compresser") { start() }.disabled(sampling).padding(.horizontal, 24).padding(.bottom, 20)
+                    TriPrimaryButton(title: asIs ? "Couper" : cutting ? "Couper et compresser" : "Compresser") { start() }.disabled(sampling).padding(.horizontal, TriTheme.margin).padding(.bottom, 20)
                 }
             }
         }
@@ -371,12 +371,9 @@ struct QualityPicker: View {
     @Binding var qualityRaw: String
     var body: some View {
         let q = CompressQuality(rawValue: qualityRaw) ?? .fullHD
-        VStack(spacing: 8) {
-            Picker("Qualité", selection: $qualityRaw) {
-                ForEach(CompressQuality.allCases) { Text($0.title).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-            Text(q.detail).font(.caption).foregroundStyle(.triText2).multilineTextAlignment(.center)
+        VStack(alignment: .leading, spacing: 8) {
+            TriSegments(label: "Qualité", options: CompressQuality.allCases.map { ($0.rawValue, $0.title) }, selection: $qualityRaw)
+            Text(q.detail).font(.footnote).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -425,7 +422,7 @@ struct CompressAllView: View {
         }
     }
     private var gain: Int64 {
-        videos.filter { selection.contains($0.id) }.reduce(0) { $0 + max(0, $1.size - Compressor.estimate($1, quality: quality)) }
+        videos.filter { selection.isEmpty || selection.contains($0.id) }.reduce(0) { $0 + gain($1) }
     }
 
     var body: some View {
@@ -436,8 +433,7 @@ struct CompressAllView: View {
                 } else if running || finished {
                     progressView
                 } else if videos.isEmpty {
-                    ContentUnavailableView("Rien à compresser", systemImage: "film",
-                                           description: Text("Aucune vidéo à traiter. Les favorites et celles déjà compressées ne sont pas proposées."))
+                    TriEmpty(title: "Rien à compresser", text: "Aucune vidéo à traiter. Les favorites et celles déjà compressées ne sont pas proposées.")
                 } else {
                     picker
                 }
@@ -446,9 +442,7 @@ struct CompressAllView: View {
             .navigationTitle("Studio vidéo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if !running { Button("Fermer") { dismiss() } }
-                }
+                if !running { TriClose { dismiss() } }
             }
         }
         .interactiveDismissDisabled(running)
@@ -469,7 +463,7 @@ struct CompressAllView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     BigSize(bytes: gain, size: 128, approx: gain > 0).animation(.snappy, value: gain).padding(.horizontal, TriTheme.margin)
-                    Text(selection.isEmpty ? "Choisis les vidéos à alléger" : "gain estimé sur \(Fmt.items(selection.count, "vidéo", "vidéos"))").font(.subheadline).foregroundStyle(.triText2).padding(.horizontal, TriTheme.margin)
+                    Text(selection.isEmpty ? "à gagner au maximum. Choisis les vidéos à alléger." : "gain estimé sur \(Fmt.items(selection.count, "vidéo", "vidéos"))").font(.subheadline).foregroundStyle(.triText2).padding(.horizontal, TriTheme.margin)
                     QualityPicker(qualityRaw: $qualityRaw).padding(.horizontal, TriTheme.margin).padding(.top, 8)
                     HStack(spacing: 10) {
                         Menu {
@@ -483,7 +477,7 @@ struct CompressAllView: View {
                         }
                         .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                     }
-                    .padding(.horizontal, 16).padding(.top, 10)
+                    .padding(.horizontal, TriTheme.margin).padding(.top, 10)
                 }
                 .padding(.vertical, 16)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
@@ -495,7 +489,7 @@ struct CompressAllView: View {
                         } label: {
                             Color.clear.aspectRatio(1, contentMode: .fit)
                                 .overlay(AssetImage(asset: v.asset, target: CGSize(width: 130, height: 130)))
-                                .clipped()
+                                .clipped().contentShape(Rectangle())   // une image large ne prend pas les touches de sa voisine
                                 .overlay(alignment: .bottomLeading) {
                                     EdgePrint("\(Fmt.size(v.size)) · \(Fmt.duration(v.duration))").padding(4)
                                 }
@@ -515,9 +509,9 @@ struct CompressAllView: View {
                 }
                 TriPrimaryButton(title: selection.isEmpty ? "Choisis une vidéo" : "Compresser \(Fmt.items(selection.count, "vidéo", "vidéos"))") { Task { await run() } }
                     .disabled(selection.isEmpty)
-                Text("Garde l'app ouverte et l'iPhone branché pendant la compression.").font(.caption2).foregroundStyle(.secondary)
+                Text("Garde l'app ouverte et l'iPhone branché pendant la compression.").font(.footnote).foregroundStyle(.triText2)
             }
-            .padding(.horizontal, 16).padding(.vertical, 12).background(TriTheme.background.ignoresSafeArea()).overlay(alignment: .top) { Rule() }
+            .padding(.horizontal, TriTheme.margin).padding(.vertical, 12).background(TriTheme.background.ignoresSafeArea()).overlay(alignment: .top) { Rule() }
         }
     }
 
@@ -533,7 +527,7 @@ struct CompressAllView: View {
             VStack(alignment: .leading, spacing: 14) {
                 BigSize(bytes: saved, size: 128)
                 Text(finished ? "à gagner, une fois les originaux supprimés" : "à gagner. Vidéo \(min(current + 1, total)) sur \(total)").font(.title3.bold())
-                GeometryReader { g in FilmBase().frame(width: max(26, g.size.width * overall)).animation(.easeInOut, value: overall) }.frame(height: 48)
+                TriProgress(value: overall).animation(.easeInOut, value: overall).frame(height: 48)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if failures > 0 {

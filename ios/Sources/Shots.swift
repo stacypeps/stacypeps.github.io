@@ -130,7 +130,7 @@ struct ShotsView: View {
             }
             .background(TableBackground())
             .navigationTitle("Captures d'écran").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fermer") { dismiss() } } }
+            .toolbar { TriClose { dismiss() } }
         }
         .fullScreenCover(item: $session) { SwipeSession(source: $0) }
     }

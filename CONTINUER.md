@@ -50,6 +50,10 @@ grand, thème nuit, 9 captures de test bien rangées, 2 Live Photos séparées a
 Gestes rapides : 8 sur 8 à trois par seconde. Deux fois, un geste s'est perdu juste après une installation (simulateur à froid, blocages
 jusqu'à 0,9 s) ; une première analyse rejouée n'a montré aucun blocage de plus de 92 ms. À confirmer sur un vrai iPhone.
 
+**Règles d'interface** : croix à gauche partout (`TriClose`, sans bulle de verre), choix en cases carrées (`TriSegments`), avancement en pellicule
+(`TriProgress`), écran vide en grand (`TriEmpty`), marges de 20, textes alignés à gauche. L'accueil tient sur un écran, les catégories moins
+urgentes sont derrière un bouton. Toute vignette recadrée prend `.contentShape(Rectangle())`, sinon elle vole les touches de sa voisine.
+
 **Pas encore vérifié** : Siri, VoiceOver, vrai iPhone, vraies captures d'apps (les 9 de test sont fabriquées), vraies Live Photos d'iPhone,
 copie dans les albums de l'original, très grosse galerie.
 

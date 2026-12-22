@@ -24,8 +24,7 @@ struct ExpressView: View {
                 if let freed {
                     SuccessView(bytes: freed) { dismiss() }
                 } else if groups.isEmpty {
-                    ContentUnavailableView("Rien à nettoyer", systemImage: "film",
-                                           description: Text("Pas de doublons, de rafales ni de vieilles captures. Ta galerie est propre !"))
+                    TriEmpty(title: "Rien à nettoyer", text: "Pas de doublons, de rafales ni de vieilles captures. Ta galerie est propre !")
                 } else {
                     content
                 }
@@ -33,7 +32,7 @@ struct ExpressView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(TableBackground())
             .navigationTitle("Express")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fermer") { dismiss() } } }
+            .toolbar { TriClose { dismiss() } }
             .alert("Suppression annulée", isPresented: $failed) { Button("OK") {} } message: {
                 Text("Rien n'a été supprimé.")
             }
@@ -50,8 +49,8 @@ struct ExpressView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 0) {
-                        BigSize(bytes: selectedBytes, size: 128).animation(.snappy, value: selectedBytes)
-                        Text(selectedIds.isEmpty ? "Coche ce que tu veux supprimer" : "à libérer, \(Fmt.items(selectedIds.count))").font(.subheadline).foregroundStyle(.secondary)
+                        BigSize(bytes: selectedIds.isEmpty ? groups.flatMap(\.items).reduce(0) { $0 + $1.size } : selectedBytes, size: 128).animation(.snappy, value: selectedBytes)
+                        Text(selectedIds.isEmpty ? "à examiner. Coche ce que tu veux supprimer." : "à libérer, \(Fmt.items(selectedIds.count))").font(.subheadline).foregroundStyle(.triText2)
                     }
                     .padding(.vertical, 18)
                     ForEach(groups) { g in
@@ -66,7 +65,7 @@ struct ExpressView: View {
                 }
                 .padding(.horizontal, TriTheme.margin)
             }
-            BottomAction(title: "Supprimer \(Fmt.size(selectedBytes))", subtitle: "iOS te demandera de confirmer. Récupérable 30 jours dans « Supprimés récemment ».",
+            BottomAction(title: selectedIds.isEmpty ? "Rien de coché" : "Supprimer \(Fmt.size(selectedBytes))", subtitle: "iOS te demandera de confirmer. Récupérable 30 jours dans « Supprimés récemment ».",
                          busy: deleting, disabled: selectedIds.isEmpty) { Task { await run() } }
         }
     }
@@ -181,10 +180,13 @@ struct PickGridScreen: View {
     @State private var strokeEnd = CGPoint.zero
     @State private var adding = true
     @State private var side: CGFloat = 0
-    private static let columns = 3, gap: CGFloat = 3
+    private static let gap: CGFloat = 3
+    /// Peu d'éléments : de grandes vues plutôt qu'un écran vide
+    private var columns: Int { items.count == 1 ? 1 : items.count <= 6 ? 2 : 3 }
+    private func measure(_ w: CGFloat) { side = (w - Self.gap * CGFloat(columns - 1)) / CGFloat(columns) }
 
     /// Vues touchées entre deux points du trait, même si le doigt va vite
-    static func crossed(from a: CGPoint, to b: CGPoint, side: CGFloat, count: Int) -> [Int] {
+    static func crossed(from a: CGPoint, to b: CGPoint, side: CGFloat, count: Int, columns: Int) -> [Int] {
         guard side > 0 else { return [] }
         let step = side + gap, n = max(1, Int(hypot(b.x - a.x, b.y - a.y) / (side / 3)))
         var out: [Int] = []
@@ -205,11 +207,11 @@ struct PickGridScreen: View {
             }
             .onChanged { v in
                 if strokeStart != v.startLocation {
-                    guard horizontal(v), let first = Self.crossed(from: v.startLocation, to: v.startLocation, side: side, count: items.count).first else { return }
+                    guard horizontal(v), let first = Self.crossed(from: v.startLocation, to: v.startLocation, side: side, count: items.count, columns: columns).first else { return }
                     strokeStart = v.startLocation; strokeEnd = v.startLocation
                     adding = !selection.contains(items[first].id)
                 }
-                for k in Self.crossed(from: strokeEnd, to: v.location, side: side, count: items.count) where selection.contains(items[k].id) != adding {
+                for k in Self.crossed(from: strokeEnd, to: v.location, side: side, count: items.count, columns: columns) where selection.contains(items[k].id) != adding {
                     UISelectionFeedbackGenerator().selectionChanged()
                     if adding { selection.insert(items[k].id) } else { selection.remove(items[k].id) }
                 }
@@ -225,16 +227,21 @@ struct PickGridScreen: View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(hint).font(.footnote).foregroundStyle(.triText2).padding(.horizontal, 16).padding(.top, 6)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        BigSize(bytes: selection.isEmpty ? items.reduce(0) { $0 + weight($1) } : bytes, size: 96).animation(.snappy, value: bytes)
+                        Text(selection.isEmpty ? "en tout, \(Fmt.items(items.count))" : "choisis, \(Fmt.items(selection.count))").font(.subheadline.weight(.semibold))
+                        Text(hint).font(.footnote).foregroundStyle(.triText2).padding(.top, 8).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, TriTheme.margin).padding(.bottom, 6)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: columns), spacing: 3) {
                         ForEach(items) { it in
-                            PickTile(item: it, selected: selection.contains(it.id), kind: kind, weight: weight(it)) {
+                            PickTile(item: it, target: 390 / CGFloat(columns), selected: selection.contains(it.id), kind: kind, weight: weight(it)) {
                                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                                 if selection.contains(it.id) { selection.remove(it.id) } else { selection.insert(it.id) }
                             }
                         }
                     }
-                    .background { GeometryReader { g in Color.clear.onAppear { side = (g.size.width - Self.gap * 2) / 3 }.onChange(of: g.size.width) { _, w in side = (w - Self.gap * 2) / 3 } } }
+                    .background { GeometryReader { g in Color.clear.onAppear { measure(g.size.width) }.onChange(of: g.size.width) { _, w in measure(w) } } }
                     .overlay {
                         Path { p in if stroke.count > 1 { p.addLines(stroke) } }
                             .stroke(adding ? ink : TriTheme.text2, style: StrokeStyle(lineWidth: 11, lineCap: .round, lineJoin: .round))
@@ -254,10 +261,8 @@ struct PickGridScreen: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(selection.count == items.count ? "Aucun" : "Tout") {
-                    withAnimation(.snappy) { selection = selection.count == items.count ? [] : Set(items.map(\.id)) }
-                }
+            TriBarText(title: selection.count == items.count ? "Aucun" : "Tout") {
+                withAnimation(.snappy) { selection = selection.count == items.count ? [] : Set(items.map(\.id)) }
             }
         }
     }
@@ -265,6 +270,7 @@ struct PickGridScreen: View {
 
 struct PickTile: View {
     let item: MediaItem
+    var target: CGFloat = 130
     let selected: Bool
     var kind = GreaseMark.Kind.cross
     let weight: Int64
@@ -272,8 +278,8 @@ struct PickTile: View {
     var body: some View {
         Button(action: toggle) {
             Color.clear.aspectRatio(1, contentMode: .fit)
-                .overlay(AssetImage(asset: item.asset, target: CGSize(width: 130, height: 130)))
-                .clipped()
+                .overlay(AssetImage(asset: item.asset, target: CGSize(width: target, height: target)))
+                .clipped().contentShape(Rectangle())   // une image large ne prend pas les touches de sa voisine
                 .overlay(alignment: .bottomLeading) {
                     EdgePrint(item.isVideo ? "\(Fmt.size(weight)) · \(Fmt.duration(item.duration))" : Fmt.size(weight)).padding(4)
                 }
@@ -309,10 +315,10 @@ struct BottomAction: View {
             TriPrimaryButton(title: title, color: color, busy: busy, action: action)
                 .disabled(disabled || busy)
             if let subtitle {
-                Text(subtitle).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text(subtitle).font(.footnote).foregroundStyle(.triText2).multilineTextAlignment(.center)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.horizontal, TriTheme.margin).padding(.vertical, 12)
         .background(TriTheme.background.ignoresSafeArea()).overlay(alignment: .top) { Rule() }
     }
 }

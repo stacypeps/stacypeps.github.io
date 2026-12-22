@@ -124,11 +124,11 @@ struct SwipeSession: View {
                     queue = lib.queue(for: source); index = 0; undoStack = []
                     showGrid = false
                 }
-                .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fermer") { showGrid = false } } }
+                .toolbar { TriClose { showGrid = false } }
             }
         }
         .task {
-            if ProcessInfo.processInfo.environment["TRI_SCREEN"] == "compress", let v = queue.first(where: { Compressor.worthIt($0) }) {
+            if ProcessInfo.processInfo.environment["TRI_SCREEN"] == "compress", let v = queue.first(where: { Compressor.worthIt($0) }) ?? queue.first {
                 compressing = v
             }
             if ProcessInfo.processInfo.environment["TRI_SCREEN"] == "viewer" { viewing = queue.first { !$0.isVideo } }

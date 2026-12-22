@@ -87,10 +87,7 @@ struct CurtainCompare: View {
             .accessibilityLabel("Comparaison avant et après compression")
             .accessibilityValue("\(Int(cut * 100)) % de l'original visible")
             .accessibilityAdjustableAction { cut = min(1, max(0, cut + ($0 == .increment ? 0.1 : -0.1))) }
-            Picker("Zoom", selection: $zoom.animation(.snappy)) {
-                Text("×1").tag(CGFloat(1)); Text("×3").tag(CGFloat(3)); Text("×6").tag(CGFloat(6))
-            }
-            .pickerStyle(.segmented)
+            TriSegments(label: "Zoom", options: [(CGFloat(1), "×1"), (3, "×3"), (6, "×6")], selection: $zoom)
         }
     }
     private func picture(_ i: CGImage, _ s: CGSize) -> some View {
