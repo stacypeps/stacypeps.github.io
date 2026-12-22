@@ -1,40 +1,40 @@
-2026-12-21 12:04:42.212 Df Tri[25289:11848] [com.apple.network:activity] <nw_activity 50:1 [E4664B64-F7E1-4296-AF80-B0322DB06F92] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1351ms
-2026-12-21 12:04:42.212 Df Tri[25289:11848] [com.apple.network:activity] <nw_activity 50:2 [DBB755CD-2E27-4323-8E40-6FB5450818E7] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1351ms
-2026-12-21 12:04:42.212 Df Tri[25289:11848] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [E4664B64-F7E1-4296-AF80-B0322DB06F92] (global parent) (reporting strategy default) complete (reason success)>
-2026-12-21 12:04:54.112 Df Tri[26280:12170] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
-2026-12-21 12:04:54.164 Df Tri[26280:1216b] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
-2026-12-21 12:04:54.164 Df Tri[26280:1216b] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
-2026-12-21 12:04:54.165 Df Tri[26280:1216b] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
-2026-12-21 12:04:54.165 Df Tri[26280:1216b] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
-2026-12-21 12:04:54.189 Df Tri[26280:1216b] [com.apple.BacklightServices:scenes] 0x600000c08510 setDelegate:<0x600000c085a0 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:com.stacypeps.tri-default
-2026-12-21 12:04:54.191 Df Tri[26280:1216b] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
-2026-12-21 12:04:54.194 Df Tri[26280:1216b] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
-2026-12-21 12:04:54.195 Df Tri[26280:1216b] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x104808ff0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
-2026-12-21 12:04:54.195 Df Tri[26280:1216b] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x104808ff0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
-2026-12-21 12:04:54.196 Df Tri[26280:1216b] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
-2026-12-21 12:04:54.273 Df Tri[26280:1216b] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x104808070; contextId: 0xF6A2CD4D; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
-2026-12-21 12:04:54.279 Df Tri[26280:1216b] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: F472525F-7788-45CB-BE7E-A8FA9CEEDDE9
-2026-12-21 12:04:54.284 Df Tri[26280:1216e] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x6000026094a0; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default; status: ancestor> was:target
-2026-12-21 12:04:54.645 Df Tri[26280:1216b] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [5A0A1CC4-B14E-4961-A3F2-AC2E5B236496] (reporting strategy default)>
-2026-12-21 12:04:54.645 Df Tri[26280:1216b] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [D268B3D2-F0BD-4C39-A6D6-C98C2FFC5EA5] (reporting strategy default)>
-2026-12-21 12:04:54.645 Df Tri[26280:1216b] [com.apple.network:activity] Set activity <nw_activity 50:1 [5A0A1CC4-B14E-4961-A3F2-AC2E5B236496] (reporting strategy default)> as the global parent
-2026-12-21 12:04:54.648 Df Tri[26280:1216b] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: F472525F-7788-45CB-BE7E-A8FA9CEEDDE9
-2026-12-21 12:04:54.656 Df Tri[26280:1216b] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x104808ff0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
-2026-12-21 12:04:54.782 Df Tri[26280:1216b] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: F472525F-7788-45CB-BE7E-A8FA9CEEDDE9
-2026-12-21 12:04:54.892 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:04:54.892 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:04:54.892 Df Tri[26280:1216b] [PrototypeTools:domain] Not observing PTDefaults on customer install.
-2026-12-21 12:04:54.898 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:04:54.898 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:04:54.902 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:04:54.902 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:04:54.906 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:04:54.906 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:04:54.910 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:04:54.910 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:04:54.984 Df Tri[26280:1216b] [com.apple.network:activity] <nw_activity 50:1 [5A0A1CC4-B14E-4961-A3F2-AC2E5B236496] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1431ms
-2026-12-21 12:04:54.985 Df Tri[26280:1216b] [com.apple.network:activity] <nw_activity 50:2 [D268B3D2-F0BD-4C39-A6D6-C98C2FFC5EA5] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1431ms
-2026-12-21 12:04:54.985 Df Tri[26280:1216b] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [5A0A1CC4-B14E-4961-A3F2-AC2E5B236496] (global parent) (reporting strategy default) complete (reason success)>
-2026-12-21 12:04:57.187 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:04:57.187 Df Tri[26280:1216b] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
-2026-12-21 12:05:07.451 E  Tri[26280:1216d] (libCoreFSCache.dylib) Errors found! Invalidating cache...
+2026-12-22 10:05:26.884 E  Tri[22866:fef6] [com.apple.photos.backend:ImageManager] [RM]: 1-11-1 failed to decode for asset: BA070FEE-639D-4ED1-9E37-E4EB3342D454, error code: -1, description: Error Domain=NSCocoaErrorDomain Code=-1 "(null)"
+2026-12-22 10:05:26.894 E  Tri[22866:fef6] [com.apple.photos.backend:ImageManager] [RM]: 1-11-1 failed to decode for asset: BA070FEE-639D-4ED1-9E37-E4EB3342D454, error code: -1, description: Error Domain=NSCocoaErrorDomain Code=-1 "(null)"
+2026-12-22 10:05:36.944 Df Tri[23863:10873] [com.apple.BoardServices:XPCErrors] [C:1] Alloc com.apple.frontboard.systemappservices
+2026-12-22 10:05:36.983 Df Tri[23863:10873] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-22 10:05:36.984 Df Tri[23863:10873] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-22 10:05:36.984 Df Tri[23863:10873] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-22 10:05:36.984 Df Tri[23863:10873] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-22 10:05:37.050 Df Tri[23863:10873] [com.apple.BoardServices:XPCErrors] [C:2] Alloc com.apple.backboard.hid-services.xpc
+2026-12-22 10:05:37.065 Df Tri[23863:10873] [com.apple.BacklightServices:scenes] 0x600000c112f0 setDelegate:<0x600000c11410 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:com.stacypeps.tri-default
+2026-12-22 10:05:37.073 Df Tri[23863:10873] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
+2026-12-22 10:05:37.073 Df Tri[23863:10873] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x1028089a0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
+2026-12-22 10:05:37.074 Df Tri[23863:10873] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x1028089a0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
+2026-12-22 10:05:37.075 Df Tri[23863:10873] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-22 10:05:37.141 Df Tri[23863:10873] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x10280e1e0; contextId: 0x43116A2F; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
+2026-12-22 10:05:37.145 Df Tri[23863:1087a] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x6000026096e0; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default; status: ancestor> was:target
+2026-12-22 10:05:37.147 Df Tri[23863:10873] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 328B520C-CD24-4175-BBFC-EC2CE4D3AC6B
+2026-12-22 10:05:37.445 Df Tri[23863:10873] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [E35C0B46-359C-4BF2-A9FC-4BE131EFE4D9] (reporting strategy default)>
+2026-12-22 10:05:37.445 Df Tri[23863:10873] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [8D8350D3-FD73-4EE3-89B8-BEE8274AADF9] (reporting strategy default)>
+2026-12-22 10:05:37.445 Df Tri[23863:10873] [com.apple.network:activity] Set activity <nw_activity 50:1 [E35C0B46-359C-4BF2-A9FC-4BE131EFE4D9] (reporting strategy default)> as the global parent
+2026-12-22 10:05:37.448 Df Tri[23863:10873] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 328B520C-CD24-4175-BBFC-EC2CE4D3AC6B
+2026-12-22 10:05:37.453 Df Tri[23863:10873] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x1028089a0; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.stacypeps.tri-default
+2026-12-22 10:05:37.577 Df Tri[23863:10873] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.stacypeps.tri-default  persistentID: 328B520C-CD24-4175-BBFC-EC2CE4D3AC6B
+2026-12-22 10:05:37.621 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.621 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.621 Df Tri[23863:10873] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-22 10:05:37.626 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.626 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.633 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.633 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.639 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.639 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.642 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.642 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.647 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.647 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:37.753 Df Tri[23863:10873] [com.apple.network:activity] <nw_activity 50:1 [E35C0B46-359C-4BF2-A9FC-4BE131EFE4D9] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1284ms
+2026-12-22 10:05:37.753 Df Tri[23863:10873] [com.apple.network:activity] <nw_activity 50:2 [8D8350D3-FD73-4EE3-89B8-BEE8274AADF9] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1284ms
+2026-12-22 10:05:37.753 Df Tri[23863:10873] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [E35C0B46-359C-4BF2-A9FC-4BE131EFE4D9] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-22 10:05:39.812 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
+2026-12-22 10:05:39.812 Df Tri[23863:10873] [com.apple.UIKit:_UIVisualStyleRegistry] Note: no default visual style class registered as fallback for stylable class UIActivityIndicatorView
