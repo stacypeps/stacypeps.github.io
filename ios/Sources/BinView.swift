@@ -83,7 +83,7 @@ struct BinView: View {
                 } label: {
                     HStack(spacing: 10) {
                         if deleting { ProgressView().tint(.white) } else { Image(systemName: "trash.fill") }
-                        Text("Supprimer \(Fmt.count(items.count)) éléments · \(Fmt.size(lib.binBytes))").font(.headline)
+                        Text("Supprimer \(Fmt.items(items.count)) · \(Fmt.size(lib.binBytes))").font(.headline)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 18)
                     .background(.red, in: RoundedRectangle(cornerRadius: 18)).foregroundStyle(.white)

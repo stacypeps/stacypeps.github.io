@@ -787,4 +787,8 @@ enum Fmt {
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
     }
     static func count(_ n: Int) -> String { n.formatted(.number.locale(Locale(identifier: "fr_FR"))) }
+    /// « 1 élément », « 12 éléments »
+    static func items(_ n: Int, _ singular: String = "élément", _ plural: String = "éléments") -> String {
+        "\(count(n)) \(n > 1 ? plural : singular)"
+    }
 }

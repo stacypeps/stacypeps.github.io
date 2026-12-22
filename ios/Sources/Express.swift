@@ -52,7 +52,7 @@ struct ExpressView: View {
                         Text(Fmt.size(selectedBytes)).font(.system(size: 46, weight: .heavy, design: .rounded))
                             .foregroundStyle(LinearGradient(colors: [.triAccent, .triMint], startPoint: .leading, endPoint: .trailing))
                             .contentTransition(.numericText()).animation(.snappy, value: selectedBytes)
-                        Text("à libérer · \(Fmt.count(selectedIds.count)) éléments").font(.subheadline).foregroundStyle(.secondary)
+                        Text("à libérer · \(Fmt.items(selectedIds.count))").font(.subheadline).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 18)
                     ForEach(groups) { g in
@@ -110,7 +110,7 @@ struct ExpressRow: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(group.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                         Text(group.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        Text(some && !all ? "\(Fmt.count(selection.count)) sur \(Fmt.count(group.items.count))" : "\(Fmt.count(group.items.count)) éléments")
+                        Text(some && !all ? "\(Fmt.count(selection.count)) sur \(Fmt.count(group.items.count))" : Fmt.items(group.items.count))
                             .font(.caption2).foregroundStyle(.tertiary)
                     }
                     Spacer(minLength: 4)

@@ -365,7 +365,7 @@ struct DoneView: View {
                 Image(systemName: "checkmark.circle.fill").font(.system(size: 64)).foregroundStyle(.triAccent)
                 Text("Catégorie terminée").font(.title2.bold())
                 if lib.binCount > 0 {
-                    Text("\(Fmt.count(lib.binCount)) éléments dans ta corbeille").foregroundStyle(.secondary)
+                    Text("\(Fmt.items(lib.binCount)) dans ta corbeille").foregroundStyle(.secondary)
                     Button {
                         Task {
                             deleting = true

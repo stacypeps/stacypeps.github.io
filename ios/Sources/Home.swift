@@ -134,7 +134,7 @@ struct MainView: View {
                                 }
                             }
                     }
-                    .accessibilityLabel(lib.binCount > 0 ? "Corbeille de Tri, \(lib.binCount) éléments" : "Corbeille de Tri, vide")
+                    .accessibilityLabel(lib.binCount > 0 ? "Corbeille de Tri, \(Fmt.items(lib.binCount))" : "Corbeille de Tri, vide")
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
@@ -297,7 +297,7 @@ struct OpportunityRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel("\(category.title), \(s.count) éléments, \(Fmt.size(s.bytes))")
+        .accessibilityLabel("\(category.title), \(Fmt.items(s.count)), \(Fmt.size(s.bytes))")
         .accessibilityHint(category.subtitle)
     }
     private func subtitle(_ n: Int) -> String {
@@ -361,7 +361,7 @@ struct HistoryCard: View {
                     HStack {
                         Text(Fmt.date(h.date)).font(.footnote)
                         Spacer()
-                        Text("\(Fmt.count(h.count)) éléments · \(Fmt.size(h.bytes))").font(.footnote).foregroundStyle(.triText2)
+                        Text("\(Fmt.items(h.count)) · \(Fmt.size(h.bytes))").font(.footnote).foregroundStyle(.triText2)
                     }
                 }
                 Text("Ces éléments sont passés par « Supprimés récemment » de Photos.").font(.caption).foregroundStyle(.triText2)
