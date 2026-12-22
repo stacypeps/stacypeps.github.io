@@ -7,7 +7,8 @@ import AVFoundation
 struct MediaViewer: View {
     let item: MediaItem
     /// Appelé avec le choix de l'utilisateur ; la visionneuse se ferme toute seule.
-    let onDecide: (Decision) -> Void
+    /// `nil` : on regarde seulement, sans boutons de tri.
+    var onDecide: ((Decision) -> Void)? = nil
     @Environment(Library.self) private var lib
     @Environment(\.dismiss) private var dismiss
     @State private var chrome = true
@@ -16,6 +17,7 @@ struct MediaViewer: View {
     @State private var pull: CGFloat = 0
     @State private var video = VideoLoop()
     @State private var moving = false
+    @State private var sharing: MediaItem?
 
     var body: some View {
         ZStack {
@@ -40,6 +42,7 @@ struct MediaViewer: View {
         .statusBarHidden(!chrome)
         .presentationBackground(.clear)
         .onDisappear { video.stop() }
+        .sharing($sharing)
     }
 
     @ViewBuilder private var media: some View {
@@ -77,6 +80,7 @@ struct MediaViewer: View {
             CircleIcon(symbol: "xmark", label: "Fermer", onPhoto: true) { dismiss() }
             Spacer()
             if item.isLive { CircleIcon(symbol: moving ? "livephoto.slash" : "livephoto", label: moving ? "Revoir l'image fixe" : "Voir le mouvement", onPhoto: true) { moving.toggle() } }
+            CircleIcon(symbol: "square.and.arrow.up", label: "Partager", onPhoto: true) { sharing = item }
             CircleIcon(symbol: showInfo ? "info.circle.fill" : "info", label: showInfo ? "Masquer les infos" : "Voir les infos", onPhoto: true) {
                 withAnimation(.snappy) { showInfo.toggle() }
             }
@@ -93,9 +97,11 @@ struct MediaViewer: View {
                 Text(Fmt.date(item.date)).font(.subheadline).foregroundStyle(.triText2)
             }
             if showInfo { info.transition(.opacity) }
-            HStack(spacing: 10) {
-                TriPrimaryButton(title: "Jeter", color: TriTheme.danger) { choose(.delete) }
-                TriPrimaryButton(title: "Garder", color: TriTheme.accent) { choose(.keep) }
+            if onDecide != nil {
+                HStack(spacing: 10) {
+                    TriPrimaryButton(title: "Jeter", color: TriTheme.danger) { choose(.delete) }
+                    TriPrimaryButton(title: "Garder", color: TriTheme.accent) { choose(.keep) }
+                }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -130,7 +136,7 @@ struct MediaViewer: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func choose(_ d: Decision) { onDecide(d); dismiss() }
+    private func choose(_ d: Decision) { onDecide?(d); dismiss() }
 }
 
 /// Lecture / pause, position et son

@@ -39,11 +39,12 @@ struct MediaItem: Identifiable, Hashable {
 }
 
 enum Category: String, CaseIterable, Identifiable {
-    case heaviest, videos, live, duplicates, bursts, similar, scenes, blurry, screenshots, utility, screenRecordings, shortVideos, old, all
+    case later, heaviest, videos, live, duplicates, bursts, similar, scenes, blurry, screenshots, utility, screenRecordings, shortVideos, old, all
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .later: return "À revoir"
         case .heaviest: return "Les plus lourds"
         case .videos: return "Vidéos volumineuses"
         case .live: return "Live Photos"
@@ -62,6 +63,7 @@ enum Category: String, CaseIterable, Identifiable {
     }
     var subtitle: String {
         switch self {
+        case .later: return "Ce que tu as mis de côté"
         case .heaviest: return "Les fichiers qui prennent le plus de place"
         case .videos: return "Les plus lourdes d'abord"
         case .live: return "Garde l'image, jette le petit film"
@@ -109,7 +111,7 @@ enum CategorySection: CaseIterable {
     }
     var categories: [Category] {
         switch self {
-        case .priority: return [.heaviest, .videos, .live, .duplicates, .screenshots]
+        case .priority: return [.later, .heaviest, .videos, .live, .duplicates, .screenshots]
         case .sort: return [.similar, .scenes, .bursts, .blurry]
         case .other: return [.screenRecordings, .shortVideos, .utility, .old, .all]
         }
@@ -125,6 +127,7 @@ struct Moment: Identifiable, Hashable {
 
 /// Ce que l'analyse a repéré
 struct Marks {
+    var later: Set<String> = []
     var duplicateExtras: Set<String> = []
     var burstExtras: Set<String> = []
     var similarExtras: Set<String> = []
@@ -134,6 +137,7 @@ struct Marks {
 
     func matches(_ it: MediaItem, _ c: Category, old: Date) -> Bool {
         switch c {
+        case .later: return later.contains(it.id)
         case .heaviest, .all: return true
         case .videos: return it.isVideo
         case .live: return it.motion > 0
@@ -161,14 +165,21 @@ struct HomeStats {
     var potential: Int64 = 0
     var compressGain: Int64 = 0
     var moments: [PendingMoment] = []
+    var months: [Int: MonthStat] = [:]
 
     init() {}
-    init(items: [MediaItem], decisions: [String: Decision], marks: Marks, moments all: [Moment], compressed: Set<String>) {
+    init(items: [MediaItem], decisions: [String: Decision], marks: Marks, moments all: [Moment], monthOf: [String: Int], compressed: Set<String>) {
         let old = Library.threeYearsAgo
         var pending: [String: Int64] = [:]
         for it in items {
             if it.isVideo { videoCount += 1; videoBytes += it.size } else { photoCount += 1; photoBytes += it.size }
-            guard decisions[it.id] == nil, !it.isProtected else { continue }
+            let open = decisions[it.id] == nil && !it.isProtected
+            if let k = monthOf[it.id] {
+                var m = months[k] ?? MonthStat(id: k)
+                m.count += 1; m.bytes += it.size; if !open { m.done += 1 }
+                months[k] = m
+            }
+            guard open else { continue }
             pending[it.id] = it.size
             for c in Category.allCases where marks.matches(it, c, old: old) {
                 var t = tiles[c] ?? Tile()
@@ -199,12 +210,13 @@ struct YearStat: Identifiable {
 
 /// Ce que l'on trie en swipant
 enum SortSource: Identifiable, Hashable {
-    case category(Category), moment(Moment), year(Int), list(title: String, items: [MediaItem]), smart, sprint
+    case category(Category), moment(Moment), year(Int), month(Int), list(title: String, items: [MediaItem]), smart, sprint
     var id: String {
         switch self {
         case .category(let c): return c.rawValue
         case .moment(let m): return "m-" + m.id
         case .year(let y): return "y-\(y)"
+        case .month(let m): return "mo-\(m)"
         case .list(let t, _): return "l-" + t
         case .smart: return "smart"
         case .sprint: return "sprint"
@@ -215,6 +227,7 @@ enum SortSource: Identifiable, Hashable {
         case .category(let c): return c.title
         case .moment(let m): return m.title
         case .year(let y): return "Année \(y)"
+        case .month(let m): return "\(MonthStat.name(m)) \(m / 12)"
         case .list(let t, _): return t
         case .smart: return "Tri intelligent"
         case .sprint: return "Tri de 60 secondes"
@@ -267,6 +280,10 @@ final class Library {
         }
     }
     @ObservationIgnored private var momentOf: [String: Int] = [:]
+    @ObservationIgnored private var monthOf: [String: Int] = [:]
+    /// Photos prises à la date d'aujourd'hui, les autres années
+    private(set) var thisDay: [(years: Int, items: [MediaItem])] = []
+    @ObservationIgnored private var overviewDay = Date.distantPast
     /// Usage de chaque capture d'écran (le texte lu n'est jamais gardé)
     private var shots: [String: ShotInfo] = Store.load([String: ShotInfo].self, "shots.json") ?? [:]
     private(set) var shotProgress: Double?
@@ -373,7 +390,7 @@ final class Library {
                 }
                 fresh[a.localIdentifier] = info
                 out.append(MediaItem(id: a.localIdentifier, asset: a, size: info.size, filename: info.name, motion: info.motion ?? 0))
-                if i % 400 == 0 {
+                if i % max(20, min(400, total / 100)) == 0 {
                     let p = Double(i) / Double(max(total, 1))
                     await MainActor.run { self?.scanProgress = p }
                 }
@@ -385,6 +402,7 @@ final class Library {
         items = built
         // On oublie les décisions de photos qui n'existent plus
         let ids = Set(built.map(\.id))
+        marks.later.formIntersection(ids)
         decisions = decisions.filter { ids.contains($0.key) }
         computeGroups()
         applyAnalysisCache()
@@ -404,26 +422,40 @@ final class Library {
 
     private func computeOverview() async {
         let source = items
-        let (m, y, avg, alone) = await Task.detached(priority: .userInitiated) { () -> ([Moment], [YearStat], Int64, Set<String>) in
+        overviewDay = Date()
+        let (m, y, avg, alone, byMonth, today) = await Task.detached(priority: .userInitiated) { () -> ([Moment], [YearStat], Int64, Set<String>, [String: Int], [(years: Int, items: [MediaItem])]) in
             let shots = source.filter { $0.asset.creationDate != nil && !$0.isScreenshot && !$0.isScreenRecording }.sorted { $0.date < $1.date }
             let segments = MomentSplitter.split(shots.map { .init(date: $0.date, location: $0.asset.location) })
             let moments = segments.map { s in
                 let group = Array(shots[s.range])
                 return Moment(id: group[0].id, title: MomentSplitter.title(from: group[0].date, to: group[group.count - 1].date, trip: s.trip), items: group)
             }
-            var perYear: [Int: (Int64, Int)] = [:]
+            var perYear: [Int: (Int64, Int)] = [:], byMonth: [String: Int] = [:]
             for it in source where it.asset.creationDate != nil {
-                let e = perYear[Calendar.current.component(.year, from: it.date)] ?? (0, 0)
-                perYear[Calendar.current.component(.year, from: it.date)] = (e.0 + it.size, e.1 + 1)
+                let k = MonthStat.key(it.date), e = perYear[k / 12] ?? (0, 0)
+                byMonth[it.id] = k
+                perYear[k / 12] = (e.0 + it.size, e.1 + 1)
             }
+            let now = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+            let same = shots.filter {
+                let c = Calendar.current.dateComponents([.year, .month, .day], from: $0.date)
+                return c.month == now.month && c.day == now.day && c.year! < now.year!
+            }
+            let today = Dictionary(grouping: same) { now.year! - Calendar.current.component(.year, from: $0.date) }.map { (years: $0.key, items: $0.value) }.sorted { $0.years < $1.years }
             var perDay: [Date: [String]] = [:]
             for it in shots { perDay[Calendar.current.startOfDay(for: it.date), default: []].append(it.id) }
             let alone = Set(perDay.values.filter { $0.count == 1 }.map { $0[0] })
             let photos = source.filter { !$0.isVideo }
             let avg = photos.isEmpty ? 0 : photos.reduce(Int64(0)) { $0 + $1.size } / Int64(photos.count)
-            return (moments, perYear.map { YearStat(id: $0.key, bytes: $0.value.0, count: $0.value.1) }.sorted { $0.id < $1.id }, avg, alone)
+            return (moments, perYear.map { YearStat(id: $0.key, bytes: $0.value.0, count: $0.value.1) }.sorted { $0.id < $1.id }, avg, alone, byMonth, today)
         }.value
+        monthOf = byMonth; thisDay = today
         moments = m; years = y; averagePhoto = avg; lonely = alone
+    }
+
+    /// L'app est restée ouverte pendant la nuit : « Ce jour-là » change de date
+    func refreshDay() {
+        if !items.isEmpty, !scanning, !Calendar.current.isDateInToday(overviewDay) { Task { await computeOverview() } }
     }
 
     private func isPending(_ it: MediaItem) -> Bool { decisions[it.id] == nil && !it.isProtected }
@@ -657,13 +689,19 @@ final class Library {
 
     // MARK: Files de tri
 
+    /// Ce qui est mis de côté passe en dernier
     func queue(for s: SortSource) -> [MediaItem] {
+        let all = pendingQueue(for: s), later = marks.later
+        return all.filter { !later.contains($0.id) } + all.filter { later.contains($0.id) }
+    }
+    private func pendingQueue(for s: SortSource) -> [MediaItem] {
         switch s {
         case .category(let c): return queue(for: c)
         case .moment(let m): return m.items.filter { byId[$0.id] != nil && isPending($0) }   // un élément supprimé depuis ne revient pas
         case .list(_, let l): return l.filter { byId[$0.id] != nil && isPending($0) }
         case .year(let y):
             return items.filter { isPending($0) && $0.asset.creationDate != nil && Calendar.current.component(.year, from: $0.date) == y }.sorted { $0.size > $1.size }
+        case .month(let m): return items.filter { isPending($0) && monthOf[$0.id] == m }.sorted { $0.date < $1.date }
         case .sprint: return smartOrder(80)
         case .smart: return smartOrder(300)
         }
@@ -672,7 +710,7 @@ final class Library {
     /// Ce que tu as le plus de chances de jeter et qui libère le plus de place, d'abord
     private func smartOrder(_ n: Int) -> [MediaItem] {
         func score(_ it: MediaItem) -> Double { Double(it.size) * (trait(for: it).map(habits.tendency) ?? 0.2) }
-        return Array(items.filter(isPending).map { ($0, score($0)) }.sorted { $0.1 > $1.1 }.prefix(n).map(\.0))
+        return Array(items.filter { isPending($0) && !marks.later.contains($0.id) }.map { ($0, score($0)) }.sorted { $0.1 > $1.1 }.prefix(n).map(\.0))
     }
 
     func plan(need: Int64) -> [PlanStep] {
@@ -686,7 +724,7 @@ final class Library {
         case .heaviest, .videos, .duplicates, .blurry, .screenRecordings: return list.sorted { $0.size > $1.size }
         case .live: return list.sorted { $0.motion > $1.motion }
         case .bursts, .similar, .scenes, .shortVideos: return list.sorted { $0.date > $1.date }
-        case .screenshots, .utility, .old: return list.sorted { $0.date < $1.date }
+        case .later, .screenshots, .utility, .old: return list.sorted { $0.date < $1.date }
         case .all: return list
         }
     }
@@ -702,9 +740,9 @@ final class Library {
         homeTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(250))
             guard let self, !Task.isCancelled else { return }
-            let (items, decisions, marks, moments, done) = (self.items, self.decisions, self.marks, self.moments, self.compressedIds)
+            let (items, decisions, marks, moments, months, done) = (self.items, self.decisions, self.marks, self.moments, self.monthOf, self.compressedIds)
             let h = await Task.detached(priority: .userInitiated) {
-                HomeStats(items: items, decisions: decisions, marks: marks, moments: moments, compressed: done)
+                HomeStats(items: items, decisions: decisions, marks: marks, moments: moments, monthOf: months, compressed: done)
             }.value
             if !Task.isCancelled { self.home = h }
         }
@@ -787,12 +825,20 @@ final class Library {
     func decide(_ it: MediaItem, _ d: Decision?, learn: Bool = true) {
         if learn { self.learn(it, d) }
         let wasFavorite = decisions[it.id] == .favorite
-        if let d { decisions[it.id] = d } else { decisions.removeValue(forKey: it.id) }
+        if let d { decisions[it.id] = d; setLater(it, false) } else { decisions.removeValue(forKey: it.id) }
         if wasFavorite != (d == .favorite) {   // annuler un favori le retire aussi de Photos
             PHPhotoLibrary.shared().performChanges({
                 PHAssetChangeRequest(for: it.asset).isFavorite = d == .favorite
             }, completionHandler: nil)
         }
+        saveStateSoon()
+    }
+
+    func isLater(_ it: MediaItem) -> Bool { marks.later.contains(it.id) }
+    /// Mettre de côté : ni gardé ni jeté, à revoir plus tard
+    func setLater(_ it: MediaItem, _ on: Bool) {
+        guard marks.later.contains(it.id) != on else { return }
+        if on { marks.later.insert(it.id) } else { marks.later.remove(it.id) }
         saveStateSoon()
     }
 
@@ -865,6 +911,10 @@ final class Library {
 
     /// Groupes à comparer, sans ceux déjà entièrement triés
     func compareGroups(for c: Category) -> [[MediaItem]] {
+        #if DEBUG
+        // Le simulateur ne calcule pas les ressemblances : on compare les photos de « Ce jour-là »
+        if ProcessInfo.processInfo.environment["TRI_SCREEN"] == "faces" { return thisDay.map(\.items) }
+        #endif
         let src = c == .bursts ? burstGroups : c == .scenes ? sceneGroups : similarGroups
         return src.filter { g in g.contains { decisions[$0.id] == nil && !$0.isProtected } }
     }
@@ -882,6 +932,7 @@ final class Library {
     func moveToBin(_ ids: Set<String>) {
         for id in ids { if let it = byId[id] { learn(it, .delete) } }
         decisions.merge(ids.map { ($0, .delete) }) { $1 }
+        marks.later.subtract(ids)
         saveState()
     }
 
@@ -916,12 +967,12 @@ final class Library {
         }
     }
     func saveState() {
-        Store.save(SavedState(decisions: decisions, freedTotal: freedTotal, history: history, compressed: Array(compressedIds), habits: habits, copies: copies, netFreed: netFreed), "state.json")
+        Store.save(SavedState(decisions: decisions, freedTotal: freedTotal, history: history, compressed: Array(compressedIds), habits: habits, copies: copies, netFreed: netFreed, later: Array(marks.later)), "state.json")
     }
     private func loadState() {
         if let s = Store.load(SavedState.self, "state.json") {
             decisions = s.decisions; freedTotal = s.freedTotal; history = s.history; compressedIds = Set(s.compressed ?? [])
-            habits = s.habits ?? Habits(); copies = s.copies ?? [:]; netFreed = s.netFreed ?? 0
+            habits = s.habits ?? Habits(); copies = s.copies ?? [:]; netFreed = s.netFreed ?? 0; marks.later = Set(s.later ?? [])
         }
     }
 }
@@ -941,7 +992,7 @@ struct AnalysisResult: Codable {
         return blur < Analyzer.blurThreshold
     }
 }
-struct SavedState: Codable { let decisions: [String: Decision]; let freedTotal: Int64; let history: [HistoryEntry]; var compressed: [String]? = nil; var habits: Habits? = nil; var copies: [String: Int64]? = nil; var netFreed: Int64? = nil }
+struct SavedState: Codable { let decisions: [String: Decision]; let freedTotal: Int64; let history: [HistoryEntry]; var compressed: [String]? = nil; var habits: Habits? = nil; var copies: [String: Int64]? = nil; var netFreed: Int64? = nil; var later: [String]? = nil }
 
 enum Store {
     static var dir: URL {

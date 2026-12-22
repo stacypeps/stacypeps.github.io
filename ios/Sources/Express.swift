@@ -136,7 +136,7 @@ struct SafetyNet: View {
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text(list.count == 1 ? "1 élément à revérifier" : "\(Fmt.count(list.count)) éléments à revérifier").font(.headline)
-                Text("Touche pour garder.").font(.footnote).foregroundStyle(.triText2)
+                Text("\(list.count == 1 ? "Il est compté" : "Ils sont comptés") dans les \(Fmt.items(items.count)) à supprimer. Touche pour garder.").font(.footnote).foregroundStyle(.triText2)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 10) {
                         ForEach(list, id: \.it.id) { e in

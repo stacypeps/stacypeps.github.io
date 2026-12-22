@@ -28,11 +28,18 @@ struct SwipeSession: View {
     @State private var showGrid = false
     @State private var gridSelection: Set<String> = []
     @State private var compressing: MediaItem?
+    @State private var sharing: MediaItem?
+    @State private var filing: MediaItem?
+    @State private var filingFailed = false
+    /// Petit mot qui confirme une action, à la place de la raison
+    @State private var note: String?
+    @AppStorage("lastAlbum") private var lastAlbum = ""
+    @State private var recentAlbum: PHAssetCollection?
     @AppStorage("swipeHintSeen") private var hintSeen = 0
     private var showHint: Bool { hintSeen < 3 && index < 2 }
 
     struct Flyer { let item: MediaItem; var offset: CGSize }
-    struct UndoStep { let index: Int; let item: MediaItem; let previous: Decision? }
+    struct UndoStep { let index: Int; let item: MediaItem; let previous: Decision?; var wasLater = false; var album: PHAssetCollection? = nil }
 
     private var current: MediaItem? { index < queue.count ? queue[index] : nil }
     /// Celle qu'on trie, la suivante, puis celles qui partent. L'identité est la photo : elle ne se recharge pas en changeant de rôle.
@@ -42,7 +49,7 @@ struct SwipeSession: View {
     }
     private var timeUp: Bool { secondsLeft == 0 }
     private var finished: Bool { current == nil || timeUp }
-    private var clockRunning: Bool { clockStarted && !finished && phase == .active && viewing == nil && compressing == nil && !showBin && !showGrid }
+    private var clockRunning: Bool { clockStarted && !finished && phase == .active && viewing == nil && compressing == nil && filing == nil && sharing == nil && !showBin && !showGrid }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -91,6 +98,7 @@ struct SwipeSession: View {
             guard !loaded else { return }
             loaded = true
             queue = lib.queue(for: source)
+            recentAlbum = Albums.find(lastAlbum)
             if source == .sprint { secondsLeft = 60 }
         }
         .onChange(of: dragging) { _, on in
@@ -109,6 +117,14 @@ struct SwipeSession: View {
             }
         }
         .sheet(isPresented: $showBin) { BinView() }
+        .sheet(item: $filing) { it in AlbumPicker { file(it, in: $0) }.presentationDetents([.medium, .large]) }
+        .sharing($sharing)
+        .alert("Photo non rangée", isPresented: $filingFailed) { Button("OK") {} } message: { Text("iOS a refusé. Vérifie que Tri a l'accès complet à tes photos.") }
+        .task(id: note) {
+            guard note != nil else { return }
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { note = nil }
+        }
         .fullScreenCover(item: $viewing, onDismiss: {
             if let d = chosenInViewer { chosenInViewer = nil; decide(d) }
         }) { it in MediaViewer(item: it) { chosenInViewer = $0 } }
@@ -150,6 +166,12 @@ struct SwipeSession: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 Menu {
                     if let current, !finished { Button("Voir en grand", systemImage: "arrow.up.left.and.arrow.down.right") { viewing = current } }
+                    if let current, !finished {
+                        if let a = recentAlbum { Button("Ranger dans « \(a.localizedTitle ?? "Album") »", systemImage: "rectangle.stack.badge.plus") { file(current, in: a) } }
+                        Button("Ranger dans un album…", systemImage: "rectangle.stack") { filing = current }
+                        Button("Partager…", systemImage: "square.and.arrow.up") { sharing = current }
+                        Button("Revoir plus tard", systemImage: "questionmark") { putOff() }
+                    }
                     if !finished { Button("Choisir dans la grille", systemImage: "square.grid.3x3") { showGrid = true } }
                     Button("Ouvrir la corbeille", systemImage: "trash") { showBin = true }
                 } label: { CircleIconLabel(symbol: "ellipsis") }
@@ -169,7 +191,7 @@ struct SwipeSession: View {
 
     private func close() { lib.saveState(); dismiss() }
 
-    private var progress: CGFloat { min(1, max(abs(offset.width), -offset.height) / 220) }
+    private var progress: CGFloat { min(1, max(abs(offset.width), abs(offset.height)) / 220) }
 
     // MARK: Geste
 
@@ -184,7 +206,7 @@ struct SwipeSession: View {
                 guard offset != .zero || Self.moved(v) else { return }
                 clockStarted = true
                 offset = v.translation
-                let zone = v.translation.width > 110 ? 1 : v.translation.width < -110 ? -1 : (v.translation.height < -120 && abs(v.translation.width) < 70 ? 2 : 0)
+                let zone = v.translation.width > 110 ? 1 : v.translation.width < -110 ? -1 : (abs(v.translation.width) < 70 && abs(v.translation.height) > 120 ? (v.translation.height < 0 ? 2 : 3) : 0)
                 if zone != lastHapticZone { if zone != 0 { UIImpactFeedbackGenerator(style: .light).impactOccurred() }; lastHapticZone = zone }
             }
             .onEnded { v in
@@ -196,6 +218,7 @@ struct SwipeSession: View {
                 if w > 110 || pw > 320 { decide(.keep) }
                 else if w < -110 || pw < -320 { decide(.delete) }
                 else if h < -120 && abs(w) < 90 { decide(.favorite) }
+                else if h > 120 && abs(w) < 90 { putOff() }
                 else { withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { offset = .zero } }
                 lastHapticZone = 0
             }
@@ -221,10 +244,12 @@ struct SwipeSession: View {
                 .font(.edge).foregroundStyle(.triText2).lineLimit(1).minimumScaleFactor(0.7)
             }
             if showHint {
-                Text("À gauche pour jeter, à droite pour garder, vers le haut pour un favori. Appui long : la loupe.")
+                Text("À gauche pour jeter, à droite pour garder, vers le haut pour un favori, vers le bas pour revoir plus tard. Appui long : la loupe.")
                     .font(.footnote).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
-            } else if let reason = lib.reason(for: it) {
-                Text(reason).font(.subheadline.weight(.semibold)).lineLimit(2)
+            } else {
+                // Ligne toujours là : la photo ne bouge pas quand le texte change
+                let line = note ?? lib.reason(for: it)
+                Text(line ?? " ").font(.subheadline.weight(.semibold)).lineLimit(2).accessibilityHidden(line == nil)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)   // la photo reste visible en très grand texte
@@ -256,11 +281,11 @@ struct SwipeSession: View {
 
     // MARK: Actions
 
-    private func decide(_ d: Decision) {
+    private func decide(_ d: Decision, album: PHAssetCollection? = nil) {
         guard let it = current, !finished else { return }
         clockStarted = true
         UIImpactFeedbackGenerator(style: d == .delete ? .rigid : .medium).impactOccurred()
-        undoStack.append(UndoStep(index: index, item: it, previous: lib.decisions[it.id]))
+        undoStack.append(UndoStep(index: index, item: it, previous: lib.decisions[it.id], wasLater: lib.isLater(it), album: album))
         if undoStack.count > 300 { undoStack.removeFirst() }
         lib.decide(it, d)
         if index == 0 { hintSeen += 1 }
@@ -269,16 +294,43 @@ struct SwipeSession: View {
         case .delete: CGSize(width: -600, height: offset.height + 40)
         case .favorite: CGSize(width: offset.width / 2, height: -1000)
         }
+        fly(it, to: target)
+        let said = d == .keep ? "Gardé" : d == .delete ? "Dans la corbeille" : "Favori"
+        AccessibilityNotification.Announcement(current.map { "\(said). Suivant : \(Fmt.size($0.size)), \(lib.reason(for: $0) ?? Fmt.date($0.date))" } ?? said).post()
+    }
+
+    private func fly(_ it: MediaItem, to target: CGSize) {
         withAnimation(.easeIn(duration: 0.22)) {
             flyers.append(Flyer(item: it, offset: target))
             index += 1
             offset = .zero
         }
-        let said = d == .keep ? "Gardé" : d == .delete ? "Dans la corbeille" : "Favori"
-        AccessibilityNotification.Announcement(current.map { "\(said). Suivant : \(Fmt.size($0.size)), \(lib.reason(for: $0) ?? Fmt.date($0.date))" } ?? said).post()
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(240))
             flyers.removeAll { $0.item.id == it.id }
+        }
+    }
+
+    /// Ni oui ni non : la photo attend dans « À revoir »
+    private func putOff() {
+        guard let it = current, !finished else { return }
+        clockStarted = true
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        undoStack.append(UndoStep(index: index, item: it, previous: lib.decisions[it.id], wasLater: lib.isLater(it)))
+        lib.setLater(it, true)
+        note = "La précédente est dans « À revoir »"
+        AccessibilityNotification.Announcement("Mise de côté").post()
+        fly(it, to: CGSize(width: offset.width / 2, height: 1000))
+    }
+
+    /// Ranger, c'est garder : la photo entre dans l'album et le tri continue
+    private func file(_ it: MediaItem, in album: PHAssetCollection) {
+        Task {
+            let already = Albums.contains(album, it.asset)
+            guard already ? true : await Albums.add(it.asset, to: album) else { filingFailed = true; return }
+            lastAlbum = album.localIdentifier; recentAlbum = album
+            note = "La précédente est dans « \(album.localizedTitle ?? "Album") »"
+            if current?.id == it.id { decide(.keep, album: already ? nil : album) }
         }
     }
 
@@ -294,6 +346,8 @@ struct SwipeSession: View {
         guard let step = undoStack.popLast() else { return }
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         lib.decide(step.item, step.previous)
+        lib.setLater(step.item, step.wasLater)
+        if let a = step.album { note = "Retirée de l'album"; Task { await Albums.remove(step.item.asset, from: a) } }
         flyers.removeAll { $0.item.id == step.item.id }
         index = step.index
         offset = CGSize(width: 0, height: -700)

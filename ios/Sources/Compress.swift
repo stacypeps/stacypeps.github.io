@@ -458,12 +458,15 @@ struct CompressAllView: View {
         }) { CompressSheet(item: $0) }
     }
 
+    /// Un gain minuscule ne s'affiche pas en géant
+    private var small: Bool { gain < 5_000_000 }
+
     private var picker: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
-                    BigSize(bytes: gain, size: 128, approx: gain > 0).animation(.snappy, value: gain).padding(.horizontal, TriTheme.margin)
-                    Text(selection.isEmpty ? "à gagner au maximum. Choisis les vidéos à alléger." : "gain estimé sur \(Fmt.items(selection.count, "vidéo", "vidéos"))").font(.subheadline).foregroundStyle(.triText2).padding(.horizontal, TriTheme.margin)
+                    BigSize(bytes: gain, size: small ? 56 : 128, approx: gain > 0).animation(.snappy, value: gain).padding(.horizontal, TriTheme.margin)
+                    Text(small ? "à gagner. Ces vidéos sont déjà légères, ça ne vaut pas vraiment le coup." : selection.isEmpty ? "à gagner au maximum. Choisis les vidéos à alléger." : "gain estimé sur \(Fmt.items(selection.count, "vidéo", "vidéos"))").font(.subheadline).foregroundStyle(.triText2).padding(.horizontal, TriTheme.margin)
                     QualityPicker(qualityRaw: $qualityRaw).padding(.horizontal, TriTheme.margin).padding(.top, 8)
                     HStack(spacing: 10) {
                         Menu {

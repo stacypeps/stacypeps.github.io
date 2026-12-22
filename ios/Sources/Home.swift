@@ -86,6 +86,8 @@ struct MainView: View {
     @State private var showGoal = false
     @State private var showLive = false
     @State private var showShots = false
+    @State private var showDay = false
+    @State private var year: YearStat?
     @State private var allCategories = false
     private var router = Router.shared
     @State private var compare: Category?
@@ -95,7 +97,9 @@ struct MainView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     topBar
-                    if lib.home.tiles.isEmpty && (lib.scanning || lib.home.photoCount + lib.home.videoCount < lib.items.count) {
+                    if testScan {
+                        ScanningCard(progress: 0.34)
+                    } else if lib.home.tiles.isEmpty && (lib.scanning || lib.home.photoCount + lib.home.videoCount < lib.items.count) {
                         ScanningCard(progress: lib.scanProgress)
                     } else {
                         StorageSummary()
@@ -103,7 +107,8 @@ struct MainView: View {
                         MainActions(goal: { showGoal = true }, express: { showExpress = true }, smart: { session = .smart },
                                     sprint: { session = .sprint }, studio: { showCompress = true })
                         if lib.status == .limited { LimitedBanner() }
-                        MomentsRow { session = .moment($0) }
+                        MomentsRow(day: { showDay = true }) { session = .moment($0) }
+                        YearRolls { year = $0 }
                         let filled = CategorySection.allCases.map { s in (section: s, cats: s.categories.filter { $0 != .heaviest && lib.home.tiles[$0] != nil }) }.filter { !$0.cats.isEmpty }
                         let more = filled.dropFirst().reduce(0) { $0 + $1.cats.count }
                         ForEach(filled, id: \.section) { section, cats in
@@ -116,7 +121,6 @@ struct MainView: View {
                         if more > 0 {
                             TriSecondaryButton(title: allCategories ? "Montrer moins" : "\(more) autre\(more > 1 ? "s" : "") catégorie\(more > 1 ? "s" : "")") { withAnimation(.snappy) { allCategories.toggle() } }
                         }
-                        YearRolls { session = .year($0) }
                         if !lib.history.isEmpty { HistoryCard() }
                     }
                 }
@@ -133,6 +137,8 @@ struct MainView: View {
         .fullScreenCover(isPresented: $showGoal) { GoalView() }
         .fullScreenCover(isPresented: $showLive) { LiveView() }
         .fullScreenCover(isPresented: $showShots) { ShotsView() }
+        .fullScreenCover(isPresented: $showDay) { ThisDayView() }
+        .fullScreenCover(item: $year) { YearView(year: $0.id) }
         .task(id: "\(router.request?.id ?? "")|\(lib.items.isEmpty)") {
             // Raccourci Siri : attendre que la galerie soit lue
             guard let r = router.request, !lib.items.isEmpty else { return }
@@ -155,6 +161,10 @@ struct MainView: View {
             case "goal": showGoal = true
             case "live": showLive = true
             case "shots": showShots = true
+            case "day": showDay = true
+            case "year": year = lib.years.last
+            case "month": session = lib.home.months.keys.min().map { .month($0) }
+            case "faces": compare = .similar
             case "moment": session = lib.moments.first { $0.items.count == 8 }.map { .moment($0) }
             case "settings": showSettings = true
             case "compare": compare = lib.compareGroups(for: .bursts).isEmpty ? .similar : .bursts
@@ -189,13 +199,22 @@ struct MainView: View {
     }
 }
 
+/// Le simulateur analyse trop vite pour montrer cet écran
+private var testScan: Bool {
+    #if DEBUG
+    ProcessInfo.processInfo.environment["TRI_SCREEN"] == "scan"
+    #else
+    false
+    #endif
+}
+
 struct ScanningCard: View {
     let progress: Double
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("\(Int(progress * 100)) %").font(.big(168)).padding(.vertical, -22).contentTransition(.numericText())
+            Text("Tri pèse\nta galerie").font(.big(72)).fixedSize(horizontal: false, vertical: true)
             TriProgress(value: progress).frame(height: 40)
-            Text("Tri pèse chaque photo et chaque vidéo, sur l'iPhone. La première fois, ça peut prendre une minute.")
+            Text(progress < 0.01 ? "Tout se passe sur ton iPhone. La première fois, ça peut prendre une minute." : "\(Int(progress * 100)) %. Tout se passe sur ton iPhone.")
                 .font(.subheadline).foregroundStyle(.triText2)
         }
         .animation(.snappy, value: progress)
@@ -347,26 +366,23 @@ struct StripRow: View {
 /// Moments : des diapositives sous cadre blanc
 struct MomentsRow: View {
     @Environment(Library.self) private var lib
+    let day: () -> Void
     let open: (Moment) -> Void
     var body: some View {
         let list = lib.home.moments
-        if !list.isEmpty {
+        if !list.isEmpty || !lib.thisDay.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 TriSectionHeader(title: "Moments", subtitle: "Trie une sortie ou un voyage d'un coup.")
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 12) {
+                        if let g = lib.thisDay.first {
+                            let n = lib.thisDay.reduce(0) { $0 + $1.items.count }
+                            Button(action: day) { slide(g.items[g.items.count / 2], "Ce jour-là, \(ThisDayView.ago(g.years).lowercased())", Fmt.items(n, "souvenir", "souvenirs")) }
+                                .buttonStyle(PressStyle())
+                                .accessibilityLabel("Ce jour-là, \(Fmt.items(n, "souvenir", "souvenirs")) des autres années")
+                        }
                         ForEach(list) { e in
-                            Button { open(e.moment) } label: {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    AssetImage(asset: e.moment.items[e.moment.items.count / 2].asset, target: CGSize(width: 160, height: 112))
-                                        .frame(width: 160, height: 112)
-                                    Text(e.moment.title).font(.subheadline.weight(.semibold)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
-                                    Text("\(Fmt.count(e.count)) · \(Fmt.size(e.bytes))").font(.edge).foregroundStyle(.triText2)
-                                }
-                                .foregroundStyle(TriTheme.text)
-                                .frame(width: 160).padding(14)
-                                .background(TriTheme.tableLight).overlay(Rectangle().strokeBorder(TriTheme.text.opacity(0.18)))
-                            }
+                            Button { open(e.moment) } label: { slide(e.moment.items[e.moment.items.count / 2], e.moment.title, "\(Fmt.count(e.count)) · \(Fmt.size(e.bytes))") }
                             .buttonStyle(PressStyle())
                             .accessibilityLabel("\(e.moment.title), \(Fmt.items(e.count)), \(Fmt.size(e.bytes))")
                         }
@@ -376,19 +392,30 @@ struct MomentsRow: View {
             }
         }
     }
+    private func slide(_ it: MediaItem, _ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            AssetImage(asset: it.asset, target: CGSize(width: 160, height: 112)).frame(width: 160, height: 112)
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+            Text(detail).font(.edge).foregroundStyle(.triText2)
+        }
+        .foregroundStyle(TriTheme.text)
+        .frame(width: 160).padding(14)
+        .background(TriTheme.tableLight).overlay(Rectangle().strokeBorder(TriTheme.text.opacity(0.18)))
+    }
 }
 
 /// Une année = une longueur de pellicule
 struct YearRolls: View {
     @Environment(Library.self) private var lib
-    let open: (Int) -> Void
+    let open: (YearStat) -> Void
+    @State private var all = false
     var body: some View {
-        if lib.years.count > 1 {
+        if !lib.years.isEmpty {
             let top = Double(max(lib.years.map(\.bytes).max() ?? 1, 1))
             VStack(alignment: .leading, spacing: 10) {
-                TriSectionHeader(title: "Par année", subtitle: "La longueur de film, c'est le poids. Touche une année pour la trier.")
-                ForEach(lib.years.reversed()) { y in
-                    Button { open(y.id) } label: {
+                TriSectionHeader(title: "Mois par mois", subtitle: "Choisis une année, puis un mois. La longueur de film, c'est le poids.")
+                ForEach(lib.years.reversed().prefix(all ? 200 : 4)) { y in
+                    Button { open(y) } label: {
                         HStack(spacing: 12) {
                             Text(String(y.id)).font(.big(34)).fixedSize().frame(width: 64, alignment: .leading)
                             GeometryReader { g in
@@ -403,6 +430,9 @@ struct YearRolls: View {
                     }
                     .buttonStyle(PressStyle())
                     .accessibilityLabel("\(String(y.id)), \(Fmt.items(y.count)), \(Fmt.size(y.bytes))")
+                }
+                if lib.years.count > 4 {
+                    TriSecondaryButton(title: all ? "Montrer moins" : "\(Fmt.items(lib.years.count - 4, "autre année", "autres années"))") { withAnimation(.snappy) { all.toggle() } }
                 }
             }
         }

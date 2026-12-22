@@ -34,7 +34,7 @@ struct RootView: View {
             await lib.start()
             if lib.status == .notDetermined, ProcessInfo.processInfo.environment["TRI_SCREEN"] != nil { await lib.requestAccess() }
         }
-        .onChange(of: phase) { _, p in if p == .background { lib.saveState() } }
+        .onChange(of: phase) { _, p in if p == .background { lib.saveState() } else if p == .active { lib.refreshDay() } }
     }
 }
 

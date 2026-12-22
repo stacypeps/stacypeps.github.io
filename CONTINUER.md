@@ -24,6 +24,10 @@ captures, compression vidéo). SwiftUI + PhotoKit, iOS 17, tout en local, rien n
   - Moments.swift (découpage en sorties et voyages, sans dépendance à Photos)
   - Shots.swift (captures d'écran rangées par usage)
   - Stills.swift (Live Photos en image seule)
+  - Months.swift (mois par mois, « Ce jour-là »)
+  - Faces.swift (sourires et yeux fermés, pour le conseil du comparateur)
+  - Albums.swift (ranger dans un album)
+  - Share.swift (partager l'original, avec ou sans le lieu)
   - Views.swift
 - `.github/workflows/ios.yml` : build cloud, captures simulateur dans `dist/shots/`, IPA non signée dans `dist/Tri.ipa`.
 - Sur Mac avec Xcode : `brew install xcodegen && cd ios && xcodegen` puis ouvrir Tri.xcodeproj et lancer sur l'iPhone
@@ -44,6 +48,11 @@ Une date sans année n'est jamais devinée. **Live Photos en image seule** (`Sti
 l'original attend dans la corbeille ; les photos retouchées, favorites ou avec RAW ne sont pas proposées.
 **Dernière du moment** : alerte dans le tri, puis « Moment vidé » (une fois par moment) dans la corbeille.
 
+**Ajouts après comparaison avec 7 apps concurrentes** : mois par mois (`SortSource.month`), « Ce jour-là », visages dans le comparateur,
+ranger dans un album (= garder, annulable), partage, « À revoir » (glisser vers le bas, `Marks.later`, passe en dernier dans les files).
+Pièges mesurés : retirer le lieu sans redonner les métadonnées fait perdre date et orientation à un JPEG et laisse le lieu dans un HEIC ;
+un PNG garde son lieu, donc Tri refuse de le partager « sans le lieu ». Les yeux fermés sont un indice (« peut-être »), un regard baissé trompe.
+
 **Vérifié au simulateur** (iPhone 18 Pro Max) : accueil, tri par gestes, trait groupé, corbeille et vraie suppression, coupe sans perte,
 loupe, test de qualité, vraie compression (90,4 -> 8,3 Mo), planche de fin, zoom de la visionneuse, objectif, express, réglages, texte très
 grand, thème nuit, 9 captures de test bien rangées, 2 Live Photos séparées avec image identique (md5), alerte du dernier souvenir.
@@ -55,10 +64,12 @@ jusqu'à 0,9 s) ; une première analyse rejouée n'a montré aucun blocage de pl
 urgentes sont derrière un bouton. Toute vignette recadrée prend `.contentShape(Rectangle())`, sinon elle vole les touches de sa voisine.
 
 **Pas encore vérifié** : Siri, VoiceOver, vrai iPhone, vraies captures d'apps (les 9 de test sont fabriquées), vraies Live Photos d'iPhone,
-copie dans les albums de l'original, très grosse galerie.
+copie dans les albums de l'original, très grosse galerie, visages sur de vraies photos de groupe, partage d'une vidéo ou d'une HEIC
+depuis l'app (la méthode a été testée sur Mac), écrans vides.
 
 **Simulateur** : Vision n'y calcule pas d'empreintes, donc « similaires » et « même scène » se testent sur iPhone. La lecture de texte y marche.
-Écrans directs avec `SIMCTL_CHILD_TRI_SCREEN=<nom>` : home, swipe, sprint, goal, express, scenes, compare, compressall, bin, settings, shots, live, moment, viewer, compress.
+Écrans directs avec `SIMCTL_CHILD_TRI_SCREEN=<nom>` : home, swipe, sprint, goal, express, scenes, compare, compressall, bin, settings, shots, live, moment, viewer, compress,
+day, year, month, faces (compare les photos de « Ce jour-là »), scan (écran d'analyse).
 
 ## À faire ensuite
 1. Essayer sur un vrai iPhone (liste ci-dessus).

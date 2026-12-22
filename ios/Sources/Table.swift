@@ -34,7 +34,12 @@ struct FilmShape: Shape {
     }
 }
 struct FilmBase: View {
-    var body: some View { FilmShape().fill(TriTheme.film, style: FillStyle(eoFill: true)) }
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        // Dans la chambre noire, la lampe rouge passe par les perforations : sinon, noir sur noir
+        FilmShape().fill(TriTheme.film, style: FillStyle(eoFill: true))
+            .background { if scheme == .dark { Color(red: 0.52, green: 0.13, blue: 0.1).padding(1) } }
+    }
 }
 
 /// Bande de vraies photos. Avec `weighted`, une image est d'autant plus large que son fichier est lourd.
@@ -125,9 +130,22 @@ struct GreaseLine: Shape {
     }
 }
 
+/// Point d'interrogation tracé vite : « à revoir »
+struct GreaseQuestion: Shape {
+    func path(in r: CGRect) -> Path {
+        func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + r.width * x, y: r.minY + r.height * y) }
+        var p = Path()
+        p.move(to: at(0.24, 0.26))
+        p.addCurve(to: at(0.76, 0.3), control1: at(0.28, -0.06), control2: at(0.78, -0.04))
+        p.addCurve(to: at(0.5, 0.72), control1: at(0.75, 0.5), control2: at(0.48, 0.48))
+        p.move(to: at(0.49, 0.95)); p.addLine(to: at(0.51, 0.97))
+        return p
+    }
+}
+
 /// Une marque au crayon gras : trait épais, bords irréguliers. `amount` la dessine de 0 à 1.
 struct GreaseMark: View {
-    enum Kind { case circle, cross, star, line
+    enum Kind { case circle, cross, star, line, question
         init(_ d: Decision) { self = d == .keep ? .circle : d == .delete ? .cross : .star }
     }
     let kind: Kind
@@ -141,10 +159,11 @@ struct GreaseMark: View {
         case .cross: AnyShape(GreaseCross())
         case .star: AnyShape(GreaseStar())
         case .line: AnyShape(GreaseLine())
+        case .question: AnyShape(GreaseQuestion())
         }
     }
     private var tint: Color {
-        color ?? { switch kind { case .circle: TriTheme.accent; case .star: TriTheme.star; default: TriTheme.danger } }()
+        color ?? { switch kind { case .circle: TriTheme.accent; case .star, .question: TriTheme.star; default: TriTheme.danger } }()
     }
     var body: some View {
         ZStack {
@@ -166,11 +185,12 @@ struct SwipeMark: View {
     static func choice(_ o: CGSize) -> (kind: GreaseMark.Kind, amount: CGFloat)? {
         let up = -o.height
         if up > 30, abs(o.width) < 70 { return (.star, min(1, up / 120)) }
+        if up < -30, abs(o.width) < 70 { return (.question, min(1, -up / 120)) }
         if abs(o.width) > 8 { return (o.width > 0 ? .circle : .cross, min(1, abs(o.width) / 110)) }
         return nil
     }
     var body: some View {
-        if let c = Self.choice(offset) { GreaseMark(kind: c.kind, amount: c.amount, width: 13).padding(22) }
+        if let c = Self.choice(offset) { GreaseMark(kind: c.kind, amount: c.amount, width: 13).padding(22).frame(maxHeight: c.kind == .question ? 260 : nil) }
     }
 }
 

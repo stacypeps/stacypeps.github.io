@@ -10,7 +10,7 @@ Règle retenue : Tri ne décide jamais à la place de l'utilisateur, il lui donn
 | Tri de 60 secondes | Le plus gros gain d'abord, le chrono part au premier geste, se met en pause, rien n'est supprimé à la fin |
 | Pourquoi | Une phrase par suggestion |
 | Vidéos très courtes | Catégorie « à vérifier », jamais précochée |
-| Par année | Toucher une année la trie |
+| Mois par mois | Une année s'ouvre sur ses mois, la partie triée du film s'estompe. Remplace « Par année » |
 | Signature du swipe | Un contour se trace et se referme quand le choix est validé, avec un halo |
 | Accueil | Une carte vedette, tuiles photo en 2 colonnes |
 | Tri intelligent | Apprend tes habitudes, phrase affichée après 8 choix |
@@ -23,6 +23,11 @@ Règle retenue : Tri ne décide jamais à la place de l'utilisateur, il lui donn
 | Live Photos : l'image seule | La photo reste identique, l'original attend dans la corbeille |
 | Dernier souvenir d'un moment | Une phrase dans le tri, une alerte dans la corbeille |
 | Fin de tri | Le bouton principal vérifie, supprimer passe en second |
+| Ce jour-là | Les photos de la même date les autres années : on regarde, on trie si on veut |
+| Visages | Sourires et yeux peut-être fermés, pour conseiller la meilleure photo d'un groupe |
+| Albums | Ranger pendant le tri, le dernier album utilisé est proposé directement |
+| Partage | L'original, avec ou sans le lieu |
+| À revoir | Glisser vers le bas : ni gardé ni jeté |
 
 ## Écartées
 - Photo limitée à 55 % de l'écran : la photo est le sujet, elle prend toute la place.
@@ -31,8 +36,10 @@ Règle retenue : Tri ne décide jamais à la place de l'utilisateur, il lui donn
 - « Gros mangeurs » : c'est déjà « Les plus lourds ».
 - Photo inclinée en permanence : seulement pendant le geste.
 - Nom de la ville dans les Moments : il faudrait envoyer la position à un service de cartes.
+- Séries de jours et récompenses : elles poussent à trier vite, pas bien.
 
 ## Pour plus tard
+- Widget « Ce jour-là », compression des photos, version anglaise.
 - Bilan mensuel et « rouleau silencieux ».
 - Analyse en arrière-plan pendant la charge.
 - Vidéos accidentelles : croiser la durée avec un écran noir ou l'absence de mouvement.

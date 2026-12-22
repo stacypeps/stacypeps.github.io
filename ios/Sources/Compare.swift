@@ -12,6 +12,9 @@ struct CompareView: View {
     @State private var keep: Set<String> = []
     @State private var focus: MediaItem?
     @State private var binned = 0
+    /// Visages du groupe affiché
+    @State private var faces: [String: FaceNote] = [:]
+    @State private var touched = false
 
     private var group: [MediaItem] { index < groups.count ? groups[index] : [] }
 
@@ -30,6 +33,7 @@ struct CompareView: View {
                 }
             }
             .background(TableBackground())
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)   // la photo reste visible en très grand texte
             .navigationTitle(category.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { TriClose { lib.saveState(); dismiss() } }
@@ -39,6 +43,7 @@ struct CompareView: View {
             groups = lib.compareGroups(for: category)
             prepare()
         }
+        .task(id: "\(index)-\(groups.count)") { await readFaces() }
     }
 
     private var content: some View {
@@ -51,7 +56,8 @@ struct CompareView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { toggle(f) }
                     .id(f.id)
-                Text("\(Fmt.dateTime(f.date)) · \(f.resolution) · \(Fmt.size(f.size))").font(.caption).foregroundStyle(.triText2)
+                Text("\(Fmt.dateTime(f.date)) · \(f.resolution) · \(Fmt.size(f.size))").font(.footnote).foregroundStyle(.triText2)
+                Text(faces[f.id]?.sentence ?? " ").font(.subheadline.weight(.semibold))
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -61,8 +67,8 @@ struct CompareView: View {
             }
             .frame(height: 96)
             Text(category == .scenes ? "Elles se ressemblent, à toi de voir. Touche la grande photo pour la barrer."
-                 : "Touche une miniature pour la voir, touche la grande photo pour la garder ou non. « Conseil » : la plus nette selon Tri.")
-                .font(.caption).foregroundStyle(.triText2).multilineTextAlignment(.center).padding(.horizontal, TriTheme.margin)
+                 : "Touche une miniature pour la voir, touche la grande photo pour la garder ou non. « Conseil » : \(mostFaces > 0 ? "yeux ouverts, sourire et netteté" : "la plus nette") selon Tri.")
+                .font(.footnote).foregroundStyle(.triText2).multilineTextAlignment(.center).padding(.horizontal, TriTheme.margin)
             HStack(spacing: 10) {
                 TriSecondaryButton(title: "Tout garder") { commit(keepAll: true) }
                 TriPrimaryButton(title: toBin == 0 ? "Suivant" : "Jeter \(toBin)") { commit(keepAll: false) }
@@ -74,12 +80,31 @@ struct CompareView: View {
 
     private var toBin: Int { group.filter { !keep.contains($0.id) && !$0.isProtected }.count }
     private var best: String? {
-        group.max { (lib.qualityScore($0) ?? -1) < (lib.qualityScore($1) ?? -1) }.flatMap { lib.qualityScore($0) == nil ? nil : $0.id }
+        group.max { score($0) < score($1) }.flatMap { lib.qualityScore($0) == nil && mostFaces == 0 ? nil : $0.id }
+    }
+    private var mostFaces: Int { group.compactMap { faces[$0.id]?.count }.max() ?? 0 }
+    private func score(_ it: MediaItem) -> Float {
+        (lib.qualityScore(it) ?? (mostFaces > 0 ? 0 : -1)) + (faces[it.id]?.bonus(most: mostFaces) ?? 0)
+    }
+
+    /// Lit les visages du groupe, puis ajuste le conseil si tu n'as encore rien touché
+    private func readFaces() async {
+        faces = [:]
+        guard index < groups.count, category != .scenes else { return }
+        let list = group
+        let work = Task.detached(priority: .userInitiated) { () -> [String: FaceNote] in
+            var out: [String: FaceNote] = [:]
+            for it in list where !Task.isCancelled { autoreleasepool { if let n = FaceReader.read(it.asset) { out[it.id] = n } } }
+            return out
+        }
+        let found = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+        guard !Task.isCancelled else { return }
+        withAnimation(.snappy) { faces = found; if !touched { prepare() } }
     }
 
     private func thumb(_ it: MediaItem) -> some View {
         let kept = keep.contains(it.id)
-        return Button { withAnimation(.snappy) { focus = it } } label: {
+        return Button { withAnimation(.snappy) { focus = it; touched = true } } label: {
             AssetImage(asset: it.asset, target: CGSize(width: 90, height: 90))
                 .frame(width: 80, height: 80)
                 .overlay { GreaseMark(kind: kept ? .circle : .cross, width: 5).padding(10) }
@@ -97,6 +122,7 @@ struct CompareView: View {
 
     private func toggle(_ it: MediaItem) {
         guard !it.isProtected else { return }   // un favori reste toujours gardé
+        touched = true
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(.snappy) {
             if keep.contains(it.id) {
@@ -116,7 +142,7 @@ struct CompareView: View {
         if category == .scenes { k = Set(group.map(\.id)) }   // des jours différents : tout est gardé, tu barres ce que tu veux
         if k.isEmpty { k.insert(best ?? group[0].id) }
         keep = k
-        focus = group.first
+        focus = group.first { $0.id == best } ?? group.first
     }
 
     private func commit(keepAll: Bool) {
@@ -126,6 +152,7 @@ struct CompareView: View {
         }
         if !bin.isEmpty { lib.moveToBin(bin); binned += bin.count }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        faces = [:]; touched = false
         withAnimation(.snappy) { index += 1 }
         prepare()
     }
