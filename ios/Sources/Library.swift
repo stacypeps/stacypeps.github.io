@@ -285,7 +285,7 @@ final class Library {
     private(set) var thisDay: [(years: Int, items: [MediaItem])] = []
     @ObservationIgnored private var overviewDay = Date.distantPast
     /// Usage de chaque capture d'écran (le texte lu n'est jamais gardé)
-    private var shots: [String: ShotInfo] = Store.load([String: ShotInfo].self, "shots.json") ?? [:]
+    private(set) var shots: [String: ShotInfo] = Store.load([String: ShotInfo].self, "shots.json") ?? [:]
     private(set) var shotProgress: Double?
     @ObservationIgnored private var shotTask: Task<Void, Never>?
     private(set) var years: [YearStat] = []
@@ -300,8 +300,11 @@ final class Library {
     /// Total supprimé moins les copies ajoutées
     private(set) var netFreed: Int64 = 0
 
-    private var analysisCache: [String: AnalysisResult] = [:]
+    private(set) var analysisCache: [String: AnalysisResult] = [:]
     private var analysisTask: Task<Void, Never>?
+    /// Photos de l'analyse en cours : si elles n'ont pas changé, on la laisse finir
+    @ObservationIgnored private var analysing: [String] = []
+    @ObservationIgnored private var reading: [String] = []
     private var observer: ChangeObserver?
     private var lastScan = Date.distantPast
 
@@ -325,10 +328,19 @@ final class Library {
         if items.isEmpty { await scan() }
     }
 
+    /// iCloud signale sans arrêt des changements qui n'en sont pas (un original rangé ou téléchargé) :
+    /// on ne relit la galerie que pour un ajout, une suppression ou une vraie modification.
+    private func matters(_ c: ChangeObserver.Change) -> Bool {
+        c.listChanged || c.edited.contains { a in
+            guard let old = byId[a.localIdentifier]?.asset else { return true }
+            return old.modificationDate != a.modificationDate || old.isCherished != a.isCherished || old.isFavorite != a.isFavorite || old.creationDate != a.creationDate
+        }
+    }
+
     private func observeChanges() {
         guard observer == nil else { return }
-        let o = ChangeObserver { [weak self] in
-            Task { @MainActor in self?.requestRescan() }
+        let o = ChangeObserver { [weak self] c in
+            Task { @MainActor in if self?.matters(c) != false { self?.requestRescan() } }
         }
         PHPhotoLibrary.shared().register(o)
         observer = o
@@ -359,6 +371,7 @@ final class Library {
         opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         opts.predicate = NSPredicate(format: "mediaType == %d OR mediaType == %d", PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
         let result = PHAsset.fetchAssets(with: opts)
+        observer?.watch(result)
         let cache = Store.load([String: SizeInfo].self, "sizes.json") ?? [:]
         let total = result.count
 
@@ -589,84 +602,80 @@ final class Library {
         similarGroups = groups.reversed()
     }
 
+    /// Photos récentes d'abord, par paquets. Rien de ce qui est déjà fait n'est refait.
     private func startAnalysis() {
-        analysisTask?.cancel()
-        // Ordre chronologique : on compare chaque photo à la précédente
-        let photos = items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }
-        analysisProgress = 0
-        let cacheSnapshot = analysisCache
+        let photos = items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }, ids = photos.map(\.id)
+        if !ids.isEmpty, analysing == ids { return }
+        analysing = ids
+        let before = analysisTask
+        before?.cancel()
         analysisTask = Task.detached(priority: .utility) { [weak self] in
+            await before?.value   // l'analyse interrompue enregistre d'abord ce qu'elle a trouvé
+            guard !Task.isCancelled, var results = await self?.analysisCache else { return }
             var prints = Prints.load()
-            prints.keepOnly(Set(photos.map(\.id)))   // les photos supprimées n'ont plus d'empreinte
-            let todo = photos.filter { cacheSnapshot[$0.id] == nil || !prints.has($0.id) }
-            guard !todo.isEmpty else {
-                await self?.findScenes(photos, prints)
-                return
-            }
-            let analyzer = Analyzer()
-            var results = cacheSnapshot
-            var prevPrint: VNFeaturePrintObservation? = nil
-            var prevDate = Date.distantPast
-            var done = 0
-            let total = todo.count
-            let todoIds = Set(todo.map(\.id))
-            for p in photos {
+            prints.keepOnly(Set(ids))   // les photos supprimées n'ont plus d'empreinte
+            let todo = photos.indices.reversed().filter { results[photos[$0].id] == nil || !prints.has(photos[$0].id) }
+            if !todo.isEmpty { await MainActor.run { self?.analysisProgress = 0 } }
+            var unsaved = 0
+            for start in stride(from: 0, to: todo.count, by: 64) {
                 await Compressor.work.giveWay()
                 if Task.isCancelled { break }
-                let needs = todoIds.contains(p.id)
-                // Pour comparer à la précédente, il faut son empreinte : on la recalcule si besoin
-                let closeToPrev = p.date.timeIntervalSince(prevDate) < 120
-                if !needs && !closeToPrev { prevPrint = nil; prevDate = p.date; continue }
-                let analysis = autoreleasepool { analyzer.analyze(p.asset) }
-                if needs {
-                    done += 1
-                    if done % 25 == 0 { let prog = Double(done) / Double(total); await MainActor.run { self?.analysisProgress = prog } }
+                let part = Array(todo[start..<min(start + 64, todo.count)]), found = Found<AnalysisOutput>()
+                await Lanes.run(part.count, width: 4) { i in
+                    if let a = Analyzer.shared.analyze(photos[part[i]].asset) { found.set(part[i], a) }
                 }
-                guard let a = analysis else {
-                    prevPrint = nil; prevDate = p.date; continue
+                let fresh = found.all
+                for (i, a) in fresh {
+                    if let v = a.print?.floats { prints.set(photos[i].id, v) }
+                    results[photos[i].id] = AnalysisResult(blur: a.blur, lum: a.lum, quality: a.quality, utility: a.utility, similarToPrevious: false)
                 }
-                if needs {
-                    var sim = false
-                    if closeToPrev, let pp = prevPrint, let fp = a.print {
-                        var d: Float = 0
-                        if (try? fp.computeDistance(&d, to: pp)) != nil { sim = d < Analyzer.similarThreshold }
-                    }
-                    if let v = a.print?.floats { prints.set(p.id, v) }
-                    results[p.id] = AnalysisResult(blur: a.blur, lum: a.lum, quality: a.quality, utility: a.utility, similarToPrevious: sim)
-                    if done % 500 == 0 {   // regrouper toute la galerie coûte cher : pas à chaque photo
-                        let snap = results
-                        Store.save(snap, "analysis.json"); prints.save()   // reprise là où on en était si l'app est fermée
-                        await MainActor.run { self?.analysisCache = snap; self?.applyAnalysisCache() }
-                    }
+                // Chaque photo se compare à la précédente, dès que les deux empreintes sont là
+                for i in Set(fresh.keys).union(fresh.keys.map { $0 + 1 }) where i > 0 && i < photos.count && photos[i].date.timeIntervalSince(photos[i - 1].date) < 120 {
+                    if let d = prints.distance(photos[i].id, photos[i - 1].id) { results[photos[i].id]?.similarToPrevious = d < Analyzer.similarThreshold }
                 }
-                prevPrint = a.print
-                prevDate = p.date
+                unsaved += part.count
+                let last = start + 64 >= todo.count, p = Double(start + part.count) / Double(todo.count)
+                await MainActor.run { if !Task.isCancelled { self?.analysisProgress = p } }
+                if last || start == 0 || unsaved >= 1024 {   // regrouper toute la galerie coûte cher : pas à chaque paquet
+                    unsaved = 0
+                    await self?.keep(results, prints)
+                }
             }
-            let snap = results
-            Store.save(snap, "analysis.json"); prints.save()
-            await MainActor.run { self?.analysisCache = snap; self?.applyAnalysisCache() }
+            if unsaved > 0 { await self?.keep(results, prints) }   // interrompue : on reprendra d'ici
             await self?.findScenes(photos, prints)
+            await MainActor.run { if !Task.isCancelled { self?.analysing = [] } }
         }
+    }
+    private func keep(_ r: [String: AnalysisResult], _ p: Prints) async {
+        await Task.detached(priority: .utility) { Store.save(r, "analysis.json"); p.save() }.value
+        analysisCache = r
+        applyAnalysisCache()
     }
 
     /// Lit les nouvelles captures, les plus récentes d'abord. Reprend là où elle en était.
     private func readShots() {
-        shotTask?.cancel()
-        let known = shots, all = items.filter(\.isScreenshot), todo = all.filter { known[$0.id] == nil }
-        guard !todo.isEmpty else { shotProgress = nil; return }
-        shotProgress = 0
+        let all = items.filter(\.isScreenshot), ids = all.map(\.id)
+        if !ids.isEmpty, reading == ids { return }
+        reading = ids
+        let before = shotTask
+        before?.cancel()
         shotTask = Task.detached(priority: .utility) { [weak self] in
-            let alive = Set(all.map(\.id))
+            await before?.value
+            guard !Task.isCancelled, let known = await self?.shots else { return }
+            let alive = Set(ids), todo = all.filter { known[$0.id] == nil }
             var out = known.filter { alive.contains($0.key) }
-            for (i, it) in todo.enumerated() {
+            await MainActor.run { self?.shotProgress = todo.isEmpty ? nil : 0 }
+            for start in stride(from: 0, to: todo.count, by: 32) {
                 await Compressor.work.giveWay()
-                if Task.isCancelled { return }
-                if let info = autoreleasepool(invoking: { ShotSorter.read(it.asset) }) { out[it.id] = info }
-                guard i % (i < 50 ? 5 : 50) == 4 || i == todo.count - 1 else { continue }
-                let snap = out, p = Double(i + 1) / Double(todo.count)
-                Store.save(snap, "shots.json")
-                await MainActor.run { if !Task.isCancelled { self?.shots = snap; self?.shotProgress = p < 1 ? p : nil } }
+                if Task.isCancelled { let snap = out; Store.save(snap, "shots.json"); await MainActor.run { self?.shots = snap }; return }
+                let part = Array(todo[start..<min(start + 32, todo.count)]), found = Found<ShotInfo>()
+                await Lanes.run(part.count, width: 2) { i in if let info = ShotSorter.read(part[i].asset) { found.set(i, info) } }
+                for (i, info) in found.all { out[part[i].id] = info }
+                let snap = out, p = Double(start + part.count) / Double(todo.count), save = start % 256 == 0 || p >= 1
+                if save { Store.save(snap, "shots.json") }
+                await MainActor.run { if !Task.isCancelled { if save { self?.shots = snap }; self?.shotProgress = p < 1 ? p : nil } }
             }
+            await MainActor.run { if !Task.isCancelled { self?.reading = [] } }
         }
     }
 
@@ -987,7 +996,7 @@ struct AnalysisResult: Codable {
     let lum: Float
     let quality: Float?
     let utility: Bool
-    let similarToPrevious: Bool
+    var similarToPrevious: Bool
     var isBlurry: Bool {
         if lum < 18 { return true }
         if let q = quality, q < -0.35 { return true }
@@ -1011,10 +1020,23 @@ enum Store {
     }
 }
 
-final class ChangeObserver: NSObject, PHPhotoLibraryChangeObserver {
-    let onChange: () -> Void
-    init(_ f: @escaping () -> Void) { onChange = f }
-    func photoLibraryDidChange(_ changeInstance: PHChange) { onChange() }
+final class ChangeObserver: NSObject, PHPhotoLibraryChangeObserver, @unchecked Sendable {
+    struct Change { let listChanged: Bool; let edited: [PHAsset] }
+    private let onChange: (Change) -> Void
+    private let lock = NSLock()
+    private var watched: PHFetchResult<PHAsset>?
+    init(_ f: @escaping (Change) -> Void) { onChange = f }
+    func watch(_ r: PHFetchResult<PHAsset>) { lock.withLock { watched = r } }
+    func photoLibraryDidChange(_ changeInstance: PHChange) {
+        let d: PHFetchResultChangeDetails<PHAsset>? = lock.withLock {
+            guard let w = watched, let d = changeInstance.changeDetails(for: w) else { return nil }
+            watched = d.fetchResultAfterChanges
+            return d
+        }
+        guard let d else { return }
+        let list = !d.hasIncrementalChanges || d.insertedIndexes?.isEmpty == false || d.removedIndexes?.isEmpty == false
+        if list || !d.changedObjects.isEmpty { onChange(Change(listChanged: list, edited: d.changedObjects)) }
+    }
 }
 
 // MARK: - Analyse d'une photo (100 % locale)
@@ -1034,7 +1056,31 @@ extension VNFeaturePrintObservation {
     }
 }
 
-final class Analyzer {
+/// Travail lourd et bloquant sur de vrais fils : dans les tâches Swift, plusieurs appels bloquants à Photos peuvent se figer entre eux
+enum Lanes {
+    static func run(_ n: Int, width: Int, _ work: @escaping @Sendable (Int) -> Void) async {
+        guard n > 0 else { return }
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            let q = OperationQueue()
+            // L'app est ouverte et quelqu'un attend ; mais si l'iPhone chauffe, on ralentit
+            let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+            q.maxConcurrentOperationCount = hot ? min(2, width) : width; q.qualityOfService = hot ? .utility : .userInitiated
+            for i in 0..<n { q.addOperation { autoreleasepool { work(i) } } }
+            q.addBarrierBlock { c.resume() }
+        }
+    }
+}
+
+/// Résultats rangés depuis plusieurs fils
+final class Found<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var d: [Int: T] = [:]
+    func set(_ i: Int, _ v: T) { lock.withLock { d[i] = v } }
+    var all: [Int: T] { lock.withLock { d } }
+}
+
+final class Analyzer: @unchecked Sendable {
+    static let shared = Analyzer()
     static let blurThreshold: Float = 35
     static let similarThreshold: Float = 0.32
     private let manager = PHImageManager.default()

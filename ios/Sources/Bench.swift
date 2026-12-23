@@ -1,6 +1,7 @@
 #if DEBUG
 import Photos
 import AVFoundation
+import Vision
 
 // MARK: - Mesures sur un vrai iPhone (jamais dans la version donnée)
 // N'enregistre rien dans Photos, n'écrit que des chiffres. TRI_BENCH choisit la mesure.
@@ -16,6 +17,8 @@ enum Bench {
         case "vitesse": await speed()
         case "qualite": await quality()
         case "galerie": await gallery(lib)
+        case "analyse": await sources(lib)
+        case "icloud": await cloud(lib)
         #if targetEnvironment(simulator)
         case "notes": await notes(lib)
         #endif
@@ -80,15 +83,87 @@ enum Bench {
     }
     #endif
 
+    /// Quelles images l'iPhone peut-il donner sans rien télécharger, à quelle vitesse, et sont-elles fidèles ?
+    static func sources(_ lib: Library) async {
+        while lib.items.isEmpty || lib.scanning { try? await Task.sleep(for: .milliseconds(50)) }
+        let photos = lib.items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }, done = lib.analysisCache
+        say("photos \(photos.count), analysees \(photos.filter { done[$0.id] != nil }.count), captures \(lib.items.filter(\.isScreenshot).count), captures lues \(lib.shots.count)")
+        say("floues \(lib.blurry.count), similaires \(lib.similarGroups.count) groupes, rafales \(lib.burstGroups.count), scenes \(lib.sceneGroups.count), doublons \(lib.duplicateExtras.count)")
+        let step = max(1, photos.count / 150), sample = stride(from: 0, to: photos.count, by: step).map { photos[$0].asset }
+        await Task.detached {
+            Compressor.work.begin()
+            func get(_ a: PHAsset, _ mode: PHImageRequestOptionsDeliveryMode, _ side: CGFloat) -> CGImage? {
+                let o = PHImageRequestOptions(); o.isSynchronous = true; o.deliveryMode = mode; o.resizeMode = .fast; o.isNetworkAccessAllowed = false
+                var g: CGImage?
+                PHImageManager.default().requestImage(for: a, targetSize: CGSize(width: side, height: side), contentMode: .aspectFit, options: o) { i, _ in g = i?.cgImage }
+                return g
+            }
+            for (n, m, side) in [("precis 320", PHImageRequestOptionsDeliveryMode.highQualityFormat, 320.0), ("rapide 320", .fastFormat, 320), ("rapide 200", .fastFormat, 200)] {
+                let t = Date(); var ok = 0, sizes: [Int: Int] = [:]
+                for a in sample { autoreleasepool { if let g = get(a, m, side) { ok += 1; sizes[max(g.width, g.height), default: 0] += 1 } } }
+                say(String(format: "%@ : %d sur %d, %.1f ms chacune, cotes %@", n, ok, sample.count, Date().timeIntervalSince(t) * 1000 / Double(sample.count), "\(sizes.sorted { $0.value > $1.value }.prefix(4).map { "\($0.key)px:\($0.value)" })"))
+            }
+            // Même photo, image précise contre petite image : l'écart doit rester loin des seuils (0,32 et 0,42)
+            func features(_ g: CGImage) -> VNFeaturePrintObservation? { let r = VNGenerateImageFeaturePrintRequest(); try? VNImageRequestHandler(cgImage: g, options: [:]).perform([r]); return r.results?.first }
+            var gaps: [Float] = [], blur: [String] = [], t = Date(), n = 0
+            for a in sample { autoreleasepool {
+                guard let x = get(a, .highQualityFormat, 320), let y = get(a, .fastFormat, 320), let p = features(x), let q = features(y) else { return }
+                var d: Float = 0; try? p.computeDistance(&d, to: q); gaps.append(d); n += 1
+                if blur.count < 14 { blur.append("\(Int(Analyzer.sharpness(x).0))/\(Int(Analyzer.sharpness(y).0))(\(max(y.width, y.height)))") }
+            } }
+            gaps.sort()
+            if !gaps.isEmpty { say("ecart d'empreinte median \(gaps[gaps.count / 2]), 90% \(gaps[gaps.count * 9 / 10]), max \(gaps.last!), \(gaps.count) photos, nettete \(blur)") }
+            t = Date(); n = 0
+            let an = Analyzer()
+            for a in sample { autoreleasepool { if an.analyze(a) != nil { n += 1 } } }
+            say(String(format: "analyse complete : %d sur %d, %.0f ms chacune", n, sample.count, Date().timeIntervalSince(t) * 1000 / Double(sample.count)))
+        }.value
+    }
+
+    /// Télécharge une petite vidéo d'iCloud (cache de Photos seulement), l'annule en route, puis la compresse sans l'enregistrer
+    static func cloud(_ lib: Library) async {
+        while lib.items.isEmpty || lib.scanning { try? await Task.sleep(for: .milliseconds(50)) }
+        Compressor.work.begin()
+        var pick: MediaItem?
+        for v in lib.studioVideos.filter({ $0.size > 40_000_000 && $0.size < 90_000_000 }) { if await Compressor.onlyInCloud(v.asset) { pick = v; break } }
+        guard let it = pick else { say("aucune video iCloud de cette taille"); return }
+        say("video \(it.size / 1_000_000) Mo, \(Int(it.duration)) s, \(it.asset.pixelWidth)x\(it.asset.pixelHeight)")
+        let c = CompressCanceller(), box = Box()
+        var t = Date()
+        let first = Task { try await Compressor.load(it, canceller: c) { p in box.got(p) } }
+        while box.last < 0.1, Date().timeIntervalSince(t) < 30 { try? await Task.sleep(for: .milliseconds(20)) }
+        say(String(format: "premier avancement en %.2f s, %d %% apres %.1f s", box.first?.timeIntervalSince(t) ?? -1, Int(box.last * 100), Date().timeIntervalSince(t)))
+        t = Date(); c.cancel()
+        do { _ = try await first.value; say("annulation RATEE") } catch { say(String(format: "annule en %.0f ms (\(error))", Date().timeIntervalSince(t) * 1000)) }
+        t = Date()
+        do {
+            let a = try await Compressor.load(it) { p in box.got(p) }
+            say(String(format: "telechargee en %.1f s, %d nouvelles d'avancement", Date().timeIntervalSince(t), box.count)); t = Date()
+            let u = try await Compressor.encode(a, rate: Double(it.size) * 8 / it.duration, quality: .fullHD, range: nil, canceller: nil) { _ in }
+            say(String(format: "compressee en %.1f s : %d Mo, annonce %d Mo", Date().timeIntervalSince(t), Compressor.fileSize(u) / 1_000_000, Compressor.estimate(it, quality: .fullHD) / 1_000_000))
+            try? FileManager.default.removeItem(at: u)
+        } catch { say("ERREUR \(error)") }
+        t = Date(); let some = Array(lib.items.sorted { $0.size > $1.size }.prefix(200)), here = await Place.onPhone(some)
+        say(String(format: "place : %d Mo sur l'iPhone parmi %d Mo, en %.1f s", (here ?? -1) / 1_000_000, some.reduce(Int64(0)) { $0 + $1.size } / 1_000_000, Date().timeIntervalSince(t)))
+    }
+    final class Box: @unchecked Sendable {
+        private let lock = NSLock(); private var _last = 0.0, _n = 0, _first: Date?
+        func got(_ p: Double) { lock.withLock { _last = p; _n += 1; if _first == nil { _first = Date() } } }
+        var last: Double { lock.withLock { _last } }; var count: Int { lock.withLock { _n } }; var first: Date? { lock.withLock { _first } }
+    }
+
     /// Ouverture de la galerie, puis vitesse de l'analyse
     static func gallery(_ lib: Library) async {
         let t = Date()
         while lib.items.isEmpty || lib.scanning { if Date().timeIntervalSince(t) > 40 { break }; try? await Task.sleep(for: .milliseconds(50)) }
         say("ouverture \(since(t)), \(lib.items.count) elements")
-        // Plus gros gel de l'écran pendant 15 s
-        var worst = 0.0; let p0 = lib.analysisProgress, end = Date().addingTimeInterval(15)
-        while Date() < end { let a = Date(); try? await Task.sleep(for: .milliseconds(10)); worst = max(worst, Date().timeIntervalSince(a) - 0.01) }
-        say(String(format: "pire gel %.0f ms, analyse %.3f -> %.3f en 15 s", worst * 1000, p0 ?? 1, lib.analysisProgress ?? 1))
+        // Toutes les 10 s : où en est l'analyse, et le plus gros gel de l'écran
+        for i in 1...(Int(ProcessInfo.processInfo.environment["TRI_TOURS"] ?? "") ?? 5) {
+            var worst = 0.0; let end = Date().addingTimeInterval(10)
+            while Date() < end { let a = Date(); try? await Task.sleep(for: .milliseconds(10)); worst = max(worst, Date().timeIntervalSince(a) - 0.01) }
+            say(String(format: "%d s : %d elements, photos %.1f %%, captures %.1f %%, pire gel %.0f ms, floues %d, similaires %d, scenes %d, captures lues %d, chaleur %d", i * 10, lib.items.count, (lib.analysisProgress ?? 1) * 100, (lib.shotProgress ?? 1) * 100, worst * 1000, lib.blurry.count, lib.similarGroups.count, lib.sceneGroups.count, lib.shots.count, ProcessInfo.processInfo.thermalState.rawValue))
+            if lib.analysisProgress == nil, lib.shotProgress == nil, i > 1, ProcessInfo.processInfo.environment["TRI_TOURS"] == nil { say("rangement \(lib.shotGroups.map { "\($0.kind.rawValue) \($0.items.count)" })"); break }
+        }
     }
 }
 #endif

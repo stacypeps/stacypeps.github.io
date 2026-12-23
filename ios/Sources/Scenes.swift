@@ -20,6 +20,12 @@ struct Prints: Codable {
         data[id].map { d in d.withUnsafeBytes { raw in raw.bindMemory(to: Float16.self).map(Float.init) } }
     }
 
+    /// Même mesure que `computeDistance` de Vision (vérifié : écart inférieur à un millionième)
+    func distance(_ a: String, _ b: String) -> Float? {
+        guard let x = vector(a), let y = vector(b) else { return nil }
+        return vDSP.distanceSquared(x, y).squareRoot()
+    }
+
     static let url = Store.dir.appendingPathComponent("prints.plist")
     static func load() -> Prints {
         (try? Data(contentsOf: url)).flatMap { try? PropertyListDecoder().decode(Prints.self, from: $0) } ?? Prints()

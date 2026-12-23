@@ -64,6 +64,12 @@ télécharge pendant l'encodage. `Encoder` fixe le débit (gain annoncé = gain 
 planche pendant les 60 secondes. **Live Photos** : 4 à la fois, arrêt immédiat, abandon si iCloud se tait 45 s.
 API iOS 27 derrière `#if compiler(>=6.4)` : le build GitHub utilise un Xcode plus ancien.
 
+**Analyse refaite après mesure sur une vraie galerie (15 866 éléments)** : elle ne finissait jamais. Trois causes : iCloud signale sans arrêt de faux
+changements et chacun relançait tout (`Library.matters` filtre, une analyse en cours n'est plus relancée si les photos sont les mêmes) ;
+les photos déjà faites étaient recalculées (les empreintes gardées servent maintenant) ; 95 % des captures n'étaient jamais lues, car
+seule leur version 600 px est sur l'iPhone (`ShotSorter.read` descend à 600 puis 500, même rangement 60 fois sur 60).
+Travail bloquant sur `Lanes` (vrais fils) : dans les tâches Swift, 6 appels synchrones à Photos se figent entre eux.
+
 **Vérifié au simulateur** (iPhone 18 Pro Max) : accueil, tri par gestes, trait groupé, corbeille et vraie suppression, coupe sans perte,
 loupe, test de qualité, vraie compression (90,4 -> 8,3 Mo), planche de fin, zoom de la visionneuse, objectif, express, réglages, texte très
 grand, thème nuit, 9 captures de test bien rangées, 2 Live Photos séparées avec image identique (md5), alerte du dernier souvenir.

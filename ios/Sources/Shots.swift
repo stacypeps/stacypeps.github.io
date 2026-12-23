@@ -87,12 +87,15 @@ enum ShotSorter {
         }.max()
     }
 
+    /// Beaucoup de captures ne sont en grand que sur iCloud : la version gardée sur l'iPhone (600 px) donne le même rangement
     static func read(_ asset: PHAsset) -> ShotInfo? {
         let o = PHImageRequestOptions()
         o.isSynchronous = true; o.deliveryMode = .highQualityFormat; o.resizeMode = .fast
         o.isNetworkAccessAllowed = false   // rien n'est téléchargé d'iCloud
         var cg: CGImage?
-        PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 1600, height: 1600), contentMode: .aspectFit, options: o) { img, _ in cg = img?.cgImage }
+        for side in [1600, 600, 500] as [CGFloat] where cg == nil {
+            PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: side, height: side), contentMode: .aspectFit, options: o) { img, _ in cg = img?.cgImage }
+        }
         guard let cg else { return nil }
         let r = VNRecognizeTextRequest()
         r.recognitionLevel = .accurate
