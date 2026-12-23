@@ -520,7 +520,7 @@ struct SettingsView: View {
                         .font(.footnote).foregroundStyle(.triText2)
                 }
                 Section("Bon à savoir") {
-                    Text("Les favoris ne sont jamais proposés. Glisser à gauche met dans la corbeille de Tri : rien n'est supprimé avant ta confirmation dans iOS. Les éléments supprimés restent 30 jours dans Photos › Supprimés récemment.")
+                    Text("Les favoris et les photos notées 4 ou 5 étoiles ne sont jamais proposés. Glisser à gauche met dans la corbeille de Tri : rien n'est supprimé avant ta confirmation dans iOS. Les éléments supprimés restent 30 jours dans Photos › Supprimés récemment.")
                         .font(.footnote).foregroundStyle(.triText2)
                 }
                 Section {

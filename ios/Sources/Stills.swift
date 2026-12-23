@@ -6,16 +6,40 @@ import PhotosUI
 
 enum Stills {
     /// Recopie le fichier photo tel quel, octet pour octet : l'image ne perd rien, seul le petit film disparaît.
-    static func make(_ it: MediaItem) async throws -> (size: Int64, newId: String?) {
+    static func make(_ it: MediaItem, canceller: CompressCanceller) async throws -> (size: Int64, newId: String?) {
         guard let photo = PHAssetResource.assetResources(for: it.asset).first(where: { $0.type == .photo }) else { throw CompressError.load }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + ((photo.originalFilename as NSString).pathExtension))
         defer { try? FileManager.default.removeItem(at: url) }
-        let o = PHAssetResourceRequestOptions()
-        o.isNetworkAccessAllowed = true
-        do { try await PHAssetResourceManager.default().writeData(for: photo, toFile: url, options: o) } catch { throw CompressError.load }
+        try await fetch(photo, to: url, canceller: canceller)
         let size = Compressor.fileSize(url)
         guard size > 0 else { throw CompressError.load }
         return (size, try await Compressor.saveCopy(of: it.asset, file: url, as: .photo, name: photo.originalFilename))
+    }
+
+    /// Télécharge depuis iCloud s'il le faut, sans jamais attendre pour toujours : ni après « Arrêter », ni si iCloud se tait
+    private static func fetch(_ r: PHAssetResource, to url: URL, canceller: CompressCanceller) async throws {
+        let alive = Compressor.Pulse(), once = Once(), o = PHAssetResourceRequestOptions()
+        o.isNetworkAccessAllowed = true
+        o.progressHandler = { alive.beat($0) }
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+            PHAssetResourceManager.default().writeData(for: r, toFile: url, options: o) { e in
+                guard once.first() else { try? FileManager.default.removeItem(at: url); return }   // arrivé trop tard
+                if e == nil { c.resume() } else { c.resume(throwing: CompressError.load) }
+            }
+            Task.detached {
+                while !once.done {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    let late = alive.silence > 45
+                    if canceller.cancelled || late, once.first() { c.resume(throwing: late ? CompressError.cloud : CompressError.cancelled) }
+                }
+            }
+        }
+    }
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var used = false
+        var done: Bool { lock.withLock { used } }
+        func first() -> Bool { lock.withLock { defer { used = true }; return !used } }
     }
 }
 
@@ -27,12 +51,15 @@ struct LiveView: View {
     @State private var selection: Set<String> = []
     @State private var running = false
     @State private var stop = false
+    @State private var canceller = CompressCanceller()
     @State private var done = 0
     @State private var total = 0
     @State private var saved: Int64 = 0
     @State private var originals: Set<String> = []
     @State private var failures = 0
     @State private var finished = false
+    @State private var todo: [MediaItem] = []
+    private var before: Int64 { items.filter { originals.contains($0.id) }.reduce(0) { $0 + $1.size } }
     @State private var deleting = false
     @State private var freed: Int64?
 
@@ -64,13 +91,18 @@ struct LiveView: View {
     private var progress: some View {
         VStack(alignment: .leading, spacing: 14) {
             Spacer()
-            BigSize(bytes: saved, size: 128)
-            Text(finished ? "à gagner, une fois les originaux supprimés" : "à gagner. Photo \(min(done + 1, total)) sur \(total)").font(.title3.bold())
-            TriProgress(value: finished ? 1 : Double(done) / Double(max(total, 1))).frame(height: 48)
+            if finished { BigSize(bytes: saved, size: 128) } else { BigPercent(value: Double(done) / Double(max(total, 1))) }
+            Text(finished ? "à gagner, une fois les originaux supprimés" : "Photo \(min(done + 1, total)) sur \(total)").font(.title3.bold())
+            TriProgress(value: finished ? 1 : Double(done) / Double(max(total, 1)), items: todo).frame(height: 84)
+            if finished, !originals.isEmpty {
+                Receipt(rows: [(Fmt.items(originals.count, "Live Photo", "Live Photos"), Fmt.size(before)),
+                               (Fmt.items(originals.count, "image fixe", "images fixes"), Fmt.size(before - saved)),
+                               ("Gain réel", Fmt.size(saved))])
+            }
             if failures > 0 { Text("\(Fmt.items(failures, "photo laissée telle quelle : illisible ou seulement sur iCloud.", "photos laissées telles quelles : illisibles ou seulement sur iCloud."))").font(.footnote).foregroundStyle(.triDanger) }
             Spacer()
             if !finished {
-                Button("Arrêter") { stop = true }.disabled(stop).frame(maxWidth: .infinity, minHeight: 44)
+                TriSecondaryButton(title: "Arrêter") { stop = true; canceller.cancel() }.disabled(stop)
             } else if originals.isEmpty {
                 TriPrimaryButton(title: "Fermer") { dismiss() }
             } else {
@@ -91,16 +123,23 @@ struct LiveView: View {
     }
 
     private func run() async {
-        let todo = items.filter { selection.contains($0.id) }
+        todo = items.filter { selection.contains($0.id) }
         total = todo.count; running = true
-        for it in todo where !stop {
-            do {
-                let r = try await Stills.make(it)
-                lib.replace(it, by: r)
-                originals.insert(it.id)
-                withAnimation { saved += it.size - r.size }
-            } catch { failures += 1 }
-            withAnimation { done += 1 }
+        let c = canceller
+        // Quatre à la fois : presque tout le temps passe à attendre iCloud
+        await withTaskGroup(of: (MediaItem, (size: Int64, newId: String?)?).self) { group in
+            var rest = todo.makeIterator()
+            @MainActor func add() { if !stop, let it = rest.next() { group.addTask { (it, try? await Stills.make(it, canceller: c)) } } }
+            for _ in 0..<4 { add() }
+            while let (it, r) = await group.next() {
+                if let r {
+                    lib.replace(it, by: r)
+                    originals.insert(it.id)
+                    withAnimation { saved += it.size - r.size }
+                } else if !stop { failures += 1 }
+                withAnimation { done += 1 }
+                add()
+            }
         }
         running = false
         withAnimation { finished = true }

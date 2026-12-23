@@ -7,7 +7,7 @@ captures, compression vidéo). SwiftUI + PhotoKit, iOS 17, tout en local, rien n
 - Travailler uniquement sur la branche `ios-app` de stacypeps/stacypeps.github.io. Ne toucher à aucun autre projet.
 - Ne jamais supprimer sans confirmation (la corbeille de Tri, puis la confirmation d'iOS).
 - Les photos ne quittent jamais l'iPhone.
-- Les favoris ne sont jamais proposés ni compressés.
+- Les favoris et les photos notées 4 ou 5 étoiles ne sont jamais proposés ni compressés (`PHAsset.isCherished`).
 
 ## Structure
 - `ios/project.yml` (XcodeGen) : cible Tri (com.stacypeps.tri) et TriUITests.
@@ -17,7 +17,9 @@ captures, compression vidéo). SwiftUI + PhotoKit, iOS 17, tout en local, rien n
   - SwipeSession.swift
   - Express.swift (examiner le nettoyage)
   - Compare.swift (similaires et rafales)
-  - Compress.swift
+  - Compress.swift (studio vidéo, téléchargement iCloud, annulation), Encoder.swift (encodage HEVC à débit fixé)
+  - Care.swift (étoiles, légendes, mots-clés, taille des fichiers, place iPhone ou iCloud)
+  - Bench.swift (mesures, Debug seulement : `TRI_BENCH=vitesse|qualite|galerie|notes`)
   - BinView.swift
   - Library.swift (analyse et état)
   - Viewer.swift (visionneuse plein écran)
@@ -53,6 +55,15 @@ ranger dans un album (= garder, annulable), partage, « À revoir » (glisser ve
 Pièges mesurés : retirer le lieu sans redonner les métadonnées fait perdre date et orientation à un JPEG et laisse le lieu dans un HEIC ;
 un PNG garde son lieu, donc Tri refuse de le partager « sans le lieu ». Les yeux fermés sont un indice (« peut-être »), un regard baissé trompe.
 
+**Compression refaite** : la quasi-totalité des vidéos d'une vraie galerie sont seulement sur iCloud, l'ancienne version les téléchargeait
+sans le dire et « Annuler » ne marchait pas. Maintenant : téléchargement affiché, annulation immédiate, vidéos locales d'abord, la suivante se
+télécharge pendant l'encodage. `Encoder` fixe le débit (gain annoncé = gain obtenu) et réduit l'image dès la lecture. Mesuré sur iPhone 16 Pro
+(extraits de 10 s, vers 1080p) : 2208×2944 HDR 30 i/s x3,4 → x5,2 ; 4K 120 i/s x1,36. Deux encodages en parallèle ne gagnent rien.
+
+**Planches de 24** (`SwipeSession.sheetSize`) : pause avec la planche-contact, un reste de 8 ou moins rejoint la planche précédente, pas de
+planche pendant les 60 secondes. **Live Photos** : 4 à la fois, arrêt immédiat, abandon si iCloud se tait 45 s.
+API iOS 27 derrière `#if compiler(>=6.4)` : le build GitHub utilise un Xcode plus ancien.
+
 **Vérifié au simulateur** (iPhone 18 Pro Max) : accueil, tri par gestes, trait groupé, corbeille et vraie suppression, coupe sans perte,
 loupe, test de qualité, vraie compression (90,4 -> 8,3 Mo), planche de fin, zoom de la visionneuse, objectif, express, réglages, texte très
 grand, thème nuit, 9 captures de test bien rangées, 2 Live Photos séparées avec image identique (md5), alerte du dernier souvenir.
@@ -74,8 +85,7 @@ day, year, month, faces (compare les photos de « Ce jour-là »), scan (écran 
 ## À faire ensuite
 1. Essayer sur un vrai iPhone (liste ci-dessus).
 2. Bilan mensuel et « rouleau silencieux », gardés avec ChatGPT pour plus tard.
-3. Analyse la nuit en charge (BGProcessingTask) pour les grosses galeries.
-4. Plus tard : version Pro, fiche App Store, page de confidentialité.
+3. Plus tard : version Pro, fiche App Store, page de confidentialité.
 
 Les idées discutées avec ChatGPT, gardées ou écartées, sont dans `IDEES.md`.
 

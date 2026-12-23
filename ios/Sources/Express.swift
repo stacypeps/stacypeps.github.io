@@ -326,11 +326,12 @@ struct BottomAction: View {
 /// Après une suppression confirmée par iOS
 struct SuccessView: View {
     let bytes: Int64
+    var phone: Int64? = nil
     var doneTitle = "Terminé"
     let done: () -> Void
     var body: some View {
         TriEndScreen(bytes: bytes, title: "de moins dans ta galerie",
-                     message: "Ces éléments restent 30 jours dans « Supprimés récemment ». Pour récupérer la place tout de suite, vide cet album dans Photos.") {
+                     message: (phone.map { "Environ \(Fmt.size($0)) sur cet iPhone, le reste sur iCloud. " } ?? "") + "Ces éléments restent 30 jours dans « Supprimés récemment ». Pour récupérer la place tout de suite, vide cet album dans Photos.") {
             TriPrimaryButton(title: doneTitle, action: done)
         }
     }

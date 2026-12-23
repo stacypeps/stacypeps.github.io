@@ -113,7 +113,7 @@ struct CompareView: View {
                 .overlay(alignment: .topLeading) {
                     if category == .scenes { EdgePrint(it.date.formatted(.dateTime.month(.twoDigits).year(.twoDigits))).padding(6) }
                     else if it.id == best { EdgePrint("Conseil").padding(6) }
-                    else if it.isProtected { Image(systemName: "heart.fill").font(.caption).foregroundStyle(.white).padding(5) }
+                    else if it.isProtected { Image(systemName: it.asset.isFavorite ? "heart.fill" : "star.fill").font(.caption).foregroundStyle(.white).padding(5) }
                 }
         }
         .buttonStyle(.plain)

@@ -30,7 +30,7 @@ struct MediaItem: Identifiable, Hashable {
     var isShortVideo: Bool { isVideo && duration > 0 && duration < 3 && !isScreenRecording }
     /// Ralenti ou cinématique : une copie fige l'effet
     var losesEffect: Bool { asset.mediaSubtypes.contains(.videoHighFrameRate) || asset.mediaSubtypes.contains(.videoCinematic) }
-    var isProtected: Bool { asset.isFavorite }
+    var isProtected: Bool { asset.isCherished }
     var duration: TimeInterval { asset.duration }
     var resolution: String { "\(asset.pixelWidth) × \(asset.pixelHeight)" }
 
@@ -374,15 +374,14 @@ final class Library {
                     info = c
                 } else {
                     // Taille = somme des ressources originales (photo, vidéo de la Live Photo, version modifiée).
-                    // PhotoKit n'expose pas de propriété publique pour la taille : on lit « fileSize » (KVC),
-                    // méthode largement utilisée ; si elle manque, la taille vaut 0 = inconnue (jamais classée doublon).
+                    // Si elle manque, la taille vaut 0 = inconnue (jamais classée doublon).
                     // C'est une estimation : iOS peut garder des versions optimisées ou des caches en plus.
                     let res = PHAssetResource.assetResources(for: a)
                     var size: Int64 = 0, motion: Int64 = 0
                     for r in res {
-                        guard let v = r.value(forKey: "fileSize") as? CLong else { continue }
-                        size += Int64(v)
-                        if r.type == .pairedVideo { motion += Int64(v) }
+                        guard let v = r.bytes else { continue }
+                        size += v
+                        if r.type == .pairedVideo { motion += v }
                     }
                     // Séparer une Live Photo modifiée ou doublée d'un RAW perdrait la retouche ou le RAW : on n'y touche pas
                     if a.hasAdjustments || res.contains(where: { $0.type == .alternatePhoto }) { motion = 0 }
@@ -526,6 +525,7 @@ final class Library {
         hashTask = Task.detached(priority: .utility) { [weak self] in
             var out: [String: String] = [:]
             for e in list {
+                await Compressor.work.giveWay()
                 if Task.isCancelled { break }
                 out[e.key] = await Library.contentHash(e.asset) ?? ""   // "" = impossible à prouver
             }
@@ -611,6 +611,7 @@ final class Library {
             let total = todo.count
             let todoIds = Set(todo.map(\.id))
             for p in photos {
+                await Compressor.work.giveWay()
                 if Task.isCancelled { break }
                 let needs = todoIds.contains(p.id)
                 // Pour comparer à la précédente, il faut son empreinte : on la recalcule si besoin
@@ -658,6 +659,7 @@ final class Library {
             let alive = Set(all.map(\.id))
             var out = known.filter { alive.contains($0.key) }
             for (i, it) in todo.enumerated() {
+                await Compressor.work.giveWay()
                 if Task.isCancelled { return }
                 if let info = autoreleasepool(invoking: { ShotSorter.read(it.asset) }) { out[it.id] = info }
                 guard i % (i < 50 ? 5 : 50) == 4 || i == todo.count - 1 else { continue }
@@ -869,7 +871,7 @@ final class Library {
     func delete(_ ids: Set<String>) async -> (ok: Bool, bytes: Int64, count: Int) {
         // On relit l'état actuel dans Photos : ni élément disparu, ni favori ajouté entre-temps
         var fresh: [PHAsset] = []
-        PHAsset.fetchAssets(withLocalIdentifiers: Array(ids), options: nil).enumerateObjects { a, _, _ in if !a.isFavorite { fresh.append(a) } }
+        PHAsset.fetchAssets(withLocalIdentifiers: Array(ids), options: nil).enumerateObjects { a, _, _ in if !a.isCherished { fresh.append(a) } }
         let assets = fresh, bin = assets.compactMap { byId[$0.localIdentifier] }
         guard !bin.isEmpty else { return (false, 0, 0) }
         do {

@@ -10,6 +10,9 @@ struct SwipeSession: View {
     @State private var queue: [MediaItem] = []
     @State private var loaded = false
     @State private var index = 0
+    /// Le tri avance par planches de 24 : une vraie fin, au lieu d'une file de milliers de photos
+    @State private var sheetStart = 0
+    static let sheetSize = 24
     @State private var offset: CGSize = .zero
     /// Photos déjà choisies qui finissent de s'envoler : elles ne bloquent jamais le geste suivant
     @State private var flyers: [Flyer] = []
@@ -48,7 +51,11 @@ struct SwipeSession: View {
         return (finished ? [] : queue[index...].prefix(2).filter { !gone.contains($0.id) }) + flyers.map(\.item)
     }
     private var timeUp: Bool { secondsLeft == 0 }
-    private var finished: Bool { current == nil || timeUp }
+    private var finished: Bool { current == nil || timeUp || sheetDone }
+    /// Dernière photo de la planche (exclue). Un petit reste rejoint la planche précédente.
+    private var sheetEnd: Int { secondsLeft != nil || queue.count - sheetStart <= Self.sheetSize + 8 ? queue.count : sheetStart + Self.sheetSize }
+    private var sheetDone: Bool { index >= sheetEnd && index < queue.count }
+    private var sheetNumber: Int { sheetStart / Self.sheetSize + 1 }
     private var clockRunning: Bool { clockStarted && !finished && phase == .active && viewing == nil && compressing == nil && filing == nil && sharing == nil && !showBin && !showGrid }
 
     var body: some View {
@@ -56,6 +63,8 @@ struct SwipeSession: View {
             header
             if !loaded {
                 Color.clear
+            } else if sheetDone && flyers.isEmpty {
+                sheetBreak
             } else if finished && flyers.isEmpty {
                 DoneView(sheet: undoStack.compactMap { s in lib.decisions[s.item.id].map { (s.item, $0) } }, timeUp: timeUp && current != nil, showBin: $showBin, resume: { secondsLeft = nil }, close: close)
             } else {
@@ -137,7 +146,7 @@ struct SwipeSession: View {
                     lib.moveToBin(gridSelection)
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     gridSelection = []
-                    queue = lib.queue(for: source); index = 0; undoStack = []
+                    queue = lib.queue(for: source); index = 0; sheetStart = 0; undoStack = []
                     showGrid = false
                 }
                 .toolbar { TriClose { showGrid = false } }
@@ -149,6 +158,27 @@ struct SwipeSession: View {
             }
             if ProcessInfo.processInfo.environment["TRI_SCREEN"] == "viewer" { viewing = queue.first { !$0.isVideo } }
         }
+    }
+
+    // MARK: Fin de planche
+
+    private var sheetBreak: some View {
+        let steps = undoStack.filter { $0.index >= sheetStart }
+        let sheet = steps.compactMap { s in lib.decisions[s.item.id].map { (item: s.item, decision: $0) } }
+        let out = sheet.filter { $0.decision == .delete }, later = steps.filter { lib.isLater($0.item) }.count
+        let bytes = out.reduce(Int64(0)) { $0 + $1.item.size }
+        let said = ["\(Fmt.count(sheet.count - out.count)) à garder", later > 0 ? "\(Fmt.count(later)) à revoir" : nil].compactMap { $0 }.joined(separator: ", ")
+        return TriEndScreen(bytes: out.isEmpty ? nil : bytes, title: out.isEmpty ? "Planche \(sheetNumber) terminée" : "à jeter sur la planche \(sheetNumber)",
+                            message: "\(said). Tu t'es trompé ? Touche une photo pour changer.", sheet: sheet, flip: flip) {
+            TriPrimaryButton(title: "Planche suivante") { withAnimation(.snappy) { sheetStart = index } }
+            TriSecondaryButton(title: "S'arrêter là", action: close)
+        }
+    }
+
+    /// Un favori se change dans le tri, pas d'un simple toucher
+    private func flip(_ it: MediaItem) {
+        guard let d = lib.decisions[it.id], d != .favorite else { return }
+        withAnimation(.snappy) { lib.decide(it, d == .delete ? .keep : .delete) }
     }
 
     // MARK: En-tête
@@ -179,7 +209,7 @@ struct SwipeSession: View {
             }
             if loaded && !finished {
                 GeometryReader { g in
-                    let part = secondsLeft.map { $0 / 60 } ?? Double(index) / Double(max(queue.count, 1))
+                    let part = secondsLeft.map { $0 / 60 } ?? Double(index - sheetStart) / Double(max(sheetEnd - sheetStart, 1))
                     Rule().overlay(alignment: .leading) { Rectangle().fill(TriTheme.text).frame(width: g.size.width * part, height: 4) }
                         .animation(.linear(duration: secondsLeft == nil ? 0.2 : 0.5), value: part)
                 }
@@ -235,7 +265,8 @@ struct SwipeSession: View {
                 BigSize(bytes: it.size, size: 60)
                 Spacer(minLength: 12)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(Fmt.count(index + 1)) sur \(Fmt.count(queue.count))")
+                    let left = min(index, sheetEnd - 1) - sheetStart + 1, size = sheetEnd - sheetStart
+                    Text(queue.count == size ? "\(left) sur \(size)" : "\(left) sur \(size) · planche \(Fmt.count(sheetNumber))")
                     Text(it.isVideo ? "\(Fmt.date(it.date)) · \(Fmt.duration(it.duration))" : Fmt.date(it.date))
                     if lib.binCount > 0 {
                         Text("\(Fmt.size(lib.binBytes)) à jeter").foregroundStyle(.triDanger).contentTransition(.numericText())
@@ -350,6 +381,7 @@ struct SwipeSession: View {
         if let a = step.album { note = "Retirée de l'album"; Task { await Albums.remove(step.item.asset, from: a) } }
         flyers.removeAll { $0.item.id == step.item.id }
         index = step.index
+        if index < sheetStart { sheetStart = max(0, sheetStart - Self.sheetSize) }
         offset = CGSize(width: 0, height: -700)
         withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) { offset = .zero }
     }

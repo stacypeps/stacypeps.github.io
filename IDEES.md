@@ -28,6 +28,10 @@ Règle retenue : Tri ne décide jamais à la place de l'utilisateur, il lui donn
 | Albums | Ranger pendant le tri, le dernier album utilisé est proposé directement |
 | Partage | L'original, avec ou sans le lieu |
 | À revoir | Glisser vers le bas : ni gardé ni jeté |
+| Planches de 24 | Le tri a une vraie fin toutes les 24 photos, chaque choix se corrige d'un toucher sur la planche |
+| Étoiles, légendes, mots-clés (iOS 27) | 4 ou 5 étoiles = protégée comme une favorite, les copies gardent tout |
+| Place iPhone / iCloud | Dites séparément dans la corbeille, jamais additionnées |
+| Reçu | Originaux, copies, gain réel, après une compression ou des Live Photos |
 
 ## Écartées
 - Photo limitée à 55 % de l'écran : la photo est le sujet, elle prend toute la place.
@@ -37,10 +41,13 @@ Règle retenue : Tri ne décide jamais à la place de l'utilisateur, il lui donn
 - Photo inclinée en permanence : seulement pendant le geste.
 - Nom de la ville dans les Moments : il faudrait envoyer la position à un service de cartes.
 - Séries de jours et récompenses : elles poussent à trier vite, pas bien.
+- Retirer d'office de la suppression les éléments « à revérifier » : ils ont été choisis un par un, l'alerte suffit.
+- État de synchronisation iCloud : iOS ne le donne pas aux apps, on n'affiche rien qu'on ne sait pas.
+- Analyse promise « pendant la nuit » : iOS ne garantit rien. L'analyse reprend où elle s'était arrêtée.
+- Alléger les photos 48 Mpx : trop de risque pour un petit gain.
 
 ## Pour plus tard
 - Widget « Ce jour-là », compression des photos, version anglaise.
 - Bilan mensuel et « rouleau silencieux ».
-- Analyse en arrière-plan pendant la charge.
 - Vidéos accidentelles : croiser la durée avec un écran noir ou l'absence de mouvement.
 - Annoncer « Original sur iCloud » quand le réseau manque.

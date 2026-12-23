@@ -169,19 +169,74 @@ struct TriEmpty: View {
     }
 }
 
+/// Avancement en grand : un « 0 ko » immobile pendant la première vidéo ferait croire à un blocage
+struct BigPercent: View {
+    let value: Double
+    @ScaledMetric(relativeTo: .largeTitle) private var scale = 1.0
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("\(Int(min(1, max(0, value)) * 100))").font(.big(128 * min(scale, 1.15))).contentTransition(.numericText())
+            Text("%").font(.big(48 * min(scale, 1.15)))
+        }
+        .lineLimit(1).minimumScaleFactor(0.5)
+        .animation(.snappy, value: Int(value * 100))
+        .accessibilityHidden(true)   // dit par la pellicule
+    }
+}
+
 /// Avancement : la pellicule se déroule sur sa piste, visible aussi dans la chambre noire
 struct TriProgress: View {
     let value: Double
+    /// Ce qui est traité : les vraies vues se développent avec l'avancement
+    var items: [MediaItem] = []
+    private var views: [MediaItem] {
+        let n = min(items.count, 6)
+        return (0..<n).map { items[$0 * items.count / n] }
+    }
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
-                Rectangle().fill(.triSurface2)
-                FilmBase().frame(width: min(g.size.width, max(26, g.size.width * value)))
+                if items.isEmpty {
+                    Rectangle().fill(.triSurface2)
+                    FilmBase().frame(width: min(g.size.width, max(26, g.size.width * value)))
+                } else {
+                    FilmBase()
+                    strip.opacity(0.22)
+                    strip.mask(alignment: .leading) { Rectangle().frame(width: g.size.width * min(1, max(0, value))) }
+                }
             }
         }
         .accessibilityElement()
         .accessibilityLabel("Avancement")
         .accessibilityValue("\(Int(value * 100)) %")
+    }
+    private var strip: some View {
+        HStack(spacing: 3) {
+            ForEach(views) { it in
+                Color.clear.overlay(AssetImage(asset: it.asset, target: CGSize(width: 360 / CGFloat(views.count), height: 120))).clipped()
+            }
+        }
+        .padding(.vertical, 13).padding(.horizontal, 3)
+    }
+}
+
+/// Reçu d'une opération : ce qui a été traité, ce que ça pèse, ce qu'on gagne vraiment
+struct Receipt: View {
+    let rows: [(name: String, value: String)]
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                Rule()
+                HStack(alignment: .firstTextBaseline) {
+                    Text(r.name).foregroundStyle(i == rows.count - 1 ? TriTheme.text : TriTheme.text2)
+                    Spacer(minLength: 12)
+                    Text(r.value).monospacedDigit()
+                }
+                .font(i == rows.count - 1 ? .subheadline.bold() : .subheadline).padding(.vertical, 9)
+                .accessibilityElement(children: .combine)
+            }
+            Rule()
+        }
     }
 }
 
@@ -217,6 +272,8 @@ struct TriEndScreen<Actions: View>: View {
     let title: String
     var message: String? = nil
     var sheet: [(item: MediaItem, decision: Decision)] = []
+    /// Toucher une photo de la planche change son choix
+    var flip: ((MediaItem) -> Void)? = nil
     @ViewBuilder let actions: Actions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawn = false
@@ -224,7 +281,7 @@ struct TriEndScreen<Actions: View>: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if let bytes { BigSize(bytes: bytes, size: 128) }
+                    if let bytes { BigSize(bytes: bytes, size: flip == nil ? 128 : 84) }
                     Text(title).font(.title2.bold())
                     if let message {
                         Text(message).font(.subheadline).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
@@ -232,7 +289,7 @@ struct TriEndScreen<Actions: View>: View {
                     if !sheet.isEmpty { contact.padding(.top, 12) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, TriTheme.margin).padding(.top, 40).padding(.bottom, 20)
+                .padding(.horizontal, TriTheme.margin).padding(.top, flip == nil ? 40 : 16).padding(.bottom, 20)
             }
             VStack(spacing: 10) { actions }.padding(.horizontal, TriTheme.margin).padding(.bottom, 12)
         }
@@ -241,16 +298,22 @@ struct TriEndScreen<Actions: View>: View {
         .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.9).delay(0.2)) { drawn = true } }
     }
     private var contact: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: min(4, max(2, sheet.count))), spacing: 3) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: flip == nil ? min(4, max(2, sheet.count)) : 5), spacing: 3) {
             ForEach(sheet.prefix(60), id: \.item.id) { e in
-                Color.clear.aspectRatio(1, contentMode: .fit)
+                let cell = Color.clear.aspectRatio(1, contentMode: .fit)
                     .overlay(AssetImage(asset: e.item.asset, target: sheet.count > 3 ? CGSize(width: 90, height: 90) : CGSize(width: 180, height: 180)))
                     .clipped().contentShape(Rectangle())   // une image large ne prend pas les touches de sa voisine
-                    .overlay { GreaseMark(kind: .init(e.decision), amount: drawn ? 1 : 0, width: 4).padding(9) }
+                    .overlay { GreaseMark(kind: .init(e.decision), amount: drawn ? 1 : 0, width: 4).padding(flip == nil ? 9 : 7) }
+                if let flip {
+                    Button { UIImpactFeedbackGenerator(style: .light).impactOccurred(); flip(e.item) } label: { cell }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(e.item.isVideo ? "Vidéo" : "Photo") du \(Fmt.date(e.item.date)), \(e.decision == .delete ? "à jeter" : e.decision == .keep ? "gardée" : "favorite")")
+                        .accessibilityHint(e.decision == .favorite ? "" : "Change le choix")
+                } else { cell }
             }
         }
         .padding(6).background(TriTheme.film)
-        .accessibilityElement()
+        .accessibilityElement(children: flip == nil ? .ignore : .contain)
         .accessibilityLabel("Planche de ton tri : \(sheet.filter { $0.decision == .delete }.count) à jeter, \(sheet.filter { $0.decision != .delete }.count) à garder")
     }
 }

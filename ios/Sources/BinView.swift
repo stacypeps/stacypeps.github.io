@@ -7,12 +7,14 @@ struct BinView: View {
     @State private var deleting = false
     @State private var freed: Int64?
     @State private var confirmRestore = false
+    /// Ce qui sera libéré sur l'iPhone, quand une partie n'est que sur iCloud
+    @State private var phone: Int64?
 
     var body: some View {
         NavigationStack {
             Group {
                 if let freed {
-                    SuccessView(bytes: freed) { dismiss() }
+                    SuccessView(bytes: freed, phone: phone) { dismiss() }
                 } else if lib.binItems.isEmpty {
                     TriEmpty(title: "Corbeille vide", text: "Swipe à gauche pour ajouter des photos ici. Rien n'est supprimé avant que tu confirmes.")
                 } else {
@@ -21,6 +23,11 @@ struct BinView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(TableBackground())
             .navigationTitle("Corbeille")
+            .task(id: lib.binCount) {
+                guard freed == nil, !deleting else { return }
+                let p = await Place.onPhone(lib.binItems)
+                if !Task.isCancelled { phone = p }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 TriClose { dismiss() }
@@ -39,9 +46,13 @@ struct BinView: View {
         return ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
-                    BigSize(bytes: lib.binBytes, size: 128).padding(.horizontal, 16)
-                    SafetyNet(items: items) { lib.decide($0, nil) }.padding(.horizontal, 16).padding(.top, 8)
-                    Text("Touche une photo pour la restaurer.").font(.footnote).foregroundStyle(.triText2).padding(.horizontal, 16).padding(.top, 8)
+                    BigSize(bytes: lib.binBytes, size: 128).padding(.horizontal, TriTheme.margin)
+                    if let phone {
+                        Text("Sur cet iPhone, environ \(Fmt.size(phone)). Le reste n'est que sur iCloud : c'est là que la place se libère.")
+                            .font(.subheadline).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true).padding(.horizontal, TriTheme.margin)
+                    }
+                    SafetyNet(items: items) { lib.decide($0, nil) }.padding(.horizontal, TriTheme.margin).padding(.top, 8)
+                    Text("Touche une photo pour la restaurer.").font(.footnote).foregroundStyle(.triText2).padding(.horizontal, TriTheme.margin).padding(.top, 8)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
                         ForEach(items) { it in
                             Button {

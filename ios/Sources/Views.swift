@@ -8,9 +8,17 @@ import AVKit
 struct TriApp: App {
     @State private var library = Library()
     @AppStorage("light") private var light = LightMode.table
+    init() {
+        // Si l'app a été coupée pendant une compression, son fichier de travail peut peser des Go
+        let fm = FileManager.default
+        for u in (try? fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil)) ?? [] { try? fm.removeItem(at: u) }
+    }
     var body: some Scene {
         WindowGroup {
             RootView()
+                #if DEBUG
+                .task { if Bench.mode != nil { await Bench.run(library) } }
+                #endif
                 .environment(library)
                 .foregroundStyle(TriTheme.text)
                 .preferredColorScheme(light.scheme)

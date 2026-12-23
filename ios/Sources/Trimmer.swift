@@ -37,7 +37,7 @@ struct FilmTrimmer: View {
                 .font(.footnote).foregroundStyle(.triText2)
         }
         .task {
-            guard frames.isEmpty, let a = try? await Compressor.load(item) else { return }
+            guard frames.isEmpty, let a = await Compressor.light(item) else { return }
             let gen = AVAssetImageGenerator(asset: a)
             gen.appliesPreferredTrackTransform = true
             gen.maximumSize = CGSize(width: 200, height: 200)

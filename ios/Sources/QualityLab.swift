@@ -15,18 +15,20 @@ struct QualitySample {
 
 extension Compressor {
     /// Encode jusqu'à 3 extraits de 2 s (début, milieu, fin) : une scène calme seule fausserait l'estimation.
-    static func sample(_ it: MediaItem, quality: CompressQuality, canceller: CompressCanceller) async throws -> QualitySample {
-        let source = try await load(it)
+    static func sample(_ it: MediaItem, quality: CompressQuality, canceller: CompressCanceller, fetching: (@Sendable (Double) -> Void)? = nil) async throws -> QualitySample {
+        work.begin()
+        defer { work.end() }
+        let source = try await load(it, canceller: canceller, progress: fetching)
         let total = try await source.load(.duration).seconds
         let length = min(2, total)
         let starts: [Double] = total > 12 ? [0.15, 0.5, 0.85].map { $0 * (total - length) } : [(total - length) / 2]
-        let preset = await preset(for: source, quality: quality)
+        let rate = Double(it.size) * 8 / max(it.duration, 0.1)
         var bytes: Int64 = 0, seconds = 0.0
         var kept: (url: URL, start: Double)?
         defer { if let kept { try? FileManager.default.removeItem(at: kept.url) } }
         for (i, s) in starts.enumerated() {
             let range = CMTimeRange(start: CMTime(seconds: s, preferredTimescale: 600), duration: CMTime(seconds: length, preferredTimescale: 600))
-            let url = try await export(source, preset: preset, range: range, canceller: canceller) { _ in }
+            let url = try await encode(source, rate: rate, quality: quality, range: range, canceller: canceller) { _ in }
             bytes += fileSize(url); seconds += length
             if i == starts.count / 2 { kept = (url, s) } else { try? FileManager.default.removeItem(at: url) }
         }
