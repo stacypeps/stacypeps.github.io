@@ -55,6 +55,8 @@ Elle s'ajoute à la mesure de netteté et à l'IA d'Apple, elle ne les remplace 
 Les anciens grésillaient : « jeter » était du souffle brut (38 % de l'énergie au-dessus de 3 kHz), « garder » claquait au départ. Vu avec ChatGPT : un objet qu'on touche, pas un bip. Une photo cartonnée qu'on pose, un carton qu'on écarte, deux coups de crayon.
 Pris : 5 variantes par geste, pas de notes qui montent. Refusé : le souffle qu'il proposait encore dans « jeter ». Tout est calculé par `marque/sons_app.py`, qui sait aussi faire « bois » et « bulle ».
 
+Pas validés : l'utilisateur les trouve mauvais. Gemini a écouté à l'aveugle 4 familles fabriquées par calcul (carte 6,5/10, goutte 6, billes 5, clavier 3,5) : « trop synthèse, il manque la vraie matière ». Sur TikTok, ce qui marche est toujours un vrai enregistrement (clavier, petits objets qui claquent, cire). Suite : partir de vrais enregistrements libres de droits, 3 à 5 prises par geste, et faire choisir à l'oreille avant de les mettre dans l'app.
+
 ## Écartées
 - Marge de 84 pt en bas des listes : le contenu coupé par la barre, c'est le défilement normal ; tout est visible en bas de page.
 - Gros chiffre en page d'accueil : une statistique ne donne pas envie de commencer. Il est dans l'onglet Place.
