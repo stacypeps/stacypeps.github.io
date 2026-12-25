@@ -155,7 +155,7 @@ struct SpaceTab: View {
                     .accessibilityHint("Choisis combien de place il te faut, Tri te propose un plan")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20, alignment: .topLeading), count: typeSize.isAccessibilitySize ? 1 : 2), alignment: .leading, spacing: 0) {
                     mode("Express", "Par groupes entiers", express)
-                    mode("Studio vidéo", h.compressGain > 0 ? "Jusqu'à \(Fmt.size(h.compressGain)) à gagner" : "Coupe et compresse", studio)
+                    mode("Studio vidéo", h.compressGain > 0 ? "Environ \(Fmt.size(h.compressGain)) à gagner" : "Coupe et compresse", studio)
                 }
             }
             if lib.status == .limited { LimitedBanner() }

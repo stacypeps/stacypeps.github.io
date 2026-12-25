@@ -147,7 +147,10 @@ struct SwipeSession: View {
                 loupe = nil
             }
         }
-        .sheet(isPresented: $showBin) { BinView() }
+        .sheet(isPresented: $showBin, onDismiss: {
+            // Corbeille vidée en fin de pile : on enchaîne, sans repasser par une planche vide
+            if let deck, finished, lib.binCount == 0, let next = deck.next { deck.go(next) }
+        }) { BinView() }
         .sheet(item: $filing) { it in AlbumPicker { file(it, in: $0) }.presentationDetents([.medium, .large]) }
         .sharing($sharing)
         .alert("Photo non rangée", isPresented: $filingFailed) { Button("OK") {} } message: { Text("iOS a refusé. Vérifie que Tri a l'accès complet à tes photos.") }
