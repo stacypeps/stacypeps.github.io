@@ -7,17 +7,19 @@ enum TriTheme {
     private static func light(_ day: UInt32, _ night: UInt32) -> Color {
         Color(UIColor { UIColor(Color(hex: $0.userInterfaceStyle == .dark ? night : day)) })
     }
-    static let background = light(0xDDE3E7, 0x160504)
-    static let tableLight = light(0xFAFCFD, 0x35100B)
-    static let surface2 = light(0xCBD3D9, 0x431811)
+    static let background = light(0xE7E8E6, 0x160504)
+    static let tableLight = light(0xFFFFFF, 0x35100B)
+    static let surface2 = light(0xD3D5D3, 0x431811)
     static let text = light(0x111316, 0xFFD2C7)
-    static let text2 = light(0x4C555D, 0xD79A8C)
+    static let text2 = light(0x50534F, 0xD79A8C)
     /// Pellicule
     static let film = light(0x111316, 0x050101)
     // Trois couleurs, trois actions : garder, jeter, favori
     static let accent = light(0x1F3FE0, 0x8FA2FF)
     static let danger = light(0xD8330F, 0xFF6A48)
     static let star = Color(hex: 0xF5B800)
+    /// Aplats des boutons de choix : les mêmes jour et nuit, la lampe change l'ambiance, pas le langage
+    static let deleteFill = Color(hex: 0xD8330F), keepFill = Color(hex: 0x1F3FE0)
     static let onColor = light(0xFFFFFF, 0x160504)
 
     static let margin: CGFloat = 20
@@ -300,10 +302,10 @@ struct TriEndScreen<Actions: View>: View {
         .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.6).delay(0.1)) { drawn = true } }
     }
     private var contact: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: flip == nil ? min(4, max(2, sheet.count)) : 5), spacing: 3) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: flip == nil ? min(4, max(2, sheet.count)) : min(5, sheet.count)), spacing: 3) {
             ForEach(sheet.prefix(60), id: \.item.id) { e in
                 let cell = Color.clear.aspectRatio(1, contentMode: .fit)
-                    .overlay(AssetImage(asset: e.item.asset, target: sheet.count > 3 ? CGSize(width: 90, height: 90) : CGSize(width: 180, height: 180)))
+                    .overlay(AssetImage(asset: e.item.asset, target: sheet.count > 4 ? CGSize(width: 90, height: 90) : CGSize(width: 180, height: 180)))
                     .clipped().contentShape(Rectangle())   // une image large ne prend pas les touches de sa voisine
                     .overlay { GreaseMark(kind: .init(e.decision), amount: drawn ? 1 : 0, width: flip == nil ? 4 : 3.5).padding(flip == nil ? 9 : 14) }
                 if let flip {
@@ -315,6 +317,7 @@ struct TriEndScreen<Actions: View>: View {
             }
         }
         .padding(6).background(TriTheme.film)
+        .frame(maxWidth: flip == nil || sheet.count > 3 ? .infinity : 130 * CGFloat(sheet.count))   // pas de film vide
         .accessibilityElement(children: flip == nil ? .ignore : .contain)
         .accessibilityLabel("Planche de ton tri : \(sheet.filter { $0.decision == .delete }.count) à jeter, \(sheet.filter { $0.decision != .delete }.count) à garder")
     }

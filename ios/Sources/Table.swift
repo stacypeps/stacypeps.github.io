@@ -21,11 +21,18 @@ struct FilmShape: Shape {
     var hole = CGSize(width: 6, height: 7)
     var pitch: CGFloat = 13
     var margin: CGFloat = 4
+    /// Coup de pince au bord du film : la vue est condamnée
+    var notched = false
     func path(in r: CGRect) -> Path {
         var p = Path(r)
+        let cut = notched ? CGRect(x: r.minX + r.width * 0.74 - 17, y: r.minY, width: 34, height: 16) : .null
+        if notched {
+            p.move(to: CGPoint(x: cut.minX, y: cut.minY)); p.addLine(to: CGPoint(x: cut.maxX, y: cut.minY))
+            p.addLine(to: CGPoint(x: cut.midX, y: cut.maxY)); p.closeSubpath()
+        }
         var x = r.minX + (pitch - hole.width) / 2
         while x + hole.width <= r.maxX {
-            for y in [r.minY + margin, r.maxY - margin - hole.height] {
+            for y in [r.minY + margin, r.maxY - margin - hole.height] where !cut.intersects(CGRect(x: x, y: y, width: hole.width, height: hole.height)) {
                 p.addRoundedRect(in: CGRect(origin: CGPoint(x: x, y: y), size: hole), cornerSize: CGSize(width: 1.5, height: 1.5))
             }
             x += pitch
@@ -34,10 +41,11 @@ struct FilmShape: Shape {
     }
 }
 struct FilmBase: View {
+    var shape = FilmShape()
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         // Dans la chambre noire, la lampe rouge passe par les perforations : sinon, noir sur noir
-        FilmShape().fill(TriTheme.film, style: FillStyle(eoFill: true))
+        shape.fill(TriTheme.film, style: FillStyle(eoFill: true))
             .background { if scheme == .dark { Color(red: 0.52, green: 0.13, blue: 0.1).padding(1) } }
     }
 }
@@ -67,6 +75,47 @@ struct FilmStrip: View {
         }
         .padding(.vertical, Self.edge).padding(.horizontal, 6)
         .background(FilmBase())
+    }
+}
+
+/// La pile en cours : à chaque choix la vue reçoit sa marque et le film avance d'un cran, comme dans un appareil photo
+struct ReelStrip: View {
+    @Environment(Library.self) private var lib
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let items: [MediaItem]
+    let index: Int
+    private static let frame = CGSize(width: 38, height: 42), gap: CGFloat = 2
+
+    var body: some View {
+        let pitch = Self.frame.width + Self.gap, length = pitch * CGFloat(items.count) + 6
+        GeometryReader { g in
+            HStack(spacing: Self.gap) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { i, it in view(it, at: i) }
+            }
+            .padding(.vertical, 8).padding(.horizontal, 4)
+            .background(FilmBase(shape: FilmShape(hole: .init(width: 4, height: 4), pitch: 9, margin: 2)))
+            .offset(x: max(min(0, g.size.width - length), min(0, g.size.width / 2 - pitch * (CGFloat(index) + 0.5))))
+            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.78), value: index)
+        }
+        .frame(height: Self.frame.height + 16)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)   // « 3 sur 20 » le dit déjà
+    }
+
+    private func view(_ it: MediaItem, at i: Int) -> some View {
+        AssetImage(asset: it.asset, target: CGSize(width: 90, height: 90), placeholder: Color(white: 0.2), spinner: false)
+            .overlay { if i < index { Color.black.opacity(0.4) } }
+            .overlay {
+                if i < index, let kind = lib.decisions[it.id].map(GreaseMark.Kind.init) ?? (lib.isLater(it) ? .question : nil) {
+                    GreaseMark(kind: kind, width: 2.6, color: Self.ink(kind)).frame(width: 20, height: 20)
+                }
+            }
+            .overlay { if i == index { Rectangle().strokeBorder(.white, lineWidth: 2.5) } }
+            .frame(width: Self.frame.width, height: Self.frame.height)
+    }
+    /// Sur le film noir, les encres du jour seraient trop sombres
+    private static func ink(_ k: GreaseMark.Kind) -> Color {
+        switch k { case .circle: Color(hex: 0x8FA2FF); case .star, .question: TriTheme.star; default: Color(hex: 0xFF6A48) }
     }
 }
 

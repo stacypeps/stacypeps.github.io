@@ -8,7 +8,7 @@ enum TriTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// Trois mots posés au bord de la table, celui du moment est souligné
+/// Trois mots posés au bord de la table, plus discrets que les choix du tri
 struct TriTabBar: View {
     @Binding var tab: TriTab
     var body: some View {
@@ -16,16 +16,17 @@ struct TriTabBar: View {
             ForEach(TriTab.allCases) { t in
                 let on = t == tab
                 Button { if !on { UISelectionFeedbackGenerator().selectionChanged(); tab = t } } label: {
-                    Text(t.rawValue).font(.big(24)).foregroundStyle(on ? TriTheme.text : TriTheme.text2)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .overlay(alignment: .top) { Rectangle().fill(on ? TriTheme.text : .clear).frame(height: 4) }
+                    Text(t.rawValue).font(.subheadline.weight(on ? .bold : .medium)).foregroundStyle(on ? TriTheme.text : TriTheme.text2)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .overlay(alignment: .bottom) { if on { Rectangle().fill(TriTheme.text).frame(width: 22, height: 3).offset(y: -4) } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .overlay(alignment: .top) { Rule() }
+        .background { TriTheme.surface2.opacity(0.55).ignoresSafeArea(edges: .bottom) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Onglets")
     }
@@ -139,10 +140,11 @@ struct SpaceTab: View {
     var body: some View {
         let h = lib.home
         VStack(alignment: .leading, spacing: 26) {
+            HeavyStrip { open(.heaviest) }
             VStack(alignment: .leading, spacing: 4) {
-                BigSize(bytes: h.potential > 0 ? h.potential : h.photoBytes + h.videoBytes, size: 120).padding(.bottom, -4)
-                Text(h.potential > 0 ? "à examiner, sur \(Fmt.size(h.photoBytes + h.videoBytes)) de galerie" : "de photos et de vidéos").font(.title3.weight(.semibold))
-                Text("\(Fmt.items(h.photoCount, "photo", "photos")), \(Fmt.items(h.videoCount, "vidéo", "vidéos")). Rien n'est supprimé sans toi.")
+                BigSize(bytes: h.potential > 0 ? h.potential : h.photoBytes + h.videoBytes, size: 88)
+                Text(h.potential > 0 ? "à examiner" : "de photos et de vidéos").font(.title3.weight(.semibold))
+                Text("Sur \(Fmt.size(h.photoBytes + h.videoBytes)). Rien n'est supprimé sans toi.")
                     .font(.footnote).foregroundStyle(.triText2)
                 if let p = lib.analysisProgress {
                     Text("Recherche des photos similaires et floues, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2)
@@ -159,7 +161,6 @@ struct SpaceTab: View {
                 }
             }
             if lib.status == .limited { LimitedBanner() }
-            HeavyStrip { open(.heaviest) }
             // Ce qui rapporte le plus d'abord ; les très larges, qui contiennent tout, à la fin
             let wide: Set<Category> = [.old, .all]
             let list = Category.allCases.filter { $0 != .heaviest && $0 != .later && h.tiles[$0] != nil }

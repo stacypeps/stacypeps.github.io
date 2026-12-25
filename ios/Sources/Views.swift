@@ -63,6 +63,7 @@ struct AssetImage: View {
     var target: CGSize
     var fill = true
     var placeholder = TriTheme.surface2
+    var spinner = true
     @State private var image: UIImage?
     @State private var requestID: PHImageRequestID?
     private var key: NSString { "\(asset.localIdentifier)|\(Int(target.width))x\(Int(target.height))|\(fill)" as NSString }
@@ -74,7 +75,7 @@ struct AssetImage: View {
                 Group {
                     if let image {
                         Image(uiImage: image).resizable().aspectRatio(contentMode: fill ? .fill : .fit)
-                    } else {
+                    } else if spinner {
                         ProgressView()
                     }
                 }

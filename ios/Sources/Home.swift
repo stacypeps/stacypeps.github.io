@@ -187,7 +187,7 @@ struct HeavyStrip: View {
         if let t = lib.home.tiles[.heaviest], !t.covers.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Button(action: open) { FilmStrip(items: t.covers, height: 168, weighted: true) }
+                    Button(action: open) { FilmStrip(items: t.covers, height: 210, weighted: true) }
                         .buttonStyle(.plain)
                 }
                 .scrollClipDisabled()
@@ -197,7 +197,7 @@ struct HeavyStrip: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityLabel("Trier les plus lourds, \(Fmt.items(t.count))")
                 .accessibilityAction(.default, open)
-                Text("Plus c'est large, plus c'est lourd. Touche pour trier.").font(.footnote).foregroundStyle(.triText2)
+                Text("Tes fichiers les plus lourds. Touche pour les trier.").font(.footnote).foregroundStyle(.triText2)
             }
         }
     }
@@ -251,7 +251,7 @@ struct StripRow: View {
     }
 }
 
-/// Moments : des diapositives sous cadre blanc
+/// Moments : une grande image par sortie, posée à même la table
 struct MomentsRow: View {
     @Environment(Library.self) private var lib
     let open: (Moment) -> Void
@@ -261,7 +261,7 @@ struct MomentsRow: View {
             VStack(alignment: .leading, spacing: 12) {
                 TriSectionHeader(title: "Sorties et voyages", subtitle: "À revoir, et à trier d'un coup.")
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 12) {
+                    LazyHStack(alignment: .top, spacing: 24) {
                         ForEach(list) { e in
                             Button { open(e.moment) } label: { slide(e.moment.items[e.moment.items.count / 2], e.moment.title, "\(Fmt.count(e.count)) · \(Fmt.size(e.bytes))") }
                             .buttonStyle(PressStyle())
@@ -275,13 +275,12 @@ struct MomentsRow: View {
     }
     private func slide(_ it: MediaItem, _ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            AssetImage(asset: it.asset, target: CGSize(width: 160, height: 112)).frame(width: 160, height: 112)
-            Text(title).font(.subheadline.weight(.semibold)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
+            AssetImage(asset: it.asset, target: CGSize(width: 210, height: 150)).frame(width: 210, height: 150)
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
             Text(detail).font(.edge).foregroundStyle(.triText2)
         }
         .foregroundStyle(TriTheme.text)
-        .frame(width: 160).padding(14)
-        .background(TriTheme.tableLight).overlay(Rectangle().strokeBorder(TriTheme.text.opacity(0.18)))
+        .frame(width: 210)
     }
 }
 

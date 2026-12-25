@@ -45,6 +45,10 @@ Cleanup, puis avis de ChatGPT : l'app s'ouvre sur le tri, plus sur un chiffre. T
 - `Library.partial` : vrai tant que seule la première poignée de photos est chargée. Tout ce qui compte ou totalise attend `!partial`.
 - `publication/` : fiche App Store et politique de confidentialité, pas encore en ligne.
 
+**Design revu le 25 décembre** (critique ChatGPT : 8 puis 8,9/10, « ne refais plus de refonte, polis ») : bande de 20 vues qui avance d'un cran à
+chaque choix (`ReelStrip`), trois blocs de couleur identiques jour et nuit (`deleteFill`, `keepFill`), coup de pince dans le film quand on peut
+lâcher (`FilmShape.notched`), onglets discrets, fond neutre, Place ouverte par les plus gros fichiers, Souvenirs sans cadre.
+
 **3.0 vérifiée au simulateur** : premier lancement, pile de 20 complète, annulation, planche corrigée, corbeille et vraie suppression, pile
 suivante, objectif, express, studio, Live Photos, nuit, très grand texte. **Pas encore** : vrai iPhone (vitesse, sons, vibrations), petit
 écran (17e), « Ce jour-là » avec de vraies années.

@@ -99,7 +99,7 @@ struct SwipeSession: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .gesture(drag)   // sur la pile, qui ne bouge pas avec la photo
-                .padding(.horizontal, 14).padding(.vertical, deck == nil ? 10 : 6)
+                .padding(.horizontal, 4).padding(.vertical, 10)
                 if let shown = current ?? flyers.last?.item { caption(shown) }
                 buttons
             }
@@ -261,12 +261,16 @@ struct SwipeSession: View {
                 menu
             } }
             if loaded && !finished {
-                GeometryReader { g in
-                    let part = secondsLeft.map { $0 / 60 } ?? Double(index - sheetStart) / Double(max(sheetEnd - sheetStart, 1))
-                    Rule().overlay(alignment: .leading) { Rectangle().fill(TriTheme.text).frame(width: g.size.width * part, height: 4) }
-                        .animation(.linear(duration: secondsLeft == nil ? 0.2 : 0.5), value: part)
+                if let left = secondsLeft {
+                    GeometryReader { g in
+                        Rule().overlay(alignment: .leading) { Rectangle().fill(TriTheme.text).frame(width: g.size.width * left / 60, height: 4) }
+                            .animation(.linear(duration: 0.5), value: left)
+                    }
+                    .frame(height: 4).accessibilityHidden(true)
+                } else if sheetEnd <= queue.count {
+                    ReelStrip(items: Array(queue[sheetStart..<sheetEnd]), index: index - sheetStart)
+                        .padding(.horizontal, deck == nil ? -16 : -TriTheme.margin)
                 }
-                .frame(height: 4).accessibilityHidden(true)
             }
         }
         .padding(.horizontal, deck == nil ? 16 : TriTheme.margin).padding(.top, 6)
@@ -357,7 +361,12 @@ struct SwipeSession: View {
                     let line = note ?? (it.id == found ? "Retrouvée : \(Self.age(it.date))" : lib.reason(for: it))
                     Text(line ?? " ").font(.subheadline.weight(.semibold)).lineLimit(2).accessibilityHidden(line == nil)
                 }
-                if deck != nil { Spacer(minLength: 0); menu.padding(.trailing, -12) }
+                Spacer(minLength: 0)
+                HStack(spacing: 0) {
+                    CircleIcon(symbol: "arrow.uturn.backward", label: "Annuler le dernier choix") { undo() }.disabled(undoStack.isEmpty).opacity(undoStack.isEmpty ? 0.3 : 1)
+                    if deck != nil { menu }
+                }
+                .padding(.trailing, -12)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)   // la photo reste visible en très grand texte
@@ -375,15 +384,12 @@ struct SwipeSession: View {
                 }
                 .buttonStyle(PressStyle())
             }
-            Rule().padding(.top, deck == nil ? 10 : 2)
-            HStack(spacing: 0) {
-                PencilButton(kind: .cross, title: "Jeter", label: "Mettre dans la corbeille de Tri", height: deck == nil ? 84 : 64) { decide(.delete) }
-                CircleIcon(symbol: "arrow.uturn.backward", label: "Annuler le dernier choix") { undo() }.disabled(undoStack.isEmpty).opacity(undoStack.isEmpty ? 0.3 : 1)
-                Button { decide(.favorite) } label: { GreaseMark(kind: .star, width: 3.5).frame(width: 26, height: 26).frame(width: 52, height: 52).contentShape(Rectangle()) }
-                    .buttonStyle(PressStyle()).accessibilityLabel("Garder en favori")
-                PencilButton(kind: .circle, title: "Garder", label: "Garder", height: deck == nil ? 84 : 64) { decide(.keep) }
+            HStack(spacing: 4) {
+                PencilButton(kind: .cross, title: "Jeter", label: "Mettre dans la corbeille de Tri", color: TriTheme.deleteFill) { decide(.delete) }
+                PencilButton(kind: .star, title: nil, label: "Garder en favori", color: TriTheme.star) { decide(.favorite) }.frame(width: 64)
+                PencilButton(kind: .circle, title: "Garder", label: "Garder", color: TriTheme.keepFill) { decide(.keep) }
             }
-            .padding(.bottom, 4)
+            .padding(.horizontal, TriTheme.margin).padding(.top, 6).padding(.bottom, 12)
         }
     }
 
@@ -465,15 +471,17 @@ struct SwipeSession: View {
 }
 
 /// Grand bouton : la marque au crayon gras et son nom
+/// Un choix, une couleur : le bloc entier se touche
 struct PencilButton: View {
-    let kind: GreaseMark.Kind; let title: String; let label: String; var height: CGFloat = 84; let action: () -> Void
+    let kind: GreaseMark.Kind; let title: String?; let label: String; let color: Color; let action: () -> Void
     var body: some View {
+        let ink = kind == .star ? Color(hex: 0x111316) : .white
         Button(action: action) {
-            HStack(spacing: 12) {
-                GreaseMark(kind: kind, width: 5).frame(width: 32, height: 32)
-                Text(title).font(.big(30)).foregroundStyle(TriTheme.text)
+            HStack(spacing: 10) {
+                GreaseMark(kind: kind, width: 4, color: ink).frame(width: 26, height: 26)
+                if let title { Text(title).font(.big(27)).foregroundStyle(ink) }
             }
-            .frame(maxWidth: .infinity, minHeight: height).contentShape(Rectangle())
+            .frame(maxWidth: .infinity, minHeight: 58).background(color).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(label)
@@ -509,7 +517,7 @@ struct CardView: View {
                 if let loupe { Loupe(asset: item.asset, photo: p, at: CGPoint(x: loupe.x - (g.size.width - p.width) / 2, y: loupe.y - (g.size.height - p.height) / 2)) }
             }
             .padding(.vertical, Self.edge).padding(.horizontal, Self.side)
-            .background(FilmBase())
+            .background(FilmBase(shape: FilmShape(notched: mark.width < -110)))
             .frame(width: g.size.width, height: g.size.height)
         }
     }
