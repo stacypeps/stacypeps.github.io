@@ -20,6 +20,7 @@
 		4F244573AD98F542F23D620E /* Tabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC06A736762DA0FA3349E255 /* Tabs.swift */; };
 		540F8795F6661E6FBA9BB7A2 /* Compare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B19E6A3F4A55E5DE0341FE3 /* Compare.swift */; };
 		54991E29C5481B4569A7FEE4 /* Months.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68559C912BCB73A3CAAFC4E5 /* Months.swift */; };
+		660F42D139D1811A717BEBC2 /* PhotoAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC6FB3A473A06D1C89BF226D /* PhotoAI.swift */; };
 		6BEF08312719264CDF1A57AD /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44A366949DB853D91F322642 /* Habits.swift */; };
 		6DE2947103F7747BF646A7DD /* Plan.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEB75CD9295B7F43A463C6B9 /* Plan.swift */; };
 		7246BFF31303AA56B824E241 /* Stills.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77886C39150D5FA74EFC2C46 /* Stills.swift */; };
@@ -45,6 +46,7 @@
 		E7E7D98AED5B7DA76CF8D496 /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3369FA5BF3B6E05189FD85A0 /* Shortcuts.swift */; };
 		EC1CD7B3FD356789BF5E2092 /* GrantTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83B8D9C93C1F9A3E04AC926E /* GrantTests.swift */; };
 		EC1F3A8AB591BA0C3B1FF6B7 /* jeter.wav in Resources */ = {isa = PBXBuildFile; fileRef = 792798087B6707C6581A3F93 /* jeter.wav */; };
+		F140FC4D4E5D40E6DC3F3584 /* Bazarde.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = E79254E6F2208C8F2972C98F /* Bazarde.mlpackage */; };
 		FC0B125EEBFDA31E1C15948C /* Express.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD2B284BCA389C6F22D675F /* Express.swift */; };
 /* End PBXBuildFile section */
 
@@ -98,8 +100,10 @@
 		E5302CFE47EF8D56A32ADD3F /* Care.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Care.swift; sourceTree = "<group>"; };
 		E5C61107E04C532FD6EE8319 /* garder.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = garder.wav; sourceTree = "<group>"; };
 		E655E6F4E4B2C546FD4EED0B /* Moments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Moments.swift; sourceTree = "<group>"; };
+		E79254E6F2208C8F2972C98F /* Bazarde.mlpackage */ = {isa = PBXFileReference; path = Bazarde.mlpackage; sourceTree = "<group>"; };
 		EA84358B0CE15FCABEE5B2C2 /* GestesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestesTests.swift; sourceTree = "<group>"; };
 		EC06A736762DA0FA3349E255 /* Tabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tabs.swift; sourceTree = "<group>"; };
+		EC6FB3A473A06D1C89BF226D /* PhotoAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAI.swift; sourceTree = "<group>"; };
 		F7286FEC8FB5222788449E5B /* Faces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Faces.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -133,6 +137,7 @@
 				02BC9B5243D37401817E6604 /* Library.swift */,
 				E655E6F4E4B2C546FD4EED0B /* Moments.swift */,
 				68559C912BCB73A3CAAFC4E5 /* Months.swift */,
+				EC6FB3A473A06D1C89BF226D /* PhotoAI.swift */,
 				25C1E9E12FD527D40D439370 /* Piles.swift */,
 				AEB75CD9295B7F43A463C6B9 /* Plan.swift */,
 				49BB1D8F11F48AEA85DA3FD8 /* QualityLab.swift */,
@@ -167,6 +172,7 @@
 			isa = PBXGroup;
 			children = (
 				0C00D0AA6191AA3F310547C7 /* Assets.xcassets */,
+				E79254E6F2208C8F2972C98F /* Bazarde.mlpackage */,
 				2CB7972212CE0D08B4BDF0A9 /* favori.wav */,
 				E5C61107E04C532FD6EE8319 /* garder.wav */,
 				792798087B6707C6581A3F93 /* jeter.wav */,
@@ -281,6 +287,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				16DFC33BEB59AFEBED61EEFB /* Albums.swift in Sources */,
+				F140FC4D4E5D40E6DC3F3584 /* Bazarde.mlpackage in Sources */,
 				0BD4D4CD7292A5B4C41D52C1 /* Bench.swift in Sources */,
 				C5F9152956C386BF1FFD906F /* BinView.swift in Sources */,
 				410A5CADD58D62592F7636A5 /* Care.swift in Sources */,
@@ -294,6 +301,7 @@
 				017F4BFC868CE7203C109BB9 /* Library.swift in Sources */,
 				C6A558953F0A63579F50F7ED /* Moments.swift in Sources */,
 				54991E29C5481B4569A7FEE4 /* Months.swift in Sources */,
+				660F42D139D1811A717BEBC2 /* PhotoAI.swift in Sources */,
 				3CC3648BBD6725ABD02DEFD3 /* Piles.swift in Sources */,
 				6DE2947103F7747BF646A7DD /* Plan.swift in Sources */,
 				B5FAE6F0E64C67CB8A6B66B3 /* QualityLab.swift in Sources */,

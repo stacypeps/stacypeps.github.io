@@ -1,0 +1,33 @@
+# L'IA de Bazarde
+
+Une petite IA rangée dans l'app. Elle regarde une photo et dit deux choses : ce qu'elle montre (photo normale, ticket, document, capture d'écran, photo d'un écran) et si elle est ratée (nette, floue, doigt devant l'objectif, noire). Rien ne sort du téléphone. Elle propose, la personne décide.
+
+## Fichiers
+- iPhone : `ios/Resources/Bazarde.mlpackage` (4,2 Mo), utilisé par `ios/Sources/PhotoAI.swift`.
+- Android : `android/bazarde.onnx` (8,1 Mo), à lire avec ONNX Runtime. Pas encore d'app Android, seule l'IA est prête.
+- `entrainement/` : le code, dans l'ordre `prof.py` (trie les photos), `liste.py`, `donnees.py`, `entraine.py`, `bilan.py`, `exporte.py`. `petite.pt` : les poids, pour reprendre l'entraînement.
+
+## S'en servir (iPhone et Android, même règle)
+1. Photo entière étirée en 256 × 256, couleurs RVB de 0 à 255 (ONNX : `1×3×256×256`, nombres à virgule).
+2. Sortie : 9 notes. `normale, ticket, document, capture, ecran` puis `nette, floue, doigt, noire`.
+3. Ratée si floue + doigt + noire dépasse 0,9. Sinon papier si ticket + document + capture + ecran dépasse 0,9. Le nom est la note la plus haute de la famille.
+
+## La base de photos
+17 132 photos libres de droits, aucune photo d'utilisateur ni de l'auteur de l'app : 13 409 pour apprendre, 1 220 pour régler, 2 503 pour l'examen.
+- Open Images (CC BY 2.0) : auteurs et liens dans `credits.csv`.
+- CORD v2, tickets de caisse (CC BY 4.0, Clova AI).
+- Étiquettes gardées seulement quand l'humain et une grande IA (SigLIP 2, Apache 2.0) sont d'accord.
+- Les flous, les doigts et les photos noires sont fabriqués à partir de ces photos.
+
+Départ : MobileNetV3 déjà entraîné sur ImageNet (Apache 2.0), puis 12 passages sur notre base et 5 avec des cas plus durs.
+
+## Résultats sur 2 503 photos jamais vues
+- Papiers et écrans trouvés : 88 %. Photos normales prises pour un papier : 0,3 %.
+- Flou fabriqué trouvé : 93 %, doigt et photo noire : 99 %. Photos nettes accusées : 0,2 %.
+- Second essai, 62 autres images abîmées autrement : fort bougé et nuit floue sont mieux vus qu'avec la mesure seule, le flou léger reste mieux vu par la mesure. L'app garde donc les deux.
+
+## Limites
+- Les ratés de l'examen sont fabriqués comme ceux de l'entraînement : sur de vrais ratés, le score sera plus bas.
+- Un doigt dessiné autrement a été vu comme « flou », pas comme « doigt ».
+- L'examen a servi deux fois (avant et après les cas durs) : chiffres un peu optimistes.
+- Pas encore essayée sur une vraie galerie.

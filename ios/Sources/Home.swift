@@ -367,7 +367,7 @@ struct SettingsView: View {
                     if !known.isEmpty { Button("Oublier mes habitudes", role: .destructive) { lib.forgetHabits() }.foregroundStyle(.triDanger) }
                 }
                 Section("Confidentialité") {
-                    Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. Quand une photo semble floue, l'IA d'Apple installée dans ton iPhone, s'il en a une, la regarde une deuxième fois, sans internet. Bazarde garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions) dans son propre espace.")
+                    Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. Une petite IA rangée dans l'app repère les photos ratées, les tickets et les documents. Quand une photo semble floue, l'IA d'Apple installée dans ton iPhone, s'il en a une, la regarde une deuxième fois, sans internet. Bazarde garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions) dans son propre espace.")
                         .font(.footnote).foregroundStyle(.triText2)
                 }
                 Section("Bon à savoir") {

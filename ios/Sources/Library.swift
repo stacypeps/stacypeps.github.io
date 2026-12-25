@@ -587,7 +587,7 @@ final class Library {
         for it in items where !it.isVideo {
             guard let r = analysisCache[it.id] else { continue }
             if r.isBlurry { b.insert(it.id) }
-            if r.utility && !it.isScreenshot { u.insert(it.id) }
+            if r.isPaper && !it.isScreenshot { u.insert(it.id) }
             // Une copie faite par Tri ressemble forcément à son original : ne jamais proposer de la jeter
             if r.similarToPrevious && !duplicateExtras.contains(it.id) && !burstExtras.contains(it.id) && !compressedIds.contains(it.id) { s.insert(it.id) }
         }
@@ -621,7 +621,7 @@ final class Library {
             guard !Task.isCancelled, var results = await self?.analysisCache else { return }
             var prints = Prints.load()
             prints.keepOnly(Set(ids))   // les photos supprimées n'ont plus d'empreinte
-            let todo = photos.indices.reversed().filter { results[photos[$0].id]?.soft == nil || !prints.has(photos[$0].id) }
+            let todo = photos.indices.reversed().filter { results[photos[$0].id]?.isUpToDate != true || !prints.has(photos[$0].id) }
             if !todo.isEmpty { await MainActor.run { self?.analysisProgress = 0 } }
             var unsaved = 0
             for start in stride(from: 0, to: todo.count, by: 64) {
@@ -636,7 +636,7 @@ final class Library {
                     if let v = a.print?.floats { prints.set(photos[i].id, v) }
                     let old = results[photos[i].id]
                     results[photos[i].id] = AnalysisResult(lum: a.lum, quality: a.quality, utility: a.utility, similarToPrevious: old?.similarToPrevious ?? false, soft: a.soft,
-                                                           aiBlurry: old?.soft == a.soft ? old?.aiBlurry : nil)
+                                                           aiBlurry: old?.soft == a.soft ? old?.aiBlurry : nil, kind: a.kind, seen: PhotoAI.version)
                 }
                 // Chaque photo se compare à la précédente, dès que les deux empreintes sont là
                 for i in Set(fresh.keys).union(fresh.keys.map { $0 + 1 }) where i > 0 && i < photos.count && photos[i].date.timeIntervalSince(photos[i - 1].date) < 120 {
@@ -661,7 +661,7 @@ final class Library {
         guard #available(iOS 27.0, *), SecondLook.available else { return }
         let doubtful = photos.reversed().filter { p in
             guard let r = analysisCache[p.id], let s = r.soft, !r.isDark, r.aiBlurry == nil else { return false }
-            return SecondLook.doubt.contains(s)
+            return SecondLook.doubt.contains(s) || r.kind == .floue
         }.prefix(SecondLook.perRun)
         var results = analysisCache, n = 0
         for p in doubtful {
@@ -825,7 +825,9 @@ final class Library {
         switch t {
         case .duplicate: return "Copie identique d'un fichier que tu gardes"
         case .burst: return "Une autre photo de cette rafale est gardée"
-        case .blurry: return analysisCache[it.id]?.isDark == true ? "Très sombre, peut-être prise par erreur" : "Semble floue, à vérifier"
+        case .blurry:
+            guard let r = analysisCache[it.id] else { return "Semble floue, à vérifier" }
+            return r.isDark ? "Très sombre, peut-être prise par erreur" : r.kind == .doigt ? "Un doigt devant l'objectif, on dirait" : "Semble floue, à vérifier"
         case .similar: return "Presque la même que la photo prise juste avant"
         case .recording: return "Enregistrement d'écran"
         case .screenshot:
@@ -833,7 +835,13 @@ final class Library {
             if let d = s.last { return "Capture, billet ou rendez-vous. Dernière date lue : \(Fmt.date(d))" }
             return "Capture, rangée dans \(s.kind.title.prefix(1).lowercased() + s.kind.title.dropFirst())"
         case .short: return "Moins de 3 secondes, peut-être lancée par erreur"
-        case .document: return "Ressemble à un document ou un ticket"
+        case .document:
+            switch analysisCache[it.id]?.kind {
+            case .ticket: return "Ressemble à un ticket de caisse"
+            case .ecran: return "Photo d'un écran"
+            case .capture: return "Ressemble à une capture d'écran"
+            default: return "Ressemble à un document"
+            }
         }
     }
 
@@ -1049,8 +1057,13 @@ struct AnalysisResult: Codable {
     var soft: Float? = nil
     /// Avis de l'IA de l'iPhone, demandé seulement quand la mesure hésite
     var aiBlurry: Bool? = nil
-    var isDark: Bool { lum < 18 }
-    var isBlurry: Bool { isDark || (aiBlurry ?? ((soft ?? 0) >= Analyzer.blurThreshold)) }
+    /// Ce que l'IA de Bazarde a reconnu, et sa version
+    var kind: PhotoAI.Kind? = nil
+    var seen: Int? = nil
+    var isDark: Bool { lum < 18 || kind == .noire }
+    var isBlurry: Bool { isDark || kind == .doigt || (aiBlurry ?? (kind == .floue || (soft ?? 0) >= Analyzer.blurThreshold)) }
+    var isPaper: Bool { utility || kind?.isPaper == true }
+    var isUpToDate: Bool { soft != nil && seen == PhotoAI.version }
 }
 struct SavedState: Codable { let decisions: [String: Decision]; let freedTotal: Int64; let history: [HistoryEntry]; var compressed: [String]? = nil; var habits: Habits? = nil; var copies: [String: Int64]? = nil; var netFreed: Int64? = nil; var later: [String]? = nil }
 
@@ -1095,6 +1108,7 @@ struct AnalysisOutput {
     let lum: Float
     let quality: Float?
     let utility: Bool
+    let kind: PhotoAI.Kind?
     let print: VNFeaturePrintObservation?
 }
 
@@ -1164,7 +1178,7 @@ final class Analyzer: @unchecked Sendable {
             try? handler.perform([aes])
             if let o = aes.results?.first { quality = o.overallScore; utility = o.isUtility }
         }
-        return AnalysisOutput(soft: soft, lum: lum, quality: quality, utility: utility, print: fpReq.results?.first)
+        return AnalysisOutput(soft: soft, lum: lum, quality: quality, utility: utility, kind: PhotoAI.kind(cg), print: fpReq.results?.first)
     }
 }
 

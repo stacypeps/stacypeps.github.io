@@ -45,6 +45,12 @@ Essai sur 62 images, floutées exprès : flou net à l'œil trouvé 62 fois sur 
 Limites : photo de nuit floue avec beaucoup de grain, toujours ratée (avant 13 sur 62) ; fort flou de bougé, 14 sur 62 (avant 34, mais avec des photos nettes accusées à tort) ; pas encore essayé sur une vraie galerie.
 L'IA d'Apple (iOS 27, Apple Intelligence, dans l'iPhone) relit les cas douteux : elle peut innocenter une photo ou trancher quand il n'y a aucun contour, jamais accuser une photo mesurée nette. Sans elle, l'app marche pareil.
 
+## Notre propre IA dans l'app
+Une petite IA (4,2 Mo) entraînée par nous sur 13 409 photos libres de droits, avec des ratés fabriqués. Elle reconnaît tickets, documents, captures, photos d'écran, flou, doigt et photo noire, sur tous les iPhone. Même IA prête pour Android (`ia/android/bazarde.onnx`). Détails, chiffres et limites : `ia/LISEZMOI.md`.
+Choisie contre deux autres sur un entraînement court : MobileNetV4 small (moins juste) et EfficientNet-Lite0 (trop gourmande en mémoire pour finir l'essai).
+Règle : on additionne les notes d'une même famille et on exige 90 %. Papiers trouvés 88 % (77 % avec la note la plus haute et 80 %), photos normales dérangées 0,3 %.
+Elle s'ajoute à la mesure de netteté et à l'IA d'Apple, elle ne les remplace pas. À faire : l'essayer sur une vraie galerie.
+
 ## Écartées
 - Marge de 84 pt en bas des listes : le contenu coupé par la barre, c'est le défilement normal ; tout est visible en bas de page.
 - Gros chiffre en page d'accueil : une statistique ne donne pas envie de commencer. Il est dans l'onglet Place.
