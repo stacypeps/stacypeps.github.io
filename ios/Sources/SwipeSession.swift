@@ -322,7 +322,11 @@ struct SwipeSession: View {
                 if zone != lastHapticZone { if zone != 0 { Feel.edge() }; lastHapticZone = zone }
             }
             .onEnded { v in
-                if loupe != nil { loupe = nil; return }
+                if loupe != nil {
+                    loupe = nil
+                    // iPhone occupé : la fin du glissement peut arriver d'un coup, loupe déjà sortie
+                    guard v.time.timeIntervalSince(loupeSince) < 0.4, abs(v.translation.width) > 110 else { return }
+                }
                 guard !finished else { return }
                 guard Self.moved(v) || offset != .zero else { viewing = current; return }   // revenir au départ annule, n'ouvre pas
                 let w = v.translation.width, h = v.translation.height

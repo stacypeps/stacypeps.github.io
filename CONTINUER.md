@@ -56,8 +56,8 @@ crayon gras, titres géants, boutons découpés, fond rouge) : « horrible », �
 - Vitesse : `TRI_BENCH=tri` (simulateur) simule 16 000 photos ; seul arrêt visible, 70 à 140 ms à l'affichage de la fin de pile. Ne mesurer que Mac au repos.
 - Mesuré sur l'iPhone 16 Pro (15 933 éléments, compilé optimisé) : `CADisableMinimumFrameDurationOnPhone` fait passer le tri de 60 à 120 images/s,
   pire arrêt 54 -> 17 ms ; première photo nette en 0,25 à 0,32 s. À refaire avec `TRI_BENCH=vrai` (`TRI_TEMPO` = ms entre deux choix) : n'écrit aucun choix.
-- Gestes : la loupe avalait un glissement après 0,3 s d'appui, corrigé. `UITests/GestesTests.swift` (mode `gestes`, rien d'enregistré) : 1 perte juste après
-  le démarrage du simulateur, puis 0 sur 74. Reste à lancer sur l'iPhone, déverrouillé. `FonctionsTests.swift` : corbeille, comparer, album, coupe, accès refusé.
+- Gestes : la loupe avalait un glissement après 0,3 s d'appui, corrigé. `UITests/GestesTests.swift` (mode `gestes`, rien d'enregistré) : deux pertes au
+  lancement, Mac saturé (fin du geste arrivée d'un coup, loupe déjà sortie), corrigé ; puis 0 sur 63, trois démarrages à froid, Mac saturé. Reste à lancer sur l'iPhone, déverrouillé. `FonctionsTests.swift` : corbeille, comparer, album, coupe, accès refusé.
 - Comparer : ce que montre l'écran l'emporte sur un choix d'avant (une photo reprise sort de la corbeille).
 - `TriTheme` garde les couleurs, `Font.big` renvoie aux tailles d'iOS, `TriEmpty` est l'écran vide d'iOS.
 

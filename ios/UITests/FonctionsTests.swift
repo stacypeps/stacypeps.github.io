@@ -45,11 +45,15 @@ final class FonctionsTests: XCTestCase {
         button(app, "Supprimer 1").tap()
         let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let yes = NSPredicate(format: "label IN %@", ["Delete", "Supprimer"])
-        sleep(3); shot("corbeille-ios")
-        let a = sb.buttons.matching(yes).firstMatch, b = app.buttons.matching(yes).firstMatch
-        if a.exists { a.tap() } else if b.exists { b.tap() }
-        else { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.67, dy: 0.691)).tap() }   // iOS affiche la question dans un autre processus
-        sleep(3); shot("corbeille-videe")
+        // iOS affiche la question dans un autre processus, parfois en retard : on retente
+        let done = app.staticTexts["de moins dans ta galerie"]
+        for _ in 0..<6 where !done.exists {
+            sleep(3); shot("corbeille-ios")
+            let a = sb.buttons.matching(yes).firstMatch, b = app.buttons.matching(yes).firstMatch
+            if a.exists { a.tap() } else if b.exists { b.tap() }
+            else if !done.exists { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.67, dy: 0.691)).tap() }
+        }
+        shot("corbeille-videe"); XCTAssertTrue(done.exists, "la photo n'a pas été supprimée")
         XCTAssertFalse(button(app, "Supprimer 1").exists)
     }
 
@@ -87,5 +91,12 @@ final class FonctionsTests: XCTestCase {
         let app = open(); sleep(3); shot("refus")
         try XCTSkipIf(button(app, "Plus d'options").exists, "l'accès n'est pas refusé")
         XCTAssertTrue(app.buttons.firstMatch.exists, "Aucune sortie possible")
+    }
+
+    /// Demande des photos prises le même jour d'une autre année
+    func testCeJourLa() throws {
+        let app = open("day"); sleep(4); shot("jour")
+        try XCTSkipIf(app.staticTexts["Rien ce jour-là"].exists, "aucune photo à cette date")
+        XCTAssertTrue(app.buttons.count > 1, "rien à toucher")
     }
 }
