@@ -115,10 +115,14 @@ struct ShotsView: View {
     var body: some View {
         let groups = lib.shotGroups
         NavigationStack {
+            Group {
+            if groups.isEmpty, lib.shotProgress == nil, lib.queue(for: Category.screenshots).isEmpty {
+                TriEmpty(title: "Tout est trié", text: "Tes prochaines captures arriveront ici.")
+            } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Tes captures, par usage").font(.big(52)).fixedSize(horizontal: false, vertical: true)
+                        Text("Rangées par usage").font(.big(52)).lineLimit(1).minimumScaleFactor(0.6)
                         Text("Le texte est lu sur ton iPhone, puis oublié. Tri range, c'est toi qui choisis.").font(.subheadline).foregroundStyle(.triText2)
                         if let p = lib.shotProgress { Text("Lecture des captures, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2) }
                     }
@@ -130,6 +134,8 @@ struct ShotsView: View {
                     TriSecondaryButton(title: "Trier toutes les captures") { session = .category(.screenshots) }
                 }
                 .padding(TriTheme.margin)
+            }
+            }
             }
             .background(TableBackground())
             .navigationTitle("Captures d'écran").navigationBarTitleDisplayMode(.inline)

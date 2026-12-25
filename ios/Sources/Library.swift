@@ -965,11 +965,11 @@ final class Library {
             ExpressGroup(id: id, title: t, subtitle: sub, items: base.filter(f).sorted { $0.size > $1.size }, preselected: pre)
         }
         return [
-            g("dup", "Doublons exacts", "Vérifiés au fichier près, une copie est gardée", true) { self.duplicateExtras.contains($0.id) },
+            g("dup", "Doublons exacts", "Copies identiques. Une de chaque reste dans ta galerie.", true) { self.duplicateExtras.contains($0.id) },
             g("burst", "Rafales non choisies", "Tu gardes la photo choisie de chaque rafale", false) { self.burstExtras.contains($0.id) },
             g("shots", "Vieilles captures d'écran", "Plus d'un mois, à vérifier", false) { $0.isScreenshot && $0.date < month },
             g("rec", "Enregistrements d'écran", "Souvent très lourds", false) { $0.isScreenRecording },
-            g("blur", "Photos floues ou ratées", "À vérifier d'un coup d'œil", false) { self.blurry.contains($0.id) && !self.duplicateExtras.contains($0.id) && !self.burstExtras.contains($0.id) },
+            g("blur", "Photos peut-être floues", "À vérifier d'un coup d'œil", false) { self.blurry.contains($0.id) && !self.duplicateExtras.contains($0.id) && !self.burstExtras.contains($0.id) },
             g("sim", "Presque identiques", "Prises à quelques secondes d'écart", false) { self.similarExtras.contains($0.id) && !self.blurry.contains($0.id) },
         ].filter { !$0.items.isEmpty }
     }

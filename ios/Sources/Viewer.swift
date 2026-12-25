@@ -98,9 +98,10 @@ struct MediaViewer: View {
             }
             if showInfo { info.transition(.opacity) }
             if onDecide != nil {
-                HStack(spacing: 10) {
-                    TriPrimaryButton(title: "Jeter", color: TriTheme.danger) { choose(.delete) }
-                    TriPrimaryButton(title: "Garder", color: TriTheme.accent) { choose(.keep) }
+                HStack(spacing: 4) {
+                    PencilButton(kind: .cross, title: "Jeter", label: "Mettre dans la corbeille de Tri", color: TriTheme.deleteFill) { choose(.delete) }
+                    PencilButton(kind: .star, title: nil, label: "Garder en favori", color: TriTheme.star) { choose(.favorite) }.frame(width: 64)
+                    PencilButton(kind: .circle, title: "Garder", label: "Garder", color: TriTheme.keepFill) { choose(.keep) }
                 }
             }
         }

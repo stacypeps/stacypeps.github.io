@@ -9,15 +9,19 @@ struct OnboardingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 20)
-            TriLogo().frame(width: 124, height: 96)
-            Text("Fais de la place.\nGarde l'essentiel.")
-                .font(.big(64)).padding(.top, 26)
-            Text("Vingt photos à la fois. À gauche tu jettes, à droite tu gardes.")
-                .font(.title3).foregroundStyle(.triText2).padding(.top, 12)
+            LessonStrip().padding(.horizontal, -24)
+            VStack(alignment: .leading, spacing: -10) {
+                Text("Fais de la place.")
+                Text("Garde l'essentiel.")
+            }
+            .font(.big(60)).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 30)
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            Text("Tes photos une par une. Tu décides, d'un geste.")
+                .font(.title3).foregroundStyle(.triText2).padding(.top, 10)
             Spacer(minLength: 20)
             VStack(spacing: 12) {
                 TriPrimaryButton(title: "Commencer") { Task { await lib.requestAccess() } }
-                Text("Choisis « Autoriser l'accès complet » pour tout trier. Aucune photo ne quitte ton iPhone, et rien n'est supprimé sans ton accord.")
+                Text("Tes photos restent sur ton iPhone. Rien n'est supprimé sans ton accord. Choisis l'accès complet pour tout revoir.")
                     .font(.footnote).foregroundStyle(.triText2).multilineTextAlignment(.center)
             }
         }
@@ -26,30 +30,46 @@ struct OnboardingView: View {
     }
 }
 
-struct TriLogo: View {
-    @State private var drawn = false
+/// Tout le principe en trois vues : les marques se tracent l'une après l'autre
+struct LessonStrip: View {
+    @State private var step = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let views: [(kind: GreaseMark.Kind, word: String, arrow: String, color: Color, ink: Color)] = [
+        (.cross, "Jeter", "arrow.left", TriTheme.deleteFill, .white), (.star, "Favori", "arrow.up", TriTheme.star, Color(hex: 0x111316)), (.circle, "Garder", "arrow.right", TriTheme.keepFill, .white),
+    ]
     var body: some View {
-        FilmBase().overlay { Rectangle().fill(TriTheme.tableLight).padding(.vertical, 16).padding(.horizontal, 8) }
-            .overlay { GreaseMark(kind: .circle, amount: drawn || reduceMotion ? 1 : 0, width: 8).padding(-6) }
-            .onAppear { withAnimation(.easeInOut(duration: 0.8).delay(0.3)) { drawn = true } }
-            .accessibilityHidden(true)
+        HStack(spacing: 4) {
+            ForEach(Array(Self.views.enumerated()), id: \.offset) { i, v in
+                VStack(spacing: 12) {
+                    GreaseMark(kind: v.kind, amount: step > i || reduceMotion ? 1 : 0, width: 7, color: v.ink).frame(width: 58, height: 58)
+                    Label(v.word, systemImage: v.arrow).font(.headline).foregroundStyle(v.ink)
+                }
+                .frame(maxWidth: .infinity, minHeight: 150).background(v.color)
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.vertical, 18).padding(.horizontal, 4)
+        .background(FilmBase())
+        .task {
+            for i in 1...3 {
+                try? await Task.sleep(for: .milliseconds(i == 1 ? 350 : 450))
+                withAnimation(.easeOut(duration: 0.4)) { step = i }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Glisse à gauche pour jeter, vers le haut pour mettre en favori, à droite pour garder.")
     }
 }
 
 struct DeniedView: View {
     var body: some View {
-        VStack(spacing: 18) {
-            Image(systemName: "photo.badge.exclamationmark").font(.system(size: 56)).foregroundStyle(.triText2)
-            Text("Tri n'a pas accès à tes photos").font(.title2.bold()).multilineTextAlignment(.center)
-            Text("Pour trouver ce qui prend de la place, Tri doit pouvoir lire ta photothèque. Tu peux l'autoriser dans Réglages › Tri › Photos.")
-                .foregroundStyle(.triText2).multilineTextAlignment(.center)
+        VStack(spacing: 0) {
+            TriEmpty(title: "Autorise l'accès à tes photos", text: "Tri doit les voir pour t'aider à les trier. Elles restent sur ton iPhone. Dans Réglages, touche Photos, puis « Accès complet ».", back: false)
             TriPrimaryButton(title: "Ouvrir les Réglages") {
                 if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
             }
+            .padding(.horizontal, TriTheme.margin).padding(.bottom, 12)
         }
-        .padding(.horizontal, 28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(TableBackground())
     }
 }

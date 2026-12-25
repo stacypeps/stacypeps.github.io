@@ -36,7 +36,7 @@ enum CompressQuality: String, CaseIterable, Identifiable {
         switch self {
         case .hd720: return "Le plus léger. Perte visible sur grand écran ou en zoomant."
         case .fullHD: return "Conseillé. Une vidéo 4K perd des détails fins, surtout visibles en zoomant ou sur une télé."
-        case .original: return "Même définition, réencodée. La perte la plus faible, mais le gain peut être petit."
+        case .original: return "Même taille d'image. La perte la plus faible, mais le gain peut être petit."
         }
     }
     var presets: [String] {

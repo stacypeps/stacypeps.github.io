@@ -76,7 +76,7 @@ struct SortTab: View {
             chips(kinds)
             if lib.items.isEmpty {
                 if lib.scanning { ScanningCard(progress: lib.scanProgress).padding(TriTheme.margin); Spacer() }
-                else { TriEmpty(title: "Galerie vide", text: "Prends quelques photos et reviens : elles t'attendront ici.") }
+                else { TriEmpty(title: "Galerie vide", text: "Prends quelques photos et reviens : elles t'attendront ici.", back: false) }
             } else {
                 SwipeSession(source: .pile(kind), deck: .init(active: active, next: next(kinds), go: go, choose: { choosing = true }))
                     .id("\(kind.rawValue)-\(round)")
@@ -215,7 +215,7 @@ struct MemoriesTab: View {
                 .accessibilityLabel("Ce jour-là, \(Fmt.items(past.count, "souvenir", "souvenirs")) des autres années")
             }
             if past.isEmpty && lib.home.moments.isEmpty && months.isEmpty {
-                TriEmpty(title: "Tout est rangé", text: "Tes prochaines sorties et tes prochains mois apparaîtront ici.").padding(-TriTheme.margin)
+                TriEmpty(title: "Tout est rangé", text: "Tes prochaines sorties et tes prochains mois apparaîtront ici.", back: false).padding(-TriTheme.margin)
             }
             MomentsRow { session(.moment($0)) }
             if !months.isEmpty {

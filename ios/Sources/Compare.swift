@@ -22,7 +22,11 @@ struct CompareView: View {
         NavigationStack {
             Group {
                 if groups.isEmpty {
-                    TriEmpty(title: "Rien à comparer", text: "Aucun groupe pour l'instant.")
+                    if let p = lib.analysisProgress {
+                        TriEmpty(title: "Recherche en cours", text: "\(Int(p * 100)) % de tes photos comparées. Continue à trier, les groupes arriveront ici.")
+                    } else {
+                        TriEmpty(title: "Rien à comparer", text: "Tri n'a pas trouvé de photos presque pareilles. Il regarde aussi celles que tu ajoutes.")
+                    }
                 } else if index >= groups.count {
                     TriEndScreen(title: "Tous les groupes sont triés",
                                  message: binned == 0 ? "Tu as tout gardé." : "\(Fmt.items(binned, "photo mise", "photos mises")) dans la corbeille de Tri. Rien n'est supprimé tant que tu ne l'as pas vidée.") {

@@ -51,7 +51,7 @@ struct YearView: View {
                     }
                     .padding(.horizontal, TriTheme.margin)
                 }
-                BottomAction(title: left == 0 ? "Tout est trié" : "Trier toute l'année", subtitle: nil, busy: false, disabled: left == 0, color: TriTheme.text) { session = .year(year) }
+                BottomAction(title: left == 0 ? "Tout est trié" : "Revoir toute l'année", subtitle: left == 0 ? nil : "Tu décides pour chaque photo.", busy: false, disabled: left == 0, color: TriTheme.text) { session = .year(year) }
             }
             .background(TableBackground())
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)   // aussi pour la place réservée au poids

@@ -157,17 +157,23 @@ struct TriBarText: ToolbarContent {
 }
 
 /// Rien à montrer : dit en grand, comme le reste de l'app
+/// Rien à montrer : une vue vide, une phrase, et une sortie
 struct TriEmpty: View {
     let title: String
     let text: String
+    /// Faux dans un onglet : il n'y a rien à fermer
+    var back = true
+    @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            FilmBase().frame(height: 72).padding(.trailing, -TriTheme.margin).accessibilityHidden(true)
+            FilmBase().overlay { Rectangle().fill(TriTheme.tableLight).padding(.vertical, 18).padding(.horizontal, 7) }
+                .frame(width: 176, height: 146).accessibilityHidden(true)
             Text(title).font(.big(52)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             Text(text).font(.body).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
+            if back { TriPrimaryButton(title: "Retour") { dismiss() }.padding(.top, 8) }
         }
         .padding(TriTheme.margin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 

@@ -267,7 +267,7 @@ struct SwipeSession: View {
                             .animation(.linear(duration: 0.5), value: left)
                     }
                     .frame(height: 4).accessibilityHidden(true)
-                } else if sheetEnd <= queue.count {
+                } else if sheetEnd <= queue.count, sheetEnd - sheetStart > 2 {   // une ou deux photos : rien à situer
                     ReelStrip(items: Array(queue[sheetStart..<sheetEnd]), index: index - sheetStart)
                         .padding(.horizontal, deck == nil ? -16 : -TriTheme.margin)
                 }

@@ -94,7 +94,7 @@ struct ReelStrip: View {
             }
             .padding(.vertical, 8).padding(.horizontal, 4)
             .background(FilmBase(shape: FilmShape(hole: .init(width: 4, height: 4), pitch: 9, margin: 2)))
-            .offset(x: max(min(0, g.size.width - length), min(0, g.size.width / 2 - pitch * (CGFloat(index) + 0.5))))
+            .offset(x: length < g.size.width ? (g.size.width - length) / 2 : max(g.size.width - length, min(0, g.size.width / 2 - pitch * (CGFloat(index) + 0.5))))
             .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.78), value: index)
         }
         .frame(height: Self.frame.height + 16)

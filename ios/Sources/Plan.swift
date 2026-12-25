@@ -70,7 +70,7 @@ struct GoalView: View {
     @State private var studio: PlanStep?
     @State private var lives: PlanStep?
     @State private var showBin = false
-    private static let choices = [1, 5, 10, 20, 50].map { $0 * 1_000_000_000 }
+    private static let choices = [1, 2, 5, 10, 20, 50].map { $0 * 1_000_000_000 }
 
     /// Vraiment supprimé depuis le choix de l'objectif
     private var freed: Int64 { max(0, lib.netFreed - Int64(base)) }
@@ -84,11 +84,14 @@ struct GoalView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Combien de place il te faut ?").font(.big(52)).fixedSize(horizontal: false, vertical: true)
+                    Text("Combien de place ?").font(.big(52)).lineLimit(1).minimumScaleFactor(0.6)
                     if let free = DeviceSpace.free {
                         Text("Ton iPhone a environ \(Fmt.size(free)) de libre.").font(.subheadline).foregroundStyle(.triText2)
                     }
-                    HStack(spacing: 0) { ForEach(Self.choices, id: \.self, content: choice) }
+                    // Grands tant que rien n'est choisi, puis en ligne pour laisser la place au plan
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: goal > 0 ? Self.choices.count : 3), spacing: 12) {
+                        ForEach(Self.choices, id: \.self, content: choice)
+                    }
                     if goal > 0 { plan } else {
                         Text("Entoure un chiffre. Tri te propose le plan qui touche le moins de souvenirs : les copies identiques d'abord, puis les vidéos à alléger, et tes photos en dernier.")
                             .font(.subheadline).foregroundStyle(.triText2)
@@ -114,11 +117,11 @@ struct GoalView: View {
             withAnimation(.easeOut(duration: 0.4)) { goal = g }
             refresh()
         } label: {
-            VStack(spacing: -4) {
-                Text("\(g / 1_000_000_000)").font(.big(54)).foregroundStyle(TriTheme.text)
+            VStack(spacing: goal > 0 ? -4 : -14) {
+                Text("\(g / 1_000_000_000)").font(.big(goal > 0 ? 54 : 104)).foregroundStyle(TriTheme.text)
                 Text("Go").font(.edge).foregroundStyle(.triText2)
             }
-            .frame(maxWidth: .infinity, minHeight: 92)
+            .frame(maxWidth: .infinity, minHeight: goal > 0 ? 92 : 150)
             .overlay { GreaseMark(kind: .circle, amount: goal == g ? 1 : 0, width: 5).padding(.horizontal, 2) }
             .contentShape(Rectangle())
         }

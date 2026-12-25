@@ -65,7 +65,7 @@ struct ExpressView: View {
                 }
                 .padding(.horizontal, TriTheme.margin)
             }
-            BottomAction(title: selectedIds.isEmpty ? "Rien de coché" : "Supprimer \(Fmt.size(selectedBytes))", subtitle: "iOS te demandera de confirmer. Récupérable 30 jours dans « Supprimés récemment ».",
+            BottomAction(title: selectedIds.isEmpty ? "Rien de coché" : "Supprimer \(Fmt.items(selectedIds.count))", subtitle: "iOS te demandera de confirmer. Récupérable 30 jours dans « Supprimés récemment ».",
                          busy: deleting, disabled: selectedIds.isEmpty) { Task { await run() } }
         }
     }
