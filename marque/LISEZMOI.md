@@ -7,10 +7,11 @@
 - Mouvement : tout part à gauche ou à droite, comme le geste de l'app. Pas de fondu décoratif.
 - Ton : on parle comme à un pote, phrases courtes, aucun chiffre inventé.
 
-## Le film (21,7 s, 1080 x 1920, 60 images par seconde)
+## Le film : « l'enquête » (26,6 s, 1080 x 1920, 60 images par seconde)
+Faux documentaire criminel sur une galerie trop pleine. Un seul décor en 3D (three.js) : les pièces à conviction, le suspect (ton pouce), puis l'app, et le dossier jaune qui se referme en logo.
 Dans `film/` : `npm install`, puis (Python avec numpy et scipy)
-`ffmpeg -i voix.mp3 -af atempo=1.1 -ar 48000 -ac 1 voix.wav`, `python3 son.py voix.wav public/son2.wav 1.1`,
-`npx remotion render Film2 ../bazarde-film.mp4 --props='{"flou":5}' --crf=17`.
-Les images sont calées sur la voix : si on change la voix, refaire les instants dans `son.py` et `Film2.tsx`.
-Voix : ElevenLabs (« Hugo, Punchy French Creator »). Avant une pub, vérifier que la formule ElevenLabs permet l'usage commercial.
-Musique et bruitages : composés par `son.py`. Écrans : ceux de l'app. Photos : dessinées.
+`ffmpeg -i voix.mp3 -af atempo=1.05 -ar 48000 -ac 1 voix.wav`, `python3 son.py voix.wav public/son3.wav`,
+`npx remotion render Enquete ../bazarde-film.mp4 --props='{"n":18}' --crf=17`. `n` = qualité : 3 pour un brouillon, 18 pour le final.
+Les images sont calées sur la voix : si on change la voix, refaire les instants `V` dans `son.py` et `T` dans `src/Enquete.tsx`.
+Voix : ElevenLabs, « Dossier grave vive ». Avant une pub, vérifier que la formule ElevenLabs permet l'usage commercial.
+Musique et bruitages : composés par `son.py`. Écrans : ceux de l'app. Photos : dessinées. « 66 Mo » est l'estimation affichée par l'app.
