@@ -1,6 +1,5 @@
 import SwiftUI
 import Photos
-import AudioToolbox
 
 // MARK: - Les piles : vingt photos qui vont ensemble
 // Trier vingt fois la même chose ennuie. Chaque pile a donc un sujet, et la suivante en change.
@@ -67,45 +66,28 @@ extension Library {
     }
 }
 
-// MARK: - Le toucher et le son du tri
+// MARK: - Le toucher du tri
 
 /// Vibreurs gardés prêts : créés au moment du geste, ils répondraient en retard
 @MainActor
 enum Feel {
     private static let light = UIImpactFeedbackGenerator(style: .light), soft = UIImpactFeedbackGenerator(style: .soft)
     private static let rigid = UIImpactFeedbackGenerator(style: .rigid), medium = UIImpactFeedbackGenerator(style: .medium)
-    /// Cinq versions presque pareilles de chaque bruit (marque/sons_app.py), jouées à tour de rôle : cent fois le même son fatigue
-    private static var sounds: [String: [SystemSoundID]] = [:]
-    private static var turn = 0
 
     static func ready() {
         for g in [light, soft, rigid, medium] { g.prepare() }
-        guard sounds.isEmpty else { return }
-        for n in ["garder", "jeter", "favori"] {
-            sounds[n] = (1...5).compactMap { k in
-                guard let u = Bundle.main.url(forResource: "\(n)\(k)", withExtension: "wav") else { return nil }
-                var id: SystemSoundID = 0
-                return AudioServicesCreateSystemSoundID(u as CFURL, &id) == kAudioServicesNoError ? id : nil
-            }
-        }
     }
     /// Le choix est pris : on peut lâcher
     static func edge() { light.impactOccurred(intensity: 0.6); light.prepare() }
     static func choose(_ d: Decision?) {
         switch d {
-        case .delete: rigid.impactOccurred(); play("jeter")
-        case .keep: soft.impactOccurred(intensity: 0.9); play("garder")
+        case .delete: rigid.impactOccurred()
+        case .keep: soft.impactOccurred(intensity: 0.9)
         case .favorite:
-            medium.impactOccurred(); play("favori")
+            medium.impactOccurred()
             Task { try? await Task.sleep(for: .milliseconds(75)); light.impactOccurred() }
         case nil: soft.impactOccurred(intensity: 0.5)
         }
         ready()
-    }
-    /// Les sons du système se taisent avec le bouton silencieux de l'iPhone
-    private static func play(_ n: String) {
-        guard UserDefaults.standard.object(forKey: "sounds") as? Bool ?? true, let list = sounds[n], !list.isEmpty else { return }
-        turn += 1
-        AudioServicesPlaySystemSound(list[turn % list.count])
     }
 }

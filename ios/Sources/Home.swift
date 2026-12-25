@@ -335,15 +335,13 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
     @AppStorage("light") private var light = LightMode.auto
-    @AppStorage("sounds") private var sounds = true
     var body: some View {
         NavigationStack {
             List {
                 Group {
                 Section {
                     Picker("Apparence", selection: $light) { ForEach(LightMode.allCases) { Text($0.rawValue).tag($0) } }
-                    Toggle("Sons du tri", isOn: $sounds)
-                } footer: { Text("Les sons se taisent avec le mode silencieux.") }
+                }
                 Section("Accès aux photos") {
                     HStack {
                         Text("État")

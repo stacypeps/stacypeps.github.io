@@ -57,6 +57,8 @@ Pris : 5 variantes par geste, pas de notes qui montent. Refusé : le souffle qu'
 
 Pas validés : l'utilisateur les trouve mauvais. Gemini a écouté à l'aveugle 4 familles fabriquées par calcul (carte 6,5/10, goutte 6, billes 5, clavier 3,5) : « trop synthèse, il manque la vraie matière ». Sur TikTok, ce qui marche est toujours un vrai enregistrement (clavier, petits objets qui claquent, cire). Suite : partir de vrais enregistrements libres de droits, 3 à 5 prises par geste, et faire choisir à l'oreille avant de les mettre dans l'app.
 
+Décision : les vrais enregistrements ne plaisent pas non plus. L'app est donc muette pendant le tri, avec seulement les vibrations. À reprendre un jour avec un exemple de bruit que l'utilisateur aime (les essais sont dans l'historique).
+
 ## Écartées
 - Marge de 84 pt en bas des listes : le contenu coupé par la barre, c'est le défilement normal ; tout est visible en bas de page.
 - Gros chiffre en page d'accueil : une statistique ne donne pas envie de commencer. Il est dans l'onglet Place.
