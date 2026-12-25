@@ -7,7 +7,10 @@
 - Mouvement : tout part à gauche ou à droite, comme le geste de l'app. Pas de fondu décoratif.
 - Ton : on parle comme à un pote, phrases courtes, aucun chiffre inventé.
 
-## Le film (18 s, 1080 x 1920, 60 images par seconde)
-Dans `film/` : `npm install`, `python3 son.py`, puis `npx remotion render Film ../bazarde-film.mp4 --crf=16`.
-Les écrans viennent de l'app (`UITests/TournageTests.swift`), les photos sont dessinées par `Photos.tsx`,
-le son est calculé par `son.py` : aucun droit à payer pour les images ni la musique.
+## Le film (21,7 s, 1080 x 1920, 60 images par seconde)
+Dans `film/` : `npm install`, puis (Python avec numpy et scipy)
+`ffmpeg -i voix.mp3 -af atempo=1.1 -ar 48000 -ac 1 voix.wav`, `python3 son.py voix.wav public/son2.wav 1.1`,
+`npx remotion render Film2 ../bazarde-film.mp4 --props='{"flou":5}' --crf=17`.
+Les images sont calées sur la voix : si on change la voix, refaire les instants dans `son.py` et `Film2.tsx`.
+Voix : ElevenLabs (« Hugo, Punchy French Creator »). Avant une pub, vérifier que la formule ElevenLabs permet l'usage commercial.
+Musique et bruitages : composés par `son.py`. Écrans : ceux de l'app. Photos : dessinées.
