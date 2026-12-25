@@ -72,7 +72,7 @@ struct LiveView: View {
                     TriEmpty(title: "Aucune Live Photo", text: "Les favorites et celles que tu as modifiées ne sont pas proposées.")
                 } else {
                     PickGridScreen(title: "Live Photos", items: items, selection: $selection, kind: .keep, weight: \.motion,
-                                   hint: "Entoure celles dont l'image suffit : seul le petit film disparaît. Appui long pour revoir le mouvement.",
+                                   hint: "Choisis celles dont l'image suffit : seul le petit film disparaît. Appui long pour revoir le mouvement.",
                                    commitTitle: "Garder l'image seule") { Task { await run() } }
                 }
             }

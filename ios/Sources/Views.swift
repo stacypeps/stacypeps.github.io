@@ -112,6 +112,9 @@ struct AssetImage: View {
             image = img
             let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
             if !degraded {
+                #if DEBUG
+                if target.width > 200 { Bench.sharp.insert(asset.localIdentifier) }
+                #endif
                 ThumbCache.shared.setObject(img, forKey: k, cost: Int(img.size.width * img.size.height * img.scale * img.scale * 4))
             }
         }

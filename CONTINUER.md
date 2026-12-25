@@ -54,7 +54,11 @@ crayon gras, titres géants, boutons découpés, fond rouge) : « horrible », �
   unie a été essayé et retiré : c'est encore un « bloc ».
 - Le poids de la corbeille monte en haut à chaque photo jetée. Place : un bouton, deux outils nommés par leur résultat, trois catégories puis le reste.
 - Vitesse : `TRI_BENCH=tri` (simulateur) simule 16 000 photos ; seul arrêt visible, 70 à 140 ms à l'affichage de la fin de pile. Ne mesurer que Mac au repos.
-  À vérifier sur iPhone : deux gestes perdus sur 18 au simulateur, Mac saturé, cause non trouvée. `Ahead` prépare 8 photos d'avance (gain iCloud non mesuré).
+- Mesuré sur l'iPhone 16 Pro (15 933 éléments, compilé optimisé) : `CADisableMinimumFrameDurationOnPhone` fait passer le tri de 60 à 120 images/s,
+  pire arrêt 54 -> 17 ms ; première photo nette en 0,25 à 0,32 s. À refaire avec `TRI_BENCH=vrai` (`TRI_TEMPO` = ms entre deux choix) : n'écrit aucun choix.
+- Gestes : la loupe avalait un glissement après 0,3 s d'appui, corrigé. `UITests/GestesTests.swift` (mode `gestes`, rien d'enregistré) : 1 perte juste après
+  le démarrage du simulateur, puis 0 sur 74. Reste à lancer sur l'iPhone, déverrouillé. `FonctionsTests.swift` : corbeille, comparer, album, coupe, accès refusé.
+- Comparer : ce que montre l'écran l'emporte sur un choix d'avant (une photo reprise sort de la corbeille).
 - `TriTheme` garde les couleurs, `Font.big` renvoie aux tailles d'iOS, `TriEmpty` est l'écran vide d'iOS.
 
 **3.0 vérifiée au simulateur** : premier lancement, pile de 20 complète, annulation, planche corrigée, corbeille et vraie suppression, pile

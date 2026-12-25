@@ -27,6 +27,7 @@ targets:
         NSPhotoLibraryUsageDescription: "Tri analyse ta galerie directement sur ton iPhone pour trouver ce qui prend de la place. Rien ne quitte ton téléphone."
         NSPhotoLibraryAddUsageDescription: "Tri peut marquer tes photos favorites."
         UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true   # 120 images par seconde sur les iPhone Pro
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
     settings:

@@ -9,6 +9,8 @@ import Vision
 @MainActor
 enum Bench {
     nonisolated static let mode = ProcessInfo.processInfo.environment["TRI_BENCH"]
+    /// Modes où aucun choix de tri n'est enregistré : « vrai » mesure, « gestes » laisse les tests glisser
+    nonisolated static let frozen = mode == "vrai" || mode == "gestes"
     nonisolated static func say(_ s: String) { print("BENCH \(s)"); fflush(stdout) }
     nonisolated private static func since(_ t: Date) -> String { String(format: "%.2f s", Date().timeIntervalSince(t)) }
 
@@ -19,6 +21,7 @@ enum Bench {
         case "galerie": await gallery(lib)
         case "analyse": await sources(lib)
         case "icloud": await cloud(lib)
+        case "vrai": await real(lib)
         #if targetEnvironment(simulator)
         case "notes": await notes(lib)
         case "tri": await sorting(lib)
@@ -69,6 +72,62 @@ enum Bench {
         } catch { say("ERREUR \(error)") }
     }
 
+    /// Posé par l'écran de tri pour que la mesure passe par le vrai chemin
+    static var drive: ((Decision) -> Void)?
+
+    final class Frames: NSObject {
+        private var link: CADisplayLink?, last = 0.0, gaps: [Double] = []
+        /// Geste en cours, et où sont les gels
+        var at = -1, where_: [String] = []
+        func start() { link = CADisplayLink(target: self, selector: #selector(tick)); link?.preferredFrameRateRange = .init(minimum: 80, maximum: 120, preferred: 120); link?.add(to: .main, forMode: .common) }
+        func stop() { link?.invalidate() }
+        @objc private func tick() { let n = CACurrentMediaTime(); if last > 0 { let g = (n - last) * 1000; gaps.append(g); if g > 40 { where_.append("\(at):\(Int(g))") } }; last = n }
+        func report() -> String {
+            defer { gaps = []; where_ = [] }
+            return String(format: "pire gel %.0f ms, médiane %.1f ms, %d images de plus de 12 ms, %d images de plus de 25 ms, %d de plus de 50 ms, sur %d, geste:ms " + where_.joined(separator: " "), gaps.max() ?? 0, gaps.sorted().dropFirst(gaps.count / 2).first ?? 0, gaps.filter { $0 > 12 }.count, gaps.filter { $0 > 25 }.count, gaps.filter { $0 > 50 }.count, gaps.count)
+        }
+    }
+
+    static var top: (() -> MediaItem?)?
+    /// Photos arrivées en pleine qualité à l'écran
+    static var sharp = Set<String>()
+
+    /// Vraie galerie, 40 choix au rythme d'une personne pressée. Rien n'est écrit : `saveState` ne fait rien dans ce mode, jamais de favori.
+    static func real(_ lib: Library) async {
+        let tempo = Int(ProcessInfo.processInfo.environment["TRI_TEMPO"] ?? "") ?? 700
+        let t0 = Date(), keys = ["swipeHintSeen", "pileDay", "pileCount"], before = keys.map { UserDefaults.standard.object(forKey: $0) }
+        UserDefaults.standard.set(3, forKey: "swipeHintSeen")
+        while top?() == nil, Date().timeIntervalSince(t0) < 20 { try? await Task.sleep(for: .milliseconds(5)) }
+        say("premiere carte \(since(t0))")
+        while let i = top?(), !i.isVideo, !sharp.contains(i.id), Date().timeIntervalSince(t0) < 20 { try? await Task.sleep(for: .milliseconds(5)) }
+        say("premiere photo nette \(since(t0))")
+        while lib.partial, Date().timeIntervalSince(t0) < 20 { try? await Task.sleep(for: .milliseconds(20)) }
+        say("galerie complete \(since(t0)), \(lib.items.count) elements")
+        let meter = Frames(); meter.start()
+        try? await Task.sleep(for: .seconds(2)); say("repos : \(meter.report())")
+        for (name, pause) in [("un choix toutes les \(tempo) ms", tempo)] {
+            var calls: [Double] = [], waits: [Double] = [], n = 0, clear = 0
+            for i in 0..<18 {
+                guard top?() != nil else { break }
+                let t = Date(); meter.at = i; drive?(i % 3 == 0 ? .delete : .keep); calls.append(Date().timeIntervalSince(t) * 1000)
+                let next = top?(), end = t.addingTimeInterval(Double(pause) / 1000)
+                if let next, !next.isVideo {
+                    n += 1
+                    if sharp.contains(next.id) { clear += 1 } else {
+                        while !sharp.contains(next.id), Date() < end { try? await Task.sleep(for: .milliseconds(4)) }
+                        waits.append(Date().timeIntervalSince(t) * 1000)
+                    }
+                }
+                try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
+            }
+            say("\(name) : \(meter.report())")
+            say(String(format: "  appel pire %.1f ms, déjà nettes %d sur %d, attentes %@", calls.max() ?? 0, clear, n, "\(waits.map { Int($0) })"))
+        }
+        meter.stop()
+        for (k, v) in zip(keys, before) { if let v { UserDefaults.standard.set(v, forKey: k) } else { UserDefaults.standard.removeObject(forKey: k) } }
+        UserDefaults.standard.synchronize(); say("FIN"); exit(0)   // les choix de la mesure disparaissent avec l'app
+    }
+
     #if targetEnvironment(simulator)
     /// 16 000 fausses photos dont 8 000 déjà triées, puis 40 gestes : combien de temps l'écran se fige-t-il ?
     /// Efface les choix de tri : simulateur seulement.
@@ -91,22 +150,6 @@ enum Bench {
         say("40 gestes : \(meter.report())"); say(String(format: "appel median %.1f ms, pire %.1f ms", calls[20], calls[39]))
         meter.stop(); lib.decisions = [:]; lib.saveState()
     }
-    /// Posé par l'écran de tri pour que la mesure passe par le vrai chemin
-    static var drive: ((Decision) -> Void)?
-
-    final class Frames: NSObject {
-        private var link: CADisplayLink?, last = 0.0, gaps: [Double] = []
-        /// Geste en cours, et où sont les gels
-        var at = -1, where_: [String] = []
-        func start() { link = CADisplayLink(target: self, selector: #selector(tick)); link?.add(to: .main, forMode: .common) }
-        func stop() { link?.invalidate() }
-        @objc private func tick() { let n = CACurrentMediaTime(); if last > 0 { let g = (n - last) * 1000; gaps.append(g); if g > 40 { where_.append("\(at):\(Int(g))") } }; last = n }
-        func report() -> String {
-            defer { gaps = []; where_ = [] }
-            return String(format: "pire gel %.0f ms, %d images de plus de 25 ms, %d de plus de 50 ms, sur %d, geste:ms " + where_.joined(separator: " "), gaps.max() ?? 0, gaps.filter { $0 > 25 }.count, gaps.filter { $0 > 50 }.count, gaps.count)
-        }
-    }
-
     /// Une copie garde-t-elle étoiles, légende et mots-clés ? (crée une copie : simulateur seulement)
     static func notes(_ lib: Library) async {
         while lib.partial || lib.scanning { try? await Task.sleep(for: .milliseconds(100)) }

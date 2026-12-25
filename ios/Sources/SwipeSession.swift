@@ -22,6 +22,8 @@ struct SwipeSession: View {
     @State private var flyers: [Flyer] = []
     /// Où la loupe regarde ; `nil` = pas de loupe, le doigt trie
     @State private var loupe: CGPoint?
+    /// Quand la loupe est sortie : un glissement franc juste après était un tri, pas une exploration
+    @State private var loupeSince = Date.distantPast
     @State private var touch = CGPoint.zero
     @GestureState private var dragging = false
     @State private var undoStack: [UndoStep] = []
@@ -125,8 +127,8 @@ struct SwipeSession: View {
             addSurprise()
             Feel.ready()
             recentAlbum = Albums.find(lastAlbum)
-            #if DEBUG && targetEnvironment(simulator)
-            Bench.drive = { decide($0) }
+            #if DEBUG
+            Bench.drive = { decide($0) }; Bench.top = { current }
             #endif
             if source == .sprint { secondsLeft = 60 }
         }
@@ -148,7 +150,7 @@ struct SwipeSession: View {
             if dragging {   // doigt posé sans bouger : la loupe
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled, offset == .zero, let current, !current.isVideo else { return }
-                loupe = touch
+                loupe = touch; loupeSince = .now
                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
             } else if loupe != nil {   // geste interrompu : `onEnded` ne l'a pas rangée
                 try? await Task.sleep(for: .milliseconds(100))
@@ -309,7 +311,10 @@ struct SwipeSession: View {
             .onChanged { v in
                 guard !finished else { return }
                 touch = v.location
-                if loupe != nil { loupe = v.location; return }
+                if loupe != nil {
+                    guard v.time.timeIntervalSince(loupeSince) < 0.4, abs(v.translation.width) > 40, abs(v.velocity.width) > 500 else { loupe = v.location; return }
+                    loupe = nil   // doigt posé un instant puis glissé : c'est un tri
+                }
                 guard offset != .zero || Self.moved(v) else { return }
                 clockStarted = true
                 offset = v.translation
@@ -494,13 +499,16 @@ struct CardView: View {
                 TriTheme.surface2
                 // Rien à cacher derrière une photo qui remplit la carte
                 if p.width < g.size.width - 1 || p.height < g.size.height - 1, let soft = soft ?? Backdrop.cached(item.asset) {
-                    Image(uiImage: soft).resizable().interpolation(.high).scaledToFill()
+                    (soft.cgImage.map { Image(decorative: $0, scale: 1) } ?? Image(uiImage: soft)).resizable().interpolation(.high).scaledToFill()
                         .frame(width: g.size.width, height: g.size.height).clipped()
                         .overlay(.black.opacity(0.18))
                 }
                 Group {
                     if item.isVideo && live { AssetVideo(asset: item.asset) }
-                    else { AssetImage(asset: item.asset, target: p, placeholder: .clear) }
+                    else {
+                        AssetImage(asset: item.asset, target: p, placeholder: .clear)
+                            .accessibilityElement().accessibilityLabel("\(item.isVideo ? "Vidéo" : "Photo") du \(Fmt.date(item.date))").accessibilityAddTraits(.isImage)
+                    }
                 }
                 .frame(width: p.width, height: p.height)
             }

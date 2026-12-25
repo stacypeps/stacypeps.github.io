@@ -82,7 +82,7 @@ struct CompareView: View {
         .padding(.top, 8)
     }
 
-    private var toBin: Int { group.filter { !keep.contains($0.id) && !$0.isProtected }.count }
+    private var toBin: Int { group.filter { !keep.contains($0.id) && !$0.isProtected && lib.decisions[$0.id] != .favorite }.count }
     private var best: String? {
         group.max { score($0) < score($1) }.flatMap { lib.qualityScore($0) == nil && mostFaces == 0 ? nil : $0.id }
     }
@@ -153,8 +153,10 @@ struct CompareView: View {
 
     private func commit(keepAll: Bool) {
         var bin = Set<String>()
-        for it in group where lib.decisions[it.id] == nil {
-            if keepAll || keep.contains(it.id) || it.isProtected { lib.decide(it, .keep) } else { bin.insert(it.id) }
+        // Ce que montre l'écran l'emporte, même sur un choix d'avant : une photo reprise ici sort de la corbeille
+        for it in group where !it.isProtected && lib.decisions[it.id] != .favorite {
+            if !keepAll, !keep.contains(it.id) { bin.insert(it.id) }
+            else if lib.decisions[it.id] != .keep { lib.decide(it, .keep) }
         }
         if !bin.isEmpty { lib.moveToBin(bin); binned += bin.count }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()

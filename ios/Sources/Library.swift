@@ -940,8 +940,11 @@ final class Library {
     /// Groupes à comparer, sans ceux déjà entièrement triés
     func compareGroups(for c: Category) -> [[MediaItem]] {
         #if DEBUG
-        // Le simulateur ne calcule pas les ressemblances : on compare les photos de « Ce jour-là »
-        if ProcessInfo.processInfo.environment["TRI_SCREEN"] == "faces" { return thisDay.map(\.items) }
+        // Le simulateur ne calcule pas les ressemblances : on compare des photos qui se suivent
+        if ProcessInfo.processInfo.environment["TRI_SCREEN"] == "faces" {
+            let p = items.filter { !$0.isVideo && !$0.isScreenshot }.prefix(12)
+            return stride(from: 0, to: p.count, by: 4).map { Array(p.dropFirst($0).prefix(4)) }
+        }
         #endif
         let src = c == .bursts ? burstGroups : c == .scenes ? sceneGroups : similarGroups
         return src.filter { g in g.contains { decisions[$0.id] == nil && !$0.isProtected } }
@@ -996,6 +999,9 @@ final class Library {
     }
     /// Écrit hors du fil principal, dans l'ordre. `wait` : l'app va être suspendue, on attend la fin de l'écriture.
     func saveState(wait: Bool = false) {
+        #if DEBUG
+        if Bench.frozen { return }   // essais sur une vraie galerie : aucun choix n'est écrit
+        #endif
         let s = SavedState(decisions: decisions, freedTotal: freedTotal, history: history, compressed: Array(compressedIds), habits: habits, copies: copies, netFreed: netFreed, later: Array(marks.later))
         Self.writer.async { Store.save(s, "state.json") }
         if wait { Self.writer.sync {} }
