@@ -79,7 +79,7 @@ struct MainView: View {
     var body: some View {
         TabView(selection: $tab) {
             page(.sort) {
-                SortTab(active: tab == .sort && !covered, session: { session = $0 }, twins: { compare = .similar })
+                SortTab(active: tab == .sort && !covered, session: { session = $0 }, twins: { compare = .similar }, express: { showExpress = true })
                     .navigationBarTitleDisplayMode(.inline)
             }
             page(.space) {

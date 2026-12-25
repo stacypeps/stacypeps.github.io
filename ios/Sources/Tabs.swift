@@ -39,6 +39,7 @@ struct SortTab: View {
     let active: Bool
     let session: (SortSource) -> Void
     let twins: () -> Void
+    let express: () -> Void
     @State private var kind = PileKind.recent
     @State private var round = 0
     @State private var choosing = false
@@ -77,8 +78,9 @@ struct SortTab: View {
             }
             if !lib.partial {
                 Section("Autres façons de trier") {
+                    Button("Nettoyer pour moi", systemImage: "wand.and.stars", action: express)
                     Button("60 secondes", systemImage: "timer") { session(.sprint) }
-                    Button("Intelligent", systemImage: "wand.and.stars") { session(.smart) }
+                    Button("Intelligent", systemImage: "arrow.up.arrow.down") { session(.smart) }
                     if lib.hasTwins { Button("Presque pareilles", systemImage: "square.on.square", action: twins) }
                 }
             }
@@ -110,17 +112,19 @@ struct SpaceTab: View {
                     .font(.footnote).foregroundStyle(.triText2)
                 if let p = lib.analysisProgress {
                     Text("Recherche des photos similaires et floues, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2)
+                } else if let p = lib.videoProgress {
+                    Text("Bazarde regarde tes vidéos, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2)
                 } else if lib.hashing {
                     Text("Vérification des doublons…").font(.edge).foregroundStyle(.triText2)
                 }
             }
             VStack(alignment: .leading, spacing: 16) {
                 VStack(spacing: 8) {
-                    TriPrimaryButton(title: "Faire de la place", action: goal)
-                    Text("Dis combien il te faut, Bazarde prépare le plan.").font(.footnote).foregroundStyle(.triText2)
+                    TriPrimaryButton(title: "Nettoyer pour moi", action: express)
+                    Text("Bazarde prépare le lot, tu vérifies, tu valides.").font(.footnote).foregroundStyle(.triText2)
                 }
                 VStack(spacing: 0) {
-                    mode("Nettoyage rapide", "Doublons, photos floues, vieilles captures", "sparkles.rectangle.stack", express)
+                    mode("Il me faut de la place", "Dis combien, Bazarde prépare le plan", "target", goal)
                     Divider().padding(.leading, 44)
                     mode("Alléger les vidéos", h.compressGain > 0 ? "Environ \(Fmt.size(h.compressGain)) à gagner en les gardant" : "Coupe et compresse", "video", studio)
                 }

@@ -18,7 +18,7 @@ struct PlanStep: Identifiable {
         case .bursts: return "Alléger les rafales"
         case .recordings: return "Revoir les enregistrements d'écran"
         case .screenshots: return "Revoir les captures d'écran"
-        case .blurry: return "Revoir les photos floues"
+        case .blurry: return "Revoir ce qui semble raté"
         case .heavy: return "Trier les plus lourds"
         }
     }
@@ -45,9 +45,9 @@ struct PlanStep: Identifiable {
         add(.compress, items.filter { Compressor.worthIt($0, done: compressed) }) { $0.size - Compressor.estimate($0) }
         add(.live, items) { $0.motion }
         add(.bursts, items.filter { marks.burstExtras.contains($0.id) }) { $0.size }
+        add(.blurry, items.filter { marks.blurry.contains($0.id) || marks.failedVideos.contains($0.id) }) { $0.size }
         add(.recordings, items.filter(\.isScreenRecording)) { $0.size }
         add(.screenshots, items.filter(\.isScreenshot)) { $0.size }
-        add(.blurry, items.filter { marks.blurry.contains($0.id) }) { $0.size }
         add(.heavy, items) { $0.size }
         return steps
     }

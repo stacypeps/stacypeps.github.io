@@ -28,6 +28,32 @@ final class FonctionsTests: XCTestCase {
         }
     }
 
+    /// Le lot se remplit seulement par un vrai choix, et chaque photo libérée n'y entre pas
+    func testNettoyer() {
+        let app = open("express")
+        XCTAssertTrue(app.staticTexts["Nettoyer pour moi"].waitForExistence(timeout: 12))
+        let wait = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Bazarde regarde encore")).firstMatch
+        for _ in 0..<40 where wait.exists { sleep(1) }
+        sleep(2); shot("nettoyer-1")
+        func lot() -> Int { let l = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Supprimer ")).firstMatch; return l.exists ? Int(l.label.filter(\.isNumber)) ?? 0 : 0 }
+        let before = lot(), group = button(app, "Captures par erreur")
+        for _ in 0..<6 where !(group.exists && group.isHittable) { app.swipeUp(velocity: 600); sleep(1) }
+        XCTAssertTrue(group.exists, "aucune capture par erreur trouvée"); shot("nettoyer-2")
+        group.tap(); sleep(2); shot("nettoyer-planche")
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        XCTAssertEqual(lot(), before, "revenir en arrière ne doit rien ajouter")
+        group.tap(); sleep(1)
+        let tiles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo du")), n = tiles.count
+        tiles.firstMatch.tap(); button(app, "Mettre dans le lot").tap(); sleep(2)
+        XCTAssertEqual(lot(), before + n - 1); shot("nettoyer-3")
+        let cut = button(app, "Couper les bouts")
+        for _ in 0..<12 where !(cut.exists && cut.isHittable) { app.swipeUp(velocity: 600); sleep(1) }
+        shot("nettoyer-4"); XCTAssertTrue(cut.exists, "aucun bout à couper trouvé")
+        cut.tap(); sleep(2); shot("coupes")
+        app.scrollViews.buttons.firstMatch.tap(); sleep(4); shot("coupe-proposee")
+        XCTAssertTrue(button(app, "Couper").exists)
+    }
+
     func testCorbeille() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["SIMULATOR_UDID"] == nil, "supprime une photo")
         let app = open()

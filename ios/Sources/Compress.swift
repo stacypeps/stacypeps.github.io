@@ -338,6 +338,8 @@ struct CompressSheet: View {
     @Environment(\.dismiss) private var dismiss
     let item: MediaItem
     var autoStart = false
+    /// Ouvre avec le bon passage déjà choisi
+    var suggestCut = false
     var onDone: (() -> Void)? = nil
 
     @State private var meter = CompressMeter()
@@ -391,6 +393,10 @@ struct CompressSheet: View {
                             preview.seek(to: t)
                         }
                         .disabled(running || sampling)
+                        if let good = lib.cut(for: item) {
+                            if kept == good { Text("Bazarde a repéré un bout raté et propose ce passage. Vérifie-le, et bouge les poignées si besoin.").font(.footnote).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true) }
+                            else if !cutting { TriSecondaryButton(title: "Enlever le bout raté") { withAnimation(.snappy) { kept = good } }.disabled(running || sampling) }
+                        }
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 10) {
                                 Text(Fmt.size(item.size))
@@ -446,7 +452,7 @@ struct CompressSheet: View {
         }
         .background(TableBackground())
         .interactiveDismissDisabled(running)
-        .onAppear { if autoStart { start() } }
+        .onAppear { if suggestCut, let good = lib.cut(for: item) { kept = good }; if autoStart { start() } }
         .onChange(of: qualityRaw) { sample = nil }
         .onAppear { preview.load(item.asset) }
         .task { inCloud = await Compressor.onlyInCloud(item.asset) }

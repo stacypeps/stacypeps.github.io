@@ -1,7 +1,7 @@
 import SwiftUI
 import Photos
 
-// MARK: - Nettoyage express : tout ce qui est sûr, en un seul bouton
+// MARK: - Nettoyer pour moi : Bazarde prépare le lot, la personne vérifie et valide
 
 struct ExpressView: View {
     @Environment(Library.self) private var lib
@@ -11,11 +11,18 @@ struct ExpressView: View {
     @State private var deleting = false
     @State private var freed: Int64?
     @State private var failed = false
+    @State private var lighter: Lighter?
+
+    /// Ce qu'on garde, en plus léger
+    enum Lighter: String, Identifiable { case cut, compress, live; var id: String { rawValue } }
 
     private var selectedIds: Set<String> { selection.values.reduce(into: Set<String>()) { $0.formUnion($1) } }
-    private var selectedBytes: Int64 {
-        let ids = selectedIds   // ensemble unique : un élément présent dans 2 groupes compte une fois
-        return lib.items.filter { ids.contains($0.id) }.reduce(0) { $0 + $1.size }
+    private var selectedBytes: Int64 { groups.reduce(0) { sum, g in let s = selection[g.id] ?? []; return sum + g.items.reduce(0) { $0 + (s.contains($1.id) ? $1.size : 0) } } }
+    private var nothing: Bool { groups.isEmpty && lib.cuttable.isEmpty && lib.home.compressGain == 0 && lib.home.tiles[.live] == nil }
+    /// Ce que Bazarde n'a pas encore regardé
+    private var looking: String? {
+        let parts = [lib.analysisProgress.map { "photos \(Int($0 * 100)) %" }, lib.videoProgress.map { "vidéos \(Int($0 * 100)) %" }, lib.shotProgress.map { "captures \(Int($0 * 100)) %" }].compactMap { $0 }
+        return parts.isEmpty ? nil : "Bazarde regarde encore : " + parts.joined(separator: ", ")
     }
 
     var body: some View {
@@ -23,50 +30,92 @@ struct ExpressView: View {
             Group {
                 if let freed {
                     SuccessView(bytes: freed) { dismiss() }
-                } else if groups.isEmpty {
-                    TriEmpty(title: "Rien à nettoyer", text: "Pas de doublons, de rafales ni de vieilles captures. Ta galerie est propre !")
+                } else if nothing {
+                    TriEmpty(title: looking == nil ? "Rien à nettoyer" : "Encore un instant", text: looking.map { $0 + "." } ?? "Pas de doublons, de ratés ni de vieilles captures. Ta galerie est propre !")
                 } else {
                     content
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(TableBackground())
-            .navigationTitle("Nettoyage rapide")
+            .navigationTitle("Nettoyer pour moi")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { TriClose { dismiss() } }
             .alert("Suppression annulée", isPresented: $failed) { Button("OK") {} } message: {
                 Text("Rien n'a été supprimé.")
             }
         }
-        .onAppear {
-            guard groups.isEmpty else { return }
-            groups = lib.expressGroups()
-            for g in groups { selection[g.id] = g.preselected ? Set(g.items.map(\.id)) : [] }
+        .onAppear(perform: refresh)
+        .onChange(of: looking) { refresh() }
+        .fullScreenCover(item: $lighter, onDismiss: refresh) { l in
+            switch l {
+            case .cut: CutsView()
+            case .compress: CompressAllView(preselected: Set(lib.compressible.map(\.id)))
+            case .live: LiveView()
+            }
         }
     }
 
+    /// L'analyse avance pendant qu'on regarde : le lot grandit, mais ce qui a été décoché le reste
+    private func refresh() {
+        let known = Set(groups.flatMap(\.items).map(\.id)), chosen = selectedIds
+        groups = lib.expressGroups()
+        selection = Dictionary(uniqueKeysWithValues: groups.map { g in
+            (g.id, Set(g.items.map(\.id).filter { chosen.contains($0) || g.preselected && !known.contains($0) }))
+        })
+    }
+
     private var content: some View {
-        ZStack(alignment: .bottom) {
+        let sure = groups.filter(\.preselected), doubt = groups.filter { !$0.preselected }, picked = selectedIds
+        return ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        BigSize(bytes: selectedIds.isEmpty ? groups.flatMap(\.items).reduce(0) { $0 + $1.size } : selectedBytes, size: 128).animation(.snappy, value: selectedBytes)
-                        Text(selectedIds.isEmpty ? "à examiner. Coche ce que tu veux supprimer." : "à libérer, \(Fmt.items(selectedIds.count))").font(.subheadline).foregroundStyle(.triText2)
+                    if !groups.isEmpty {
+                        VStack(alignment: .leading, spacing: 0) {
+                            BigSize(bytes: picked.isEmpty ? groups.reduce(0) { $0 + $1.bytes } : selectedBytes, size: 128).animation(.snappy, value: selectedBytes)
+                            Text(picked.isEmpty ? "à examiner. Ouvre un groupe pour choisir." : "dans ton lot, \(Fmt.items(picked.count))").font(.subheadline).foregroundStyle(.triText2)
+                            if let looking { Text(looking).font(.edge).foregroundStyle(.triText2).padding(.top, 6) }
+                        }
+                        .padding(.top, 18)
                     }
-                    .padding(.vertical, 18)
-                    ForEach(groups) { g in
-                        ExpressRow(group: g, selection: binding(for: g.id))
+                    if !sure.isEmpty {
+                        TriSectionHeader(title: "Sûr", subtitle: "Déjà dans ton lot.")
+                        ForEach(sure) { ExpressRow(group: $0, selection: binding(for: $0.id)) }
                     }
-                    SafetyNet(items: groups.flatMap(\.items).filter { selectedIds.contains($0.id) }) { it in
+                    if !doubt.isEmpty {
+                        TriSectionHeader(title: "À vérifier", subtitle: "Ouvre un groupe : tout est barré d'avance, libère ce que tu gardes.")
+                        ForEach(doubt) { ExpressRow(group: $0, selection: binding(for: $0.id)) }
+                    }
+                    keepLighter
+                    SafetyNet(items: groups.flatMap(\.items).filter { picked.contains($0.id) }) { it in
                         for g in groups { selection[g.id]?.remove(it.id) }
                     }
-                    Text("Seuls les doublons prouvés identiques sont cochés d'office. Touche un groupe pour voir chaque photo. Tes favoris ne sont jamais proposés.")
+                    Text((lib.unseenVideos > 0 ? "\(Fmt.items(lib.unseenVideos, "vidéo est restée", "vidéos sont restées")) sur iCloud : Bazarde ne les télécharge pas pour les regarder. " : "") + "Tes favoris ne sont jamais proposés.")
                         .font(.footnote).foregroundStyle(.triText2)
                     Color.clear.frame(height: 130)
                 }
                 .padding(.horizontal, TriTheme.margin)
             }
-            BottomAction(title: selectedIds.isEmpty ? "Rien de coché" : "Supprimer \(Fmt.items(selectedIds.count))", subtitle: "iOS te demandera de confirmer. Récupérable 30 jours dans « Supprimés récemment ».",
-                         busy: deleting, disabled: selectedIds.isEmpty) { Task { await run() } }
+            if !groups.isEmpty {
+                BottomAction(title: picked.isEmpty ? "Ton lot est vide" : "Supprimer \(Fmt.items(picked.count))", subtitle: "iOS te demandera de confirmer. Récupérable 30 jours dans « Supprimés récemment ».",
+                             busy: deleting, disabled: picked.isEmpty) { Task { await run() } }
+            }
+        }
+    }
+
+    @ViewBuilder private var keepLighter: some View {
+        let cuts = lib.cuttable, live = lib.home.tiles[.live], videos = lib.compressible
+        if !cuts.isEmpty || live != nil || !videos.isEmpty {
+            TriSectionHeader(title: "À garder, en plus léger", subtitle: "Aucun souvenir perdu.")
+            if !videos.isEmpty {
+                StripRow(title: "Compresser des vidéos", detail: "\(Fmt.items(videos.count, "vidéo", "vidéos")), gain estimé", count: videos.count, bytes: lib.home.compressGain, covers: Array(videos.prefix(1))) { lighter = .compress }
+            }
+            if !cuts.isEmpty {
+                StripRow(title: "Couper les bouts ratés", detail: "\(Fmt.items(cuts.count, "vidéo", "vidéos")), début ou fin", count: cuts.count,
+                         bytes: cuts.reduce(0) { sum, v in sum + (lib.cut(for: v).map { Library.saved(v, $0) } ?? 0) }, covers: Array(cuts.prefix(1))) { lighter = .cut }
+            }
+            if let live {
+                StripRow(title: "Live Photos", detail: "Garder l'image, enlever le petit film", count: live.count, bytes: live.bytes, covers: live.covers) { lighter = .live }
+            }
         }
     }
 
@@ -91,17 +140,15 @@ struct ExpressRow: View {
     let group: ExpressGroup
     @Binding var selection: Set<String>
     var body: some View {
-        let all = selection.count == group.items.count
         let some = !selection.isEmpty
         VStack(spacing: 0) {
-            NavigationLink {
-                PickGridScreen(title: group.title, items: group.items, selection: $selection)
-            } label: {
+            NavigationLink { ReviewScreen(group: group, selection: $selection) } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(group.title).font(.headline)
                         Spacer()
                         Text(Fmt.size(group.bytes)).font(.edge).foregroundStyle(.triText2)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                     }
                     Color.clear.frame(height: 80)
                         .overlay(alignment: .leading) { FilmStrip(items: Array(group.items.prefix(8)), height: 80, crossed: selection) }
@@ -112,16 +159,66 @@ struct ExpressRow: View {
             }
             .buttonStyle(.plain)
             HStack {
-                Text(some ? "\(Fmt.count(selection.count)) sur \(Fmt.count(group.items.count)) à supprimer" : "Rien de coché")
+                Text(some ? "\(Fmt.count(selection.count)) sur \(Fmt.count(group.items.count)) dans ton lot" : Fmt.items(group.items.count))
                     .font(.footnote.weight(.semibold)).foregroundStyle(some ? Color.triDanger : TriTheme.text2)
                 Spacer()
-                Button(all ? "Tout décocher" : "Tout cocher") {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    withAnimation(.snappy) { selection = all ? [] : Set(group.items.map(\.id)) }
+                if some {
+                    Button("Retirer du lot") {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        withAnimation(.snappy) { selection = [] }
+                    }
+                    .font(.footnote.weight(.semibold)).frame(minHeight: 44)
                 }
-                .font(.footnote.weight(.semibold)).frame(minHeight: 44)
             }
+            .frame(minHeight: 44)
         }
+    }
+}
+
+/// La planche d'un groupe : tout est barré d'avance, mais rien ne rejoint le lot sans le bouton du bas
+struct ReviewScreen: View {
+    let group: ExpressGroup
+    @Binding var selection: Set<String>
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: Set<String>
+    init(group: ExpressGroup, selection: Binding<Set<String>>) {
+        self.group = group; _selection = selection
+        _draft = State(initialValue: selection.wrappedValue.isEmpty ? Set(group.items.map(\.id)) : selection.wrappedValue)
+    }
+    var body: some View {
+        PickGridScreen(title: group.title, items: group.items, selection: $draft, hint: "Touche ce que tu veux garder. Appui long pour voir en grand. Rien n'est supprimé ici.",
+                       commitTitle: "Mettre dans le lot") { selection = draft; dismiss() }
+    }
+}
+
+/// Vidéos dont le début ou la fin est raté
+struct CutsView: View {
+    @Environment(Library.self) private var lib
+    @Environment(\.dismiss) private var dismiss
+    @State private var item: MediaItem?
+    var body: some View {
+        let list = lib.cuttable
+        NavigationStack {
+            Group {
+                if list.isEmpty { TriEmpty(title: "Rien à couper", text: "Les originaux des vidéos coupées attendent dans la corbeille de Bazarde.") } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 18) {
+                            Text("Ces vidéos commencent ou finissent dans le noir, dans le flou ou derrière un doigt. Ouvre-les pour vérifier le passage gardé.").font(.subheadline).foregroundStyle(.triText2)
+                            ForEach(list) { v in
+                                if let r = lib.cut(for: v) {
+                                    StripRow(title: Fmt.date(v.date), detail: "\(Fmt.duration(v.duration)), gardé \(Fmt.duration((r.upperBound - r.lowerBound) * v.duration))", count: 1, bytes: Library.saved(v, r), covers: [v]) { item = v }
+                                }
+                            }
+                        }
+                        .padding(TriTheme.margin)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(TableBackground())
+            .navigationTitle("Couper les bouts ratés").navigationBarTitleDisplayMode(.inline)
+            .toolbar { TriClose { dismiss() } }
+        }
+        .sheet(item: $item) { CompressSheet(item: $0, suggestCut: true) }
     }
 }
 

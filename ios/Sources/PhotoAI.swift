@@ -30,13 +30,17 @@ enum PhotoAI {
         return try? MLModel(contentsOf: u, configuration: c)
     }()
 
-    static func kind(_ img: CGImage) -> Kind? {
+    static func kind(_ img: CGImage) -> Kind? { look(img).kind }
+
+    /// `doubt` : de 0 (rien à redire) à 1 (sûrement ratée), utile quand l'IA hésite sans oser trancher
+    static func look(_ img: CGImage) -> (kind: Kind?, doubt: Float) {
         guard let model, let px = pixels(img),
               let input = try? MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(pixelBuffer: px)]),
-              let s = try? model.prediction(from: input).featureValue(for: "scores")?.multiArrayValue, s.count == order.count else { return nil }
+              let s = try? model.prediction(from: input).featureValue(for: "scores")?.multiArrayValue, s.count == order.count else { return (nil, 0) }
         let notes = order.indices.compactMap { i in order[i].map { (kind: $0, note: s[i].floatValue) } }
         // Un raté l'emporte sur ce que montre la photo
-        return best(notes.filter { $0.kind.isMiss }) ?? best(notes.filter { $0.kind.isPaper })
+        let misses = notes.filter { $0.kind.isMiss }
+        return (best(misses) ?? best(notes.filter { $0.kind.isPaper }), misses.reduce(0) { $0 + $1.note })
     }
 
     /// Hésiter entre « ticket » et « document », c'est être sûr que c'est un papier : les notes d'une famille s'additionnent

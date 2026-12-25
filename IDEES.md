@@ -59,6 +59,18 @@ Pas validés : l'utilisateur les trouve mauvais. Gemini a écouté à l'aveugle 
 
 Décision : les vrais enregistrements ne plaisent pas non plus. L'app est donc muette pendant le tri, avec seulement les vibrations. À reprendre un jour avec un exemple de bruit que l'utilisateur aime (les essais sont dans l'historique).
 
+## L'IA regarde aussi les vidéos et les captures (26 décembre 2026)
+`VideoEye.swift` : jusqu'à 24 images par vidéo, jamais la vidéo entière, rien n'est téléchargé d'iCloud. Trouve les vidéos noires, floues, cachées par un doigt ou sans aucun mouvement, et les débuts ou fins ratés à couper.
+Essai sur 256 clips de 8 s fabriqués avec 16 photos libres, plus 5 vraies vidéos Apple : noires, poche, floues et immobiles 80 sur 80 ; doigt 11 sur 16 ; fins noires et débuts flous à couper 32 sur 32 ; fins avec un doigt 13 sur 16. Vidéos correctes accusées : 1 sur 112 (un portrait à fond flou). Feu d'artifice, nuit et pied fixe avec un passant : jamais accusés.
+Limites : clips fabriqués, avec les mêmes flous et doigts que l'entraînement de l'IA. À essayer sur de vraies vidéos ratées.
+La mesure de netteté ne marche pas sur une image tirée d'une vidéo (la compression dessine de faux contours) : l'IA décide, la mesure peut seulement innocenter.
+
+Captures ratées (`Shots.swift`) : noires, vides, écran verrouillé, écran d'accueil. Essai : noires et vides 24 sur 24, accueil 24 sur 25, verrouillé 23 sur 25 (22 et 18 sur 25 avec la petite version gardée sur l'iPhone). Un mot, un code ou un numéro seul au milieu du vide n'est jamais accusé.
+Photos vides ou noires : 40 fabriquées trouvées sur 40, 0 photo normale accusée sur 1 800. Un point clair dans le noir protège la photo : le premier essai accusait une photo de la lune.
+368 captures normales : la seule signalée montre bien un écran d'accueil.
+
+« Nettoyer pour moi » remplace « Nettoyage rapide » : un seul lot, « Sûr » (doublons exacts, captures noires ou vides) déjà coché, « À vérifier » jamais coché sans que la planche ait été ouverte et validée, puis « À garder, en plus léger » (compresser, couper, Live Photos).
+
 ## Écartées
 - Marge de 84 pt en bas des listes : le contenu coupé par la barre, c'est le défilement normal ; tout est visible en bas de page.
 - Gros chiffre en page d'accueil : une statistique ne donne pas envie de commencer. Il est dans l'onglet Place.
@@ -78,5 +90,4 @@ Décision : les vrais enregistrements ne plaisent pas non plus. L'app est donc m
 ## Pour plus tard
 - Widget « Ce jour-là », compression des photos, version anglaise.
 - Bilan mensuel et « rouleau silencieux ».
-- Vidéos accidentelles : croiser la durée avec un écran noir ou l'absence de mouvement.
 - Annoncer « Original sur iCloud » quand le réseau manque.
