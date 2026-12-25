@@ -93,7 +93,7 @@ struct GoalView: View {
                     }
                     .pickerStyle(.segmented)
                     if goal > 0 { plan } else {
-                        Text("Choisis un chiffre. Tri te propose le plan qui touche le moins de souvenirs : les copies identiques d'abord, puis les vidéos à alléger, et tes photos en dernier.")
+                        Text("Choisis un chiffre. Bazarde te propose le plan qui touche le moins de souvenirs : les copies identiques d'abord, puis les vidéos à alléger, et tes photos en dernier.")
                             .font(.subheadline).foregroundStyle(.triText2)
                     }
                 }
@@ -124,7 +124,7 @@ struct GoalView: View {
                 .contentTransition(.numericText())
             ProgressView(value: min(Double(freed), Double(goal)), total: Double(max(goal, 1))).accessibilityHidden(true)
             if lib.binCount > 0 {
-                Text("\(Fmt.size(lib.binNetBytes)) de plus t'attendent dans la corbeille de Tri : vide-la pour récupérer la place.").font(.footnote).foregroundStyle(.triText2)
+                Text("\(Fmt.size(lib.binNetBytes)) de plus t'attendent dans la corbeille de Bazarde : vide-la pour récupérer la place.").font(.footnote).foregroundStyle(.triText2)
                 TriSecondaryButton(title: "Ouvrir la corbeille") { showBin = true }
             }
         }

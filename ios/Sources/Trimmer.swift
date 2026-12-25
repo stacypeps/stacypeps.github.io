@@ -32,7 +32,7 @@ struct FilmTrimmer: View {
                 .coordinateSpace(.named("film"))
             }
             .frame(height: 60)
-            Text(kept == 0...1 ? "Glisse les deux traits bleus pour ne garder qu'un passage."
+            Text(kept == 0...1 ? "Glisse les deux poignées pour ne garder qu'un passage."
                  : "Gardé : de \(Fmt.duration(kept.lowerBound * item.duration)) à \(Fmt.duration(kept.upperBound * item.duration)), sur \(Fmt.duration(item.duration))")
                 .font(.footnote).foregroundStyle(.triText2)
         }

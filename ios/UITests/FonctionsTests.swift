@@ -31,7 +31,7 @@ final class FonctionsTests: XCTestCase {
     func testCorbeille() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["SIMULATOR_UDID"] == nil, "supprime une photo")
         let app = open()
-        let bin = button(app, "Corbeille de Tri")
+        let bin = button(app, "Corbeille de Bazarde")
         XCTAssertTrue(bin.waitForExistence(timeout: 10)); sleep(2)
         if !bin.label.hasSuffix("vide") {
             bin.tap(); button(app, "Tout restaurer").tap(); sleep(1)
@@ -39,7 +39,7 @@ final class FonctionsTests: XCTestCase {
             button(app, "Fermer").tap(); sleep(1)
         }
         XCTAssertTrue(bin.label.hasSuffix("vide"), bin.label)
-        button(app, "Mettre dans la corbeille de Tri").tap(); sleep(1)
+        button(app, "Mettre dans la corbeille de Bazarde").tap(); sleep(1)
         XCTAssertTrue(bin.label.contains("1 élément"), bin.label)
         bin.tap(); sleep(2); shot("corbeille-1")
         button(app, "Supprimer 1").tap()

@@ -25,7 +25,7 @@ struct TabTools: ToolbarContent {
                 .animation(.snappy, value: n)
             }
                 .tint(n > 0 ? TriTheme.danger : TriTheme.text)
-                .accessibilityLabel(n > 0 ? "Corbeille de Tri, \(Fmt.items(n)), \(Fmt.size(lib.binBytes))" : "Corbeille de Tri, vide")
+                .accessibilityLabel(n > 0 ? "Corbeille de Bazarde, \(Fmt.items(n)), \(Fmt.size(lib.binBytes))" : "Corbeille de Bazarde, vide")
             Button(action: settings) { Image(systemName: "gearshape") }.tint(TriTheme.text).accessibilityLabel("Réglages")
         }
     }
@@ -117,7 +117,7 @@ struct SpaceTab: View {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(spacing: 8) {
                     TriPrimaryButton(title: "Faire de la place", action: goal)
-                    Text("Dis combien il te faut, Tri prépare le plan.").font(.footnote).foregroundStyle(.triText2)
+                    Text("Dis combien il te faut, Bazarde prépare le plan.").font(.footnote).foregroundStyle(.triText2)
                 }
                 VStack(spacing: 0) {
                     mode("Nettoyage rapide", "Doublons, photos floues, vieilles captures", "sparkles.rectangle.stack", express)

@@ -15,7 +15,7 @@ enum CompressError: LocalizedError {
         case .cloud: return "iCloud ne répond plus : le téléchargement n'avance pas. Réessaie avec un bon Wi-Fi."
         case .network: return "Cette vidéo est sur iCloud et le réseau ne suffit pas. Connecte-toi au Wi-Fi, ou autorise les données cellulaires pour Photos."
         case .space: return "Il n'y a pas assez de place sur l'iPhone pour télécharger cette vidéo depuis iCloud."
-        case .interrupted: return "iOS a arrêté la compression. Garde Tri ouvert à l'écran. L'original n'a pas été touché."
+        case .interrupted: return "iOS a arrêté la compression. Garde Bazarde ouvert à l'écran. L'original n'a pas été touché."
         case .cancelled: return "Compression annulée. L'original n'a pas été touché."
         }
     }
@@ -370,7 +370,7 @@ struct CompressSheet: View {
                         BigSize(bytes: max(0, item.size - result), size: 120)
                         Text("à gagner").font(.title2.bold())
                         BeforeAfterFilm(item: item, after: result).padding(.vertical, 12)
-                        Text("La nouvelle version est dans ta galerie, même date et même lieu. L'original attend dans la corbeille de Tri. La place se libère quand tu le supprimes : regarde la copie dans Photos avant, si tu veux.")
+                        Text("La nouvelle version est dans ta galerie, même date et même lieu. L'original attend dans la corbeille de Bazarde. La place se libère quand tu le supprimes : regarde la copie dans Photos avant, si tu veux.")
                             .font(.subheadline).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, TriTheme.margin).padding(.top, 28)
@@ -421,12 +421,12 @@ struct CompressSheet: View {
                             TriSecondaryButton(title: sampling ? fetching.map { "Téléchargement depuis iCloud, \(Int($0 * 100)) %" } ?? "Compression des extraits…" : "Tester la qualité avant", action: test).disabled(sampling)
                         }
                         if inCloud, !running {
-                            Text("Cette vidéo est sur iCloud : Tri doit d'abord télécharger \(Fmt.size(item.size)). La place gagnée le sera surtout sur iCloud.").font(.footnote).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
+                            Text("Cette vidéo est sur iCloud : Bazarde doit d'abord télécharger \(Fmt.size(item.size)). La place gagnée le sera surtout sur iCloud.").font(.footnote).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
                         }
                         if item.losesEffect {
                             Text("Ralenti ou vidéo cinématique : l'effet sera figé dans la copie, tu ne pourras plus le modifier.").font(.footnote).foregroundStyle(.triDanger)
                         }
-                        Text((cutting ? "Ce que tu coupes n'existera plus que dans l'original. " : "") + (asIs ? "" : "Compresser enlève toujours un peu de qualité. ") + "L'original attend dans la corbeille de Tri : tu compares, puis tu décides.")
+                        Text((cutting ? "Ce que tu coupes n'existera plus que dans l'original. " : "") + (asIs ? "" : "Compresser enlève toujours un peu de qualité. ") + "L'original attend dans la corbeille de Bazarde : tu compares, puis tu décides.")
                             .font(.footnote).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
                         if let error { Text(error).font(.footnote).foregroundStyle(.triDanger) }
                     }
@@ -435,7 +435,7 @@ struct CompressSheet: View {
                 if running {
                     VStack(alignment: .leading, spacing: 8) {
                         TriProgress(value: meter.step?.value ?? 0)
-                        Text("\(meter.text). Garde Tri ouvert.").font(.footnote).foregroundStyle(.triText2)
+                        Text("\(meter.text). Garde Bazarde ouvert.").font(.footnote).foregroundStyle(.triText2)
                         TriSecondaryButton(title: "Annuler") { canceller?.cancel() }.padding(.top, 6)
                     }
                     .padding(.horizontal, TriTheme.margin).padding(.bottom, 20)
@@ -688,7 +688,7 @@ struct CompressAllView: View {
                 }
                 TriPrimaryButton(title: selection.isEmpty ? "Choisis une vidéo" : "Compresser \(Fmt.items(selection.count, "vidéo", "vidéos"))") { Task { await run() } }
                     .disabled(selection.isEmpty)
-                Text(toDownload > 0 ? "\(Fmt.size(toDownload)) à télécharger depuis iCloud. Mets-toi en Wi-Fi et garde Tri ouvert." : "Garde l'app ouverte et l'iPhone branché pendant la compression.").font(.footnote).foregroundStyle(.triText2)
+                Text(toDownload > 0 ? "\(Fmt.size(toDownload)) à télécharger depuis iCloud. Mets-toi en Wi-Fi et garde Bazarde ouvert." : "Garde l'app ouverte et l'iPhone branché pendant la compression.").font(.footnote).foregroundStyle(.triText2)
             }
             .padding(.horizontal, TriTheme.margin).padding(.vertical, 12).background(TriTheme.background.ignoresSafeArea()).overlay(alignment: .top) { Rule() }
         }
@@ -700,7 +700,7 @@ struct CompressAllView: View {
     private var toDownload: Int64 { videos.filter { selection.contains($0.id) && cloud.contains($0.id) }.reduce(0) { $0 + $1.size } }
     private func chip(_ t: String, _ symbol: String, on: Bool) -> some View {
         Label(t, systemImage: symbol).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44)
-            .background(on ? TriTheme.accent : TriTheme.surface2, in: Capsule()).foregroundStyle(on ? TriTheme.onColor : TriTheme.text)
+            .background(on ? TriTheme.accent : TriTheme.surface2, in: Capsule()).foregroundStyle(on ? TriTheme.onAccent : TriTheme.text)
     }
 
     private var progressView: some View {

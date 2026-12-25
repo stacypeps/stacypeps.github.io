@@ -25,11 +25,11 @@ struct CompareView: View {
                     if let p = lib.analysisProgress {
                         TriEmpty(title: "Recherche en cours", text: "\(Int(p * 100)) % de tes photos comparées. Continue à trier, les groupes arriveront ici.")
                     } else {
-                        TriEmpty(title: "Rien à comparer", text: "Tri n'a pas trouvé de photos presque pareilles. Il regarde aussi celles que tu ajoutes.")
+                        TriEmpty(title: "Rien à comparer", text: "Bazarde n'a pas trouvé de photos presque pareilles. Il regarde aussi celles que tu ajoutes.")
                     }
                 } else if index >= groups.count {
                     TriEndScreen(title: "Tous les groupes sont triés",
-                                 message: binned == 0 ? "Tu as tout gardé." : "\(Fmt.items(binned, "photo mise", "photos mises")) dans la corbeille de Tri. Rien n'est supprimé tant que tu ne l'as pas vidée.") {
+                                 message: binned == 0 ? "Tu as tout gardé." : "\(Fmt.items(binned, "photo mise", "photos mises")) dans la corbeille de Bazarde. Rien n'est supprimé tant que tu ne l'as pas vidée.") {
                         TriPrimaryButton(title: "Terminé") { lib.saveState(); dismiss() }
                     }
                 } else {
@@ -71,7 +71,7 @@ struct CompareView: View {
             }
             .frame(height: 96)
             Text(category == .scenes ? "Elles se ressemblent, à toi de voir. Touche la grande photo pour la jeter ou la garder."
-                 : "Touche une miniature pour la voir, touche la grande photo pour la garder ou non. « Conseil » : \(mostFaces > 0 ? "yeux ouverts, sourire et netteté" : "la plus nette") selon Tri.")
+                 : "Touche une miniature pour la voir, touche la grande photo pour la garder ou non. « Conseil » : \(mostFaces > 0 ? "yeux ouverts, sourire et netteté" : "la plus nette") selon Bazarde.")
                 .font(.footnote).foregroundStyle(.triText2).multilineTextAlignment(.center).padding(.horizontal, TriTheme.margin)
             HStack(spacing: 10) {
                 TriSecondaryButton(title: "Tout garder") { commit(keepAll: true) }

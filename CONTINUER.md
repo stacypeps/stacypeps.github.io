@@ -1,6 +1,6 @@
-# Reprise du projet Tri (note de passation)
+# Reprise du projet Bazarde (ancien nom : Tri)
 
-App iOS « Tri » : nettoyer la galerie photos/vidéos (swipe, doublons, similaires, rafales, flou,
+App iOS « Bazarde » (nom proposé le 25 décembre 2026, marque dans `marque/`) : nettoyer la galerie photos/vidéos (swipe, doublons, similaires, rafales, flou,
 captures, compression vidéo). SwiftUI + PhotoKit, iOS 17, tout en local, rien n'est envoyé.
 
 ## Règles

@@ -106,7 +106,7 @@ struct LiveView: View {
             } else if originals.isEmpty {
                 TriPrimaryButton(title: "Fermer") { dismiss() }
             } else {
-                Text("Les photos fixes sont dans ta galerie, même date, même lieu, mêmes albums. Les Live Photos d'origine attendent dans la corbeille de Tri.")
+                Text("Les photos fixes sont dans ta galerie, même date, même lieu, mêmes albums. Les Live Photos d'origine attendent dans la corbeille de Bazarde.")
                     .font(.footnote).foregroundStyle(.triText2)
                 TriPrimaryButton(title: "Supprimer \(Fmt.items(originals.count, "original", "originaux"))", color: TriTheme.danger, busy: deleting) {
                     Task {

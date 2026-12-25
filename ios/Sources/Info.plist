@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>fr</string>
 	<key>CFBundleDisplayName</key>
-	<string>Tri</string>
+	<string>Bazarde</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -29,9 +29,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Tri peut marquer tes photos favorites.</string>
+	<string>Bazarde peut marquer tes photos favorites.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Tri analyse ta galerie directement sur ton iPhone pour trouver ce qui prend de la place. Rien ne quitte ton téléphone.</string>
+	<string>Bazarde analyse ta galerie directement sur ton iPhone pour trouver ce qui prend de la place. Rien ne quitte ton téléphone.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

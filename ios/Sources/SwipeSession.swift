@@ -163,7 +163,7 @@ struct SwipeSession: View {
         }) { BinView() }
         .sheet(item: $filing) { it in AlbumPicker { file(it, in: $0) }.presentationDetents([.medium, .large]) }
         .sharing($sharing)
-        .alert("Photo non rangée", isPresented: $filingFailed) { Button("OK") {} } message: { Text("iOS a refusé. Vérifie que Tri a l'accès complet à tes photos.") }
+        .alert("Photo non rangée", isPresented: $filingFailed) { Button("OK") {} } message: { Text("iOS a refusé. Vérifie que Bazarde a l'accès complet à tes photos.") }
         .task(id: note) {
             guard note != nil else { return }
             try? await Task.sleep(for: .seconds(2))
@@ -468,7 +468,7 @@ struct ChoiceButtons: View {
     let choose: (Decision) -> Void
     var body: some View {
         HStack(spacing: 18) {
-            button("trash", "Mettre dans la corbeille de Tri", TriTheme.danger, .delete)
+            button("trash", "Mettre dans la corbeille de Bazarde", TriTheme.danger, .delete)
             button("heart", "Garder en favori", TriTheme.text, .favorite)
             button("checkmark", "Garder", TriTheme.accent, .keep)
         }
@@ -577,8 +577,8 @@ struct DoneView: View {
             SuccessView(bytes: freed, doneTitle: "Continuer", done: close)
         } else if lib.binCount > 0 {
             TriEndScreen(bytes: here > 0 ? here : lib.binBytes,
-                         title: here == 0 ? "dans la corbeille de Tri" : timeUp ? "à jeter, en 60 secondes" : "à jeter",
-                         message: (here > 0 && here < lib.binBytes ? "Avec tes choix d'avant, la corbeille de Tri contient \(Fmt.items(lib.binCount)), \(Fmt.size(lib.binBytes))." : "\(Fmt.items(lib.binCount)) en tout.") + " Rien n'est encore supprimé.", sheet: sheet) {
+                         title: here == 0 ? "dans la corbeille de Bazarde" : timeUp ? "à jeter, en 60 secondes" : "à jeter",
+                         message: (here > 0 && here < lib.binBytes ? "Avec tes choix d'avant, la corbeille de Bazarde contient \(Fmt.items(lib.binCount)), \(Fmt.size(lib.binBytes))." : "\(Fmt.items(lib.binCount)) en tout.") + " Rien n'est encore supprimé.", sheet: sheet) {
                 TriPrimaryButton(title: "Vérifier \(Fmt.items(lib.binCount))") { showBin = true }.disabled(deleting)
                 TriSecondaryButton(title: deleting ? "Suppression…" : "Tout supprimer", color: TriTheme.danger) {
                     Task {

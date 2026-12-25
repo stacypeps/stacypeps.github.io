@@ -13,7 +13,7 @@ final class Router {
 
 struct SprintIntent: AppIntent {
     static let title: LocalizedStringResource = "Tri de 60 secondes"
-    static let description = IntentDescription("Ouvre Tri et lance un tri rapide. Rien n'est supprimé sans toi.")
+    static let description = IntentDescription("Ouvre Bazarde et lance un tri rapide. Rien n'est supprimé sans toi.")
     static let openAppWhenRun = true
     @MainActor func perform() async throws -> some IntentResult {
         Router.shared.request = .sprint
@@ -23,7 +23,7 @@ struct SprintIntent: AppIntent {
 
 struct HeaviestIntent: AppIntent {
     static let title: LocalizedStringResource = "Voir les plus lourds"
-    static let description = IntentDescription("Ouvre Tri sur les photos et vidéos les plus lourdes.")
+    static let description = IntentDescription("Ouvre Bazarde sur les photos et vidéos les plus lourdes.")
     static let openAppWhenRun = true
     @MainActor func perform() async throws -> some IntentResult {
         Router.shared.request = .category(.heaviest)

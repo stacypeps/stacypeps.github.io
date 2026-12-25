@@ -3,12 +3,14 @@ import SwiftUI
 // MARK: - Système de design Tri (une seule source pour couleurs, rayons, espacements)
 
 enum TriTheme {
-    // Les couleurs d'iOS : l'app se tait, les photos parlent
+    // Les couleurs d'iOS, plus une : le jaune de Bazarde en sombre, le noir en clair (le jaune ne se lit pas sur blanc)
     static let background = Color(.systemBackground)
     static let surface2 = Color(.secondarySystemBackground)
     static let text = Color(.label)
     static let text2 = Color(.secondaryLabel)
-    static let accent = Color(.systemBlue)
+    static let accent = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1, green: 0.84, blue: 0.04, alpha: 1) : UIColor(white: 0.07, alpha: 1) })
+    /// Écrit sur l'accent
+    static let onAccent = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.07, alpha: 1) : .white })
     static let danger = Color(.systemRed)
     static let star = Color(.systemPink)
     static let onColor = Color.white
@@ -52,17 +54,18 @@ struct TriPrimaryButton: View {
     var busy = false
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
+    private var ink: Color { color == TriTheme.accent ? TriTheme.onAccent : TriTheme.onColor }
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                if busy { ProgressView().tint(TriTheme.onColor) } else if let symbol { Image(systemName: symbol) }
+                if busy { ProgressView().tint(ink) } else if let symbol { Image(systemName: symbol) }
                 Text(title).font(.headline).contentTransition(.numericText()).dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: TriTheme.buttonHeight)
             .background(enabled || busy ? color : TriTheme.surface2, in: Capsule())
             .contentShape(Capsule())
-            .foregroundStyle(enabled || busy ? TriTheme.onColor : TriTheme.text2)
+            .foregroundStyle(enabled || busy ? ink : TriTheme.text2)
         }
         .buttonStyle(PressStyle())
         .allowsHitTesting(!busy)

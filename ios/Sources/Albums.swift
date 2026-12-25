@@ -99,7 +99,7 @@ struct AlbumPicker: View {
             .background(TableBackground())
             .navigationTitle("Ranger dans un album").navigationBarTitleDisplayMode(.inline)
             .toolbar { TriClose { dismiss() } }
-            .alert("Album non créé", isPresented: $failed) { Button("OK") {} } message: { Text("iOS a refusé. Vérifie que Tri a l'accès complet à tes photos.") }
+            .alert("Album non créé", isPresented: $failed) { Button("OK") {} } message: { Text("iOS a refusé. Vérifie que Bazarde a l'accès complet à tes photos.") }
         }
         .task { rows = await Task.detached(priority: .userInitiated) { Albums.all() }.value }
     }

@@ -10,7 +10,7 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    Text("Bienvenue dans Tri").font(.largeTitle.bold()).frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                    Text("Bienvenue dans Bazarde").font(.largeTitle.bold()).frame(maxWidth: .infinity).multilineTextAlignment(.center)
                         .padding(.top, 72).padding(.bottom, 20).accessibilityAddTraits(.isHeader)
                     line("hand.draw", "Glisse, c'est trié", "À gauche tu jettes, à droite tu gardes, vers le haut c'est un favori.")
                     line("arrow.uturn.backward", "Rien n'est supprimé sans toi", "Les photos jetées attendent dans une corbeille. C'est toi qui la vides.")
@@ -44,7 +44,7 @@ struct OnboardingView: View {
 struct DeniedView: View {
     var body: some View {
         VStack(spacing: 0) {
-            TriEmpty(title: "Autorise l'accès à tes photos", text: "Tri doit les voir pour t'aider à les trier. Elles restent sur ton iPhone. Dans Réglages, touche Photos, puis « Accès complet ».", back: false, symbol: "lock")
+            TriEmpty(title: "Autorise l'accès à tes photos", text: "Bazarde doit les voir pour t'aider à les trier. Elles restent sur ton iPhone. Dans Réglages, touche Photos, puis « Accès complet ».", back: false, symbol: "lock")
             TriPrimaryButton(title: "Ouvrir les Réglages") {
                 if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
             }
@@ -172,7 +172,7 @@ struct ScanningCard: View {
     let progress: Double
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Tri regarde ta galerie").font(.title2.bold())
+            Text("Bazarde regarde ta galerie").font(.title2.bold())
             TriProgress(value: progress)
             Text(progress < 0.01 ? "Tout se passe sur ton iPhone. La première fois, ça peut prendre une minute." : "\(Int(progress * 100)) %. Tout se passe sur ton iPhone.")
                 .font(.subheadline).foregroundStyle(.triText2)
@@ -294,7 +294,7 @@ struct LimitedBanner: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.triDanger)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Accès limité").font(.subheadline.bold())
-                Text("Tri ne voit que les photos que tu as choisies : les chiffres ne concernent pas toute ta photothèque.").font(.footnote).foregroundStyle(.triText2)
+                Text("Bazarde ne voit que les photos que tu as choisies : les chiffres ne concernent pas toute ta photothèque.").font(.footnote).foregroundStyle(.triText2)
                 Button("Autoriser toutes les photos") { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.font(.footnote.bold())
             }
         }
@@ -309,7 +309,7 @@ struct HistoryCard: View {
             TriSectionHeader(title: "Activité")
             VStack(spacing: 10) {
                 HStack {
-                    Text("Supprimé avec Tri").foregroundStyle(.triText2)
+                    Text("Supprimé avec Bazarde").foregroundStyle(.triText2)
                     Spacer()
                     Text(Fmt.size(lib.freedTotal)).font(.headline).monospacedDigit()
                 }
@@ -359,7 +359,7 @@ struct SettingsView: View {
                 Section("Tes habitudes") {
                     let known = Trait.allCases.filter { lib.habits.outOfTen($0) != nil }
                     if known.isEmpty {
-                        Text("Tri apprend de tes choix pour te montrer d'abord ce que tu jettes d'habitude. Encore quelques tris et tu verras tes tendances ici.").font(.footnote).foregroundStyle(.triText2)
+                        Text("Bazarde apprend de tes choix pour te montrer d'abord ce que tu jettes d'habitude. Encore quelques tris et tu verras tes tendances ici.").font(.footnote).foregroundStyle(.triText2)
                     }
                     ForEach(known, id: \.self) { t in
                         LabeledContent(t.plural.prefix(1).uppercased() + t.plural.dropFirst(), value: "\(lib.habits.outOfTen(t) ?? 0) sur 10 à la corbeille")
@@ -367,11 +367,11 @@ struct SettingsView: View {
                     if !known.isEmpty { Button("Oublier mes habitudes", role: .destructive) { lib.forgetHabits() }.foregroundStyle(.triDanger) }
                 }
                 Section("Confidentialité") {
-                    Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. Tri garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions) dans son propre espace.")
+                    Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. Bazarde garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions) dans son propre espace.")
                         .font(.footnote).foregroundStyle(.triText2)
                 }
                 Section("Bon à savoir") {
-                    Text("Les favoris et les photos notées 4 ou 5 étoiles ne sont jamais proposés. Glisser à gauche met dans la corbeille de Tri : rien n'est supprimé avant ta confirmation dans iOS. Les éléments supprimés restent 30 jours dans Photos › Supprimés récemment.")
+                    Text("Les favoris et les photos notées 4 ou 5 étoiles ne sont jamais proposés. Glisser à gauche met dans la corbeille de Bazarde : rien n'est supprimé avant ta confirmation dans iOS. Les éléments supprimés restent 30 jours dans Photos › Supprimés récemment.")
                         .font(.footnote).foregroundStyle(.triText2)
                 }
                 Section {

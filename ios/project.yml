@@ -19,13 +19,13 @@ targets:
     info:
       path: Sources/Info.plist
       properties:
-        CFBundleDisplayName: Tri
+        CFBundleDisplayName: Bazarde
         CFBundleDevelopmentRegion: fr
         CFBundleLocalizations: [fr]   # tailles en « Mo / Go » et boutons iOS en français
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        NSPhotoLibraryUsageDescription: "Tri analyse ta galerie directement sur ton iPhone pour trouver ce qui prend de la place. Rien ne quitte ton téléphone."
-        NSPhotoLibraryAddUsageDescription: "Tri peut marquer tes photos favorites."
+        NSPhotoLibraryUsageDescription: "Bazarde analyse ta galerie directement sur ton iPhone pour trouver ce qui prend de la place. Rien ne quitte ton téléphone."
+        NSPhotoLibraryAddUsageDescription: "Bazarde peut marquer tes photos favorites."
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true   # 120 images par seconde sur les iPhone Pro
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

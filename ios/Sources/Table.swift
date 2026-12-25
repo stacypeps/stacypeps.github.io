@@ -49,7 +49,7 @@ struct ChoiceMark: View {
     var amount: CGFloat = 1
     var size: CGFloat = 24
     var body: some View {
-        Image(systemName: kind.symbol).font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(.white)
+        Image(systemName: kind.symbol).font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(kind == .keep ? TriTheme.onAccent : .white)
             .frame(width: size, height: size).background(kind.color, in: Circle())
             .overlay(Circle().strokeBorder(.white, lineWidth: max(1.5, size * 0.05)))
             .scaleEffect(0.6 + 0.4 * amount).opacity(amount)
