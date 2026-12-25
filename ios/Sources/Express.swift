@@ -103,8 +103,8 @@ struct ExpressRow: View {
                         Spacer()
                         Text(Fmt.size(group.bytes)).font(.edge).foregroundStyle(.triText2)
                     }
-                    Color.clear.frame(height: 104)
-                        .overlay(alignment: .leading) { FilmStrip(items: Array(group.items.prefix(8)), height: 72, crossed: selection) }
+                    Color.clear.frame(height: 80)
+                        .overlay(alignment: .leading) { FilmStrip(items: Array(group.items.prefix(8)), height: 80, crossed: selection) }
                     Text(group.subtitle).font(.footnote).foregroundStyle(.triText2)
                 }
                 .foregroundStyle(TriTheme.text)
@@ -167,7 +167,7 @@ struct PickGridScreen: View {
     let items: [MediaItem]
     @Binding var selection: Set<String>
     /// Ce que veut dire cocher : une croix pour jeter, un cercle pour garder
-    var kind = GreaseMark.Kind.cross
+    var kind = ChoiceMark.Kind.delete
     /// Ce que cocher fait gagner
     var weight: (MediaItem) -> Int64 = \.size
     var hint = "Touche une photo, ou barre toute une rangée d'un trait. Appui long pour voir en grand."
@@ -221,7 +221,7 @@ struct PickGridScreen: View {
     private func horizontal(_ v: DragGesture.Value) -> Bool { abs(v.translation.width) > abs(v.translation.height) * 1.2 }
 
     private var bytes: Int64 { items.filter { selection.contains($0.id) }.reduce(0) { $0 + weight($1) } }
-    private var ink: Color { kind == .cross ? TriTheme.danger : TriTheme.accent }
+    private var ink: Color { kind == .delete ? TriTheme.danger : TriTheme.accent }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -272,7 +272,7 @@ struct PickTile: View {
     let item: MediaItem
     var target: CGFloat = 130
     let selected: Bool
-    var kind = GreaseMark.Kind.cross
+    var kind = ChoiceMark.Kind.delete
     let weight: Int64
     let toggle: () -> Void
     var body: some View {
@@ -283,14 +283,15 @@ struct PickTile: View {
                 .overlay(alignment: .bottomLeading) {
                     EdgePrint(item.isVideo ? "\(Fmt.size(weight)) · \(Fmt.duration(item.duration))" : Fmt.size(weight)).padding(4)
                 }
-                .overlay { GreaseMark(kind: kind, amount: selected ? 1 : 0, width: 7).padding(18).animation(.easeOut(duration: 0.25), value: selected) }
+                .overlay { if selected && kind == .delete { Color.black.opacity(0.35) } }
+                .overlay(alignment: .bottomTrailing) { ChoiceMark(kind: kind, amount: selected ? 1 : 0).padding(5).animation(.easeOut(duration: 0.25), value: selected) }
                 .accessibilityElement()
                 .accessibilityLabel("\(item.isVideo ? "Vidéo" : "Photo") du \(Fmt.date(item.date)), \(Fmt.size(item.size))")
                 .accessibilityAddTraits(selected ? .isSelected : [])
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button(kind == .cross ? (selected ? "Garder" : "Supprimer") : (selected ? "Laisser telle quelle" : "Choisir"), systemImage: kind == .cross && !selected ? "trash" : "checkmark", action: toggle)
+            Button(kind == .delete ? (selected ? "Garder" : "Supprimer") : (selected ? "Laisser telle quelle" : "Choisir"), systemImage: kind == .delete && !selected ? "trash" : "checkmark", action: toggle)
         } preview: {
             Group {
                 if item.motion > 0 { LivePlayer(asset: item.asset) }

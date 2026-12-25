@@ -3,35 +3,26 @@ import SwiftUI
 // MARK: - Système de design Tri (une seule source pour couleurs, rayons, espacements)
 
 enum TriTheme {
-    /// Table lumineuse le jour, chambre noire (lampe rouge) la nuit
-    private static func light(_ day: UInt32, _ night: UInt32) -> Color {
-        Color(UIColor { UIColor(Color(hex: $0.userInterfaceStyle == .dark ? night : day)) })
-    }
-    static let background = light(0xE7E8E6, 0x160504)
-    static let tableLight = light(0xFFFFFF, 0x35100B)
-    static let surface2 = light(0xD3D5D3, 0x431811)
-    static let text = light(0x111316, 0xFFD2C7)
-    static let text2 = light(0x50534F, 0xD79A8C)
-    /// Pellicule
-    static let film = light(0x111316, 0x050101)
-    // Trois couleurs, trois actions : garder, jeter, favori
-    static let accent = light(0x1F3FE0, 0x8FA2FF)
-    static let danger = light(0xD8330F, 0xFF6A48)
-    static let star = Color(hex: 0xF5B800)
-    /// Aplats des boutons de choix : les mêmes jour et nuit, la lampe change l'ambiance, pas le langage
-    static let deleteFill = Color(hex: 0xD8330F), keepFill = Color(hex: 0x1F3FE0)
-    static let onColor = light(0xFFFFFF, 0x160504)
+    // Les couleurs d'iOS : l'app se tait, les photos parlent
+    static let background = Color(.systemBackground)
+    static let surface2 = Color(.secondarySystemBackground)
+    static let text = Color(.label)
+    static let text2 = Color(.secondaryLabel)
+    static let accent = Color(.systemBlue)
+    static let danger = Color(.systemRed)
+    static let star = Color(.systemPink)
+    static let onColor = Color.white
 
     static let margin: CGFloat = 20
-    static let radius: CGFloat = 3
-    static let buttonHeight: CGFloat = 60
+    static let radius: CGFloat = 12
+    static let buttonHeight: CGFloat = 50
 }
 
-/// Réglage « Lumière » de l'app
+/// Réglage « Apparence » de l'app
 enum LightMode: String, CaseIterable, Identifiable {
-    case table = "Table lumineuse", darkroom = "Chambre noire", auto = "Comme l'iPhone"
+    case auto = "Comme l'iPhone", light = "Clair", dark = "Sombre"
     var id: String { rawValue }
-    var scheme: ColorScheme? { self == .table ? .light : self == .darkroom ? .dark : nil }
+    var scheme: ColorScheme? { self == .light ? .light : self == .dark ? .dark : nil }
 }
 
 extension ShapeStyle where Self == Color {
@@ -47,38 +38,17 @@ extension Color {
     }
 }
 
-/// Bloc posé sur la table : un filet au-dessus, pas de carte
 struct TriBlock: ViewModifier {
-    func body(content: Content) -> some View {
-        VStack(alignment: .leading, spacing: 14) { Rule(); content }.frame(maxWidth: .infinity, alignment: .leading)
-    }
+    func body(content: Content) -> some View { content.frame(maxWidth: .infinity, alignment: .leading) }
 }
 extension View {
     func triBlock() -> some View { modifier(TriBlock()) }
 }
 
-/// Amorce de pellicule : le coin entaillé qu'on glisse dans l'appareil
-struct LeaderShape: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        let cut = min(34, r.width * 0.12), h = r.height * 0.4
-        p.move(to: CGPoint(x: r.minX, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX - cut - 10, y: r.minY))
-        p.addQuadCurve(to: CGPoint(x: r.maxX - cut, y: r.minY + 10), control: CGPoint(x: r.maxX - cut, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX - cut, y: r.minY + h - 8))
-        p.addQuadCurve(to: CGPoint(x: r.maxX - cut + 8, y: r.minY + h), control: CGPoint(x: r.maxX - cut, y: r.minY + h))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.minY + h))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
-        p.closeSubpath()
-        return p
-    }
-}
-
 struct TriPrimaryButton: View {
     let title: String
     var symbol: String? = nil
-    var color: Color = TriTheme.text
+    var color: Color = TriTheme.accent
     var busy = false
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
@@ -90,8 +60,8 @@ struct TriPrimaryButton: View {
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: TriTheme.buttonHeight)
-            .background(enabled || busy ? color : TriTheme.surface2, in: LeaderShape())
-            .contentShape(Rectangle())
+            .background(enabled || busy ? color : TriTheme.surface2, in: Capsule())
+            .contentShape(Capsule())
             .foregroundStyle(enabled || busy ? TriTheme.onColor : TriTheme.text2)
         }
         .buttonStyle(PressStyle())
@@ -113,11 +83,11 @@ struct CircleIcon: View {
 }
 struct CircleIconLabel: View {
     let symbol: String
-    /// Posé sur une photo ou une vidéo : fond de pellicule pour rester lisible
+    /// Posé sur une photo ou une vidéo : voile sombre pour rester lisible
     var onPhoto = false
     var body: some View {
         Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(onPhoto ? .white : TriTheme.text)
-            .frame(width: 44, height: 44).background(onPhoto ? TriTheme.film : .clear).contentShape(Rectangle())
+            .frame(width: 44, height: 44).background { if onPhoto { Circle().fill(.black.opacity(0.45)) } }.contentShape(Rectangle())
     }
 }
 
@@ -156,24 +126,20 @@ struct TriBarText: ToolbarContent {
     }
 }
 
-/// Rien à montrer : dit en grand, comme le reste de l'app
-/// Rien à montrer : une vue vide, une phrase, et une sortie
+/// Rien à montrer : l'écran vide d'iOS, et une sortie
 struct TriEmpty: View {
     let title: String
     let text: String
     /// Faux dans un onglet : il n'y a rien à fermer
     var back = true
+    var symbol = "photo.on.rectangle.angled"
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            FilmBase().overlay { Rectangle().fill(TriTheme.tableLight).padding(.vertical, 18).padding(.horizontal, 7) }
-                .frame(width: 176, height: 146).accessibilityHidden(true)
-            Text(title).font(.big(52)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-            Text(text).font(.body).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
-            if back { TriPrimaryButton(title: "Retour") { dismiss() }.padding(.top, 8) }
+        ContentUnavailableView {
+            Label(title, systemImage: symbol)
+        } description: { Text(text).foregroundStyle(.triText2) } actions: {
+            if back { Button("Retour") { dismiss() }.font(.headline).buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large) }
         }
-        .padding(TriTheme.margin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
@@ -188,43 +154,14 @@ struct BigPercent: View {
         }
         .lineLimit(1).minimumScaleFactor(0.5)
         .animation(.snappy, value: Int(value * 100))
-        .accessibilityHidden(true)   // dit par la pellicule
+        .accessibilityHidden(true)   // dit par la barre
     }
 }
 
-/// Avancement : la pellicule se déroule sur sa piste, visible aussi dans la chambre noire
 struct TriProgress: View {
     let value: Double
-    /// Ce qui est traité : les vraies vues se développent avec l'avancement
-    var items: [MediaItem] = []
-    private var views: [MediaItem] {
-        let n = min(items.count, 6)
-        return (0..<n).map { items[$0 * items.count / n] }
-    }
     var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                if items.isEmpty {
-                    Rectangle().fill(.triSurface2)
-                    FilmBase().frame(width: min(g.size.width, max(26, g.size.width * value)))
-                } else {
-                    FilmBase()
-                    strip.opacity(0.22)
-                    strip.mask(alignment: .leading) { Rectangle().frame(width: g.size.width * min(1, max(0, value))) }
-                }
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel("Avancement")
-        .accessibilityValue("\(Int(value * 100)) %")
-    }
-    private var strip: some View {
-        HStack(spacing: 3) {
-            ForEach(views) { it in
-                Color.clear.overlay(AssetImage(asset: it.asset, target: CGSize(width: 360 / CGFloat(views.count), height: 120))).clipped()
-            }
-        }
-        .padding(.vertical, 13).padding(.horizontal, 3)
+        ProgressView(value: min(1, max(0, value))).accessibilityLabel("Avancement")
     }
 }
 
@@ -248,29 +185,15 @@ struct Receipt: View {
     }
 }
 
-/// Choix parmi quelques valeurs : des cases carrées, la choisie est pleine
 struct TriSegments<T: Hashable>: View {
     let label: String
     let options: [(value: T, title: String)]
     @Binding var selection: T
-    @Environment(\.isEnabled) private var enabled
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(options, id: \.value) { o in
-                let on = o.value == selection
-                Button { withAnimation(.snappy) { selection = o.value } } label: {
-                    Text(o.title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(on ? TriTheme.text : .clear).foregroundStyle(on ? TriTheme.onColor : TriTheme.text)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .opacity(enabled || on ? 1 : 0.4)   // le choix en cours reste lisible
-                .accessibilityLabel("\(label), \(o.title)")
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
+        Picker(label, selection: $selection.animation(.snappy)) {
+            ForEach(options, id: \.value) { Text($0.title).tag($0.value) }
         }
-        .overlay(Rectangle().strokeBorder(TriTheme.text.opacity(enabled ? 1 : 0.4), lineWidth: 1.5))
+        .pickerStyle(.segmented)
     }
 }
 
@@ -312,8 +235,9 @@ struct TriEndScreen<Actions: View>: View {
             ForEach(sheet.prefix(60), id: \.item.id) { e in
                 let cell = Color.clear.aspectRatio(1, contentMode: .fit)
                     .overlay(AssetImage(asset: e.item.asset, target: sheet.count > 4 ? CGSize(width: 90, height: 90) : CGSize(width: 180, height: 180)))
-                    .clipped().contentShape(Rectangle())   // une image large ne prend pas les touches de sa voisine
-                    .overlay { GreaseMark(kind: .init(e.decision), amount: drawn ? 1 : 0, width: flip == nil ? 4 : 3.5).padding(flip == nil ? 9 : 14) }
+                    .overlay { if e.decision == .delete { Color.black.opacity(0.45) } }
+                    .clipShape(RoundedRectangle(cornerRadius: 6)).contentShape(Rectangle())   // une image large ne prend pas les touches de sa voisine
+                    .overlay(alignment: .bottomTrailing) { ChoiceMark(kind: .init(e.decision), amount: drawn ? 1 : 0).padding(4) }
                 if let flip {
                     Button { UIImpactFeedbackGenerator(style: .light).impactOccurred(); flip(e.item) } label: { cell }
                         .buttonStyle(.plain)
@@ -322,8 +246,7 @@ struct TriEndScreen<Actions: View>: View {
                 } else { cell }
             }
         }
-        .padding(6).background(TriTheme.film)
-        .frame(maxWidth: flip == nil || sheet.count > 3 ? .infinity : 130 * CGFloat(sheet.count))   // pas de film vide
+                .frame(maxWidth: flip == nil || sheet.count > 3 ? .infinity : 130 * CGFloat(sheet.count))
         .accessibilityElement(children: flip == nil ? .ignore : .contain)
         .accessibilityLabel("Planche de ton tri : \(sheet.filter { $0.decision == .delete }.count) à jeter, \(sheet.filter { $0.decision != .delete }.count) à garder")
     }
@@ -332,7 +255,7 @@ struct TriEndScreen<Actions: View>: View {
 struct TriSecondaryButton: View {
     let title: String
     var symbol: String? = nil
-    var color = TriTheme.text
+    var color = TriTheme.accent
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -341,8 +264,8 @@ struct TriSecondaryButton: View {
                 Text(title).font(.headline)
             }
             .frame(maxWidth: .infinity, minHeight: 50)
-            .overlay(Rectangle().strokeBorder(color, lineWidth: 1.5))
-            .contentShape(Rectangle())
+            .background(TriTheme.surface2, in: Capsule())
+            .contentShape(Capsule())
             .foregroundStyle(color)
         }
         .buttonStyle(PressStyle())
@@ -354,7 +277,7 @@ struct TriSectionHeader: View {
     var subtitle: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.big(34))
+            Text(title).font(.title2.bold())
             if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(.triText2) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

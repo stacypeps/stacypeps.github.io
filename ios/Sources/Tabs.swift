@@ -5,56 +5,22 @@ import Photos
 
 enum TriTab: String, CaseIterable, Identifiable {
     case sort = "Trier", space = "Place", memories = "Souvenirs"
+    var symbol: String { self == .sort ? "photo.stack" : self == .space ? "internaldrive" : "calendar" }
     var id: String { rawValue }
 }
 
-/// Trois mots posés au bord de la table, plus discrets que les choix du tri
-struct TriTabBar: View {
-    @Binding var tab: TriTab
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(TriTab.allCases) { t in
-                let on = t == tab
-                Button { if !on { UISelectionFeedbackGenerator().selectionChanged(); tab = t } } label: {
-                    Text(t.rawValue).font(.subheadline.weight(on ? .bold : .medium)).foregroundStyle(on ? TriTheme.text : TriTheme.text2)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .overlay(alignment: .bottom) { if on { Rectangle().fill(TriTheme.text).frame(width: 22, height: 3).offset(y: -4) } }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .background { TriTheme.surface2.opacity(0.55).ignoresSafeArea(edges: .bottom) }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Onglets")
-    }
-}
-
-/// En-tête commun : le nom, la corbeille avec son poids, les réglages
-struct TabHeader: View {
+/// Corbeille avec son poids, et réglages : en haut à droite de chaque onglet
+struct TabTools: ToolbarContent {
     @Environment(Library.self) private var lib
-    let title: String
     let bin: () -> Void, settings: () -> Void
-    var body: some View {
+    var body: some ToolbarContent {
         let n = lib.partial ? 0 : lib.binCount
-        HStack(spacing: 6) {
-            Text(title).font(.big(30)).accessibilityAddTraits(.isHeader)
-            Spacer()
-            Button(action: bin) {
-                HStack(spacing: 6) {
-                    if n > 0 { Text(Fmt.size(lib.binBytes)).font(.edge).dynamicTypeSize(...DynamicTypeSize.xxxLarge).contentTransition(.numericText()).foregroundStyle(.triDanger) }
-                    Image(systemName: "trash").font(.system(size: 18, weight: .semibold)).foregroundStyle(n > 0 ? Color.triDanger : TriTheme.text)
-                        .symbolEffect(.bounce, value: n)
-                }
-                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                .animation(.snappy, value: n)
-            }
-            .accessibilityLabel(n > 0 ? "Corbeille de Tri, \(Fmt.items(n))" : "Corbeille de Tri, vide")
-            CircleIcon(symbol: "gearshape", label: "Réglages", action: settings)
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button(action: bin) { Image(systemName: n > 0 ? "trash.fill" : "trash").symbolEffect(.bounce, value: n) }
+                .tint(n > 0 ? TriTheme.danger : TriTheme.text)
+                .accessibilityLabel(n > 0 ? "Corbeille de Tri, \(Fmt.items(n)), \(Fmt.size(lib.binBytes))" : "Corbeille de Tri, vide")
+            Button(action: settings) { Image(systemName: "gearshape") }.tint(TriTheme.text).accessibilityLabel("Réglages")
         }
-        .padding(.horizontal, TriTheme.margin).padding(.trailing, -10)
     }
 }
 
@@ -73,7 +39,6 @@ struct SortTab: View {
     var body: some View {
         let kinds = lib.pileKinds
         VStack(spacing: 0) {
-            chips(kinds)
             if lib.items.isEmpty {
                 if lib.scanning { ScanningCard(progress: lib.scanProgress).padding(TriTheme.margin); Spacer() }
                 else { TriEmpty(title: "Galerie vide", text: "Prends quelques photos et reviens : elles t'attendront ici.", back: false) }
@@ -82,6 +47,7 @@ struct SortTab: View {
                     .id("\(kind.rawValue)-\(round)")
             }
         }
+        .toolbar { ToolbarItem(placement: .topBarLeading) { picker(kinds) } }
         .confirmationDialog("Trier autrement", isPresented: $choosing, titleVisibility: .visible) {
             Button("Les plus lourds") { session(.category(.heaviest)) }
             Button("Toute la galerie") { session(.category(.all)) }
@@ -96,36 +62,27 @@ struct SortTab: View {
     }
     private func go(_ k: PileKind) { withAnimation(.snappy) { kind = k; round += 1 } }
 
-    private func chips(_ kinds: [PileKind]) -> some View {
-        ScrollViewReader { reader in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 18) {
-                    ForEach(PileKind.allCases.filter { kinds.contains($0) || $0 == kind }) { k in
-                        word(k.title, on: k == kind) { if k != kind { go(k) } }.id(k)
-                    }
-                    if !lib.partial {
-                        Rectangle().fill(TriTheme.text.opacity(0.3)).frame(width: 1, height: 18).accessibilityHidden(true)
-                        word("60 secondes") { session(.sprint) }
-                        word("Intelligent") { session(.smart) }
-                        if !lib.compareGroups(for: .similar).isEmpty { word("Presque pareilles", action: twins) }
-                    }
-                }
-                .padding(.horizontal, TriTheme.margin)
+    /// Quelle pile : un seul menu, à la place du titre
+    private func picker(_ kinds: [PileKind]) -> some View {
+        Menu {
+            Picker("Pile", selection: Binding(get: { kind }, set: { if $0 != kind { go($0) } })) {
+                ForEach(PileKind.allCases.filter { kinds.contains($0) || $0 == kind }) { Text($0.title).tag($0) }
             }
-            .onChange(of: kind) { _, k in withAnimation { reader.scrollTo(k, anchor: .center) } }
+            if !lib.partial {
+                Section("Autres façons de trier") {
+                    Button("60 secondes", systemImage: "timer") { session(.sprint) }
+                    Button("Intelligent", systemImage: "wand.and.stars") { session(.smart) }
+                    if !lib.compareGroups(for: .similar).isEmpty { Button("Presque pareilles", systemImage: "square.on.square", action: twins) }
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Text(kind.title).font(.headline)
+                Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(.triText2)
+            }
+            .foregroundStyle(TriTheme.text).fixedSize()
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-    }
-
-    private func word(_ t: String, on: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(t).font(.subheadline.weight(on ? .bold : .medium)).foregroundStyle(on ? TriTheme.text : TriTheme.text2)
-                .frame(minHeight: 44)
-                .overlay(alignment: .bottom) { if on { Rectangle().fill(TriTheme.text).frame(height: 3).offset(y: -6) } }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityLabel("Pile : \(kind.title)")
     }
 }
 
@@ -133,17 +90,15 @@ struct SortTab: View {
 
 struct SpaceTab: View {
     @Environment(Library.self) private var lib
-    @Environment(\.dynamicTypeSize) private var typeSize
     let goal: () -> Void, express: () -> Void, studio: () -> Void, open: (Category) -> Void
     @State private var all = false
 
     var body: some View {
         let h = lib.home
         VStack(alignment: .leading, spacing: 26) {
-            HeavyStrip { open(.heaviest) }
             VStack(alignment: .leading, spacing: 4) {
                 BigSize(bytes: h.potential > 0 ? h.potential : h.photoBytes + h.videoBytes, size: 88)
-                Text(h.potential > 0 ? "à examiner" : "de photos et de vidéos").font(.title3.weight(.semibold))
+                Text(h.potential > 0 ? "à examiner" : "de photos et de vidéos").font(.headline)
                 Text("Sur \(Fmt.size(h.photoBytes + h.videoBytes)). Rien n'est supprimé sans toi.")
                     .font(.footnote).foregroundStyle(.triText2)
                 if let p = lib.analysisProgress {
@@ -155,36 +110,40 @@ struct SpaceTab: View {
             VStack(alignment: .leading, spacing: 16) {
                 TriPrimaryButton(title: "Faire de la place", action: goal)
                     .accessibilityHint("Choisis combien de place il te faut, Tri te propose un plan")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20, alignment: .topLeading), count: typeSize.isAccessibilitySize ? 1 : 2), alignment: .leading, spacing: 0) {
-                    mode("Express", "Par groupes entiers", express)
-                    mode("Studio vidéo", h.compressGain > 0 ? "Environ \(Fmt.size(h.compressGain)) à gagner" : "Coupe et compresse", studio)
+                VStack(spacing: 0) {
+                    mode("Express", "Nettoie par groupes entiers", "bolt", express)
+                    Divider().padding(.leading, 44)
+                    mode("Studio vidéo", h.compressGain > 0 ? "Environ \(Fmt.size(h.compressGain)) à gagner" : "Coupe et compresse", "video", studio)
                 }
             }
             if lib.status == .limited { LimitedBanner() }
             // Ce qui rapporte le plus d'abord ; les très larges, qui contiennent tout, à la fin
             let wide: Set<Category> = [.old, .all]
-            let list = Category.allCases.filter { $0 != .heaviest && $0 != .later && h.tiles[$0] != nil }
+            let list = Category.allCases.filter { $0 != .later && h.tiles[$0] != nil }
                 .sorted { (wide.contains($0) ? 1 : 0, -(h.tiles[$0]?.bytes ?? 0)) < (wide.contains($1) ? 1 : 0, -(h.tiles[$1]?.bytes ?? 0)) }
             if !list.isEmpty {
                 TriSectionHeader(title: "Ce qui pèse", subtitle: "Du plus lourd au plus léger.")
-                ForEach(all ? list : Array(list.prefix(4))) { c in CategoryStrip(category: c) { open(c) } }
-                if list.count > 4 {
-                    TriSecondaryButton(title: all ? "Montrer moins" : Fmt.items(list.count - 4, "autre catégorie", "autres catégories")) { withAnimation(.snappy) { all.toggle() } }
+                ForEach(all ? list : Array(list.prefix(5))) { c in CategoryStrip(category: c) { open(c) } }
+                if list.count > 5 {
+                    TriSecondaryButton(title: all ? "Montrer moins" : Fmt.items(list.count - 5, "autre catégorie", "autres catégories")) { withAnimation(.snappy) { all.toggle() } }
                 }
             }
             if !lib.history.isEmpty { HistoryCard() }
         }
     }
 
-    private func mode(_ title: String, _ detail: String, _ action: @escaping () -> Void) -> some View {
+    private func mode(_ title: String, _ detail: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 2) {
-                Rule().padding(.bottom, 12)
-                Text(title).font(.big(28)).foregroundStyle(TriTheme.text).lineLimit(1).minimumScaleFactor(0.7)
-                Text(detail).font(.footnote).foregroundStyle(.triText2)
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.title3).foregroundStyle(.triAccent).frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(TriTheme.text)
+                    Text(detail).font(.footnote).foregroundStyle(.triText2)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 4)
-            .contentShape(Rectangle())
+            .padding(.vertical, 10).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .combine)
@@ -204,9 +163,9 @@ struct MemoriesTab: View {
             if let first = past.first {
                 Button(action: day) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(Date().formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "fr_FR")))).font(.big(72)).lineLimit(1).minimumScaleFactor(0.5)
+                        Text(Date().formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "fr_FR")))).font(.title2.bold())
                         Text("\(ThisDayView.ago(first.0)), \(Fmt.items(past.count, "souvenir", "souvenirs"))").font(.subheadline).foregroundStyle(.triText2)
-                        Color.clear.frame(height: 232).overlay(alignment: .leading) { FilmStrip(items: past.prefix(8).map(\.1), height: 200, whole: true).allowsHitTesting(false) }
+                        Color.clear.frame(height: 200).overlay(alignment: .leading) { FilmStrip(items: past.prefix(8).map(\.1), height: 200, whole: true).allowsHitTesting(false) }
                     }
                     .foregroundStyle(TriTheme.text).contentShape(Rectangle())
                 }
@@ -219,7 +178,7 @@ struct MemoriesTab: View {
             }
             MomentsRow { session(.moment($0)) }
             if !months.isEmpty {
-                TriSectionHeader(title: "Mois par mois", subtitle: "Un mois, un chapitre.")
+                TriSectionHeader(title: "Mois par mois")
                 ForEach(Array(months)) { m in
                     StripRow(title: "\(MonthStat.name(m.id)) \(m.year)", detail: m.done > 0 ? "\(Fmt.count(m.done)) sur \(Fmt.count(m.count)) triés" : nil,
                              count: m.count - m.done, bytes: m.bytes, covers: m.covers) { session(.month(m.id)) }

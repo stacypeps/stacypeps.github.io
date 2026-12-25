@@ -381,7 +381,7 @@ struct CompressSheet: View {
                     VStack(alignment: .leading, spacing: 18) {
                         if let sample, !asIs { CurtainCompare(sample: sample) } else {
                             ZStack {
-                                AssetImage(asset: item.asset, target: CGSize(width: 360, height: 230), fill: false, placeholder: TriTheme.film)
+                                AssetImage(asset: item.asset, target: CGSize(width: 360, height: 230), fill: false, placeholder: .black)
                                 if let p = preview.player { LoopingVideo(player: p) }
                             }
                             .frame(maxWidth: .infinity).frame(height: 230)
@@ -434,7 +434,7 @@ struct CompressSheet: View {
                 }
                 if running {
                     VStack(alignment: .leading, spacing: 8) {
-                        TriProgress(value: meter.step?.value ?? 0).frame(height: 32)
+                        TriProgress(value: meter.step?.value ?? 0)
                         Text("\(meter.text). Garde Tri ouvert.").font(.footnote).foregroundStyle(.triText2)
                         TriSecondaryButton(title: "Annuler") { canceller?.cancel() }.padding(.top, 6)
                     }
@@ -495,35 +495,22 @@ struct CompressSheet: View {
     }
 }
 
-/// Avant et après, à la même échelle : la longueur de pellicule est la place prise
+/// Avant et après, à la même échelle
 struct BeforeAfterFilm: View {
     let item: MediaItem
     let after: Int64
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drawn = false
     var body: some View {
-        GeometryReader { g in
-            VStack(alignment: .leading, spacing: 8) {
-                film(width: g.size.width)
-                    .overlay { GreaseMark(kind: .cross, amount: drawn ? 1 : 0, width: 7).padding(.horizontal, 60).padding(.vertical, 8) }
-                Text("Avant, \(Fmt.size(item.size))").font(.edge).foregroundStyle(.triText2)
-                film(width: max(52, g.size.width * Double(after) / Double(max(item.size, 1))))
-                    .overlay { GreaseMark(kind: .circle, amount: drawn ? 1 : 0, width: 5).padding(-9) }
-                    .padding(.top, 14)
-                Text("Après, \(Fmt.size(after))").font(.edge).foregroundStyle(.triAccent).padding(.top, 6)
-            }
+        VStack(alignment: .leading, spacing: 16) {
+            bar("Avant", item.size, 1, Color(.systemGray3))
+            bar("Après", after, Double(after) / Double(max(item.size, 1)), TriTheme.accent)
         }
-        .frame(height: 248)
-        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.7).delay(0.3)) { drawn = true } }
         .accessibilityElement().accessibilityLabel("Avant \(Fmt.size(item.size)), après \(Fmt.size(after))")
     }
-    private func film(width: CGFloat) -> some View {
-        Color.clear.overlay(alignment: .leading) {
-            HStack(spacing: 3) { ForEach(0..<7, id: \.self) { _ in AssetImage(asset: item.asset, target: CGSize(width: 78, height: 50)).frame(width: 78, height: 50) } }
+    private func bar(_ name: String, _ size: Int64, _ part: Double, _ color: Color) -> some View {
+        VStack(spacing: 6) {
+            HStack { Text(name); Spacer(); Text(Fmt.size(size)).monospacedDigit() }.font(.subheadline)
+            GeometryReader { g in Capsule().fill(color).frame(width: max(8, g.size.width * min(1, part))) }.frame(height: 8)
         }
-        .clipped()
-        .padding(.vertical, 16).padding(.horizontal, 5)
-        .frame(width: width, height: 82).background(FilmBase())
     }
 }
 
@@ -682,10 +669,10 @@ struct CompressAllView: View {
                                 }
                                 .overlay(alignment: .topTrailing) {
                                     if cloud.contains(v.id) {
-                                        Image(systemName: "icloud").font(.footnote.weight(.semibold)).foregroundStyle(.white).padding(5).background(TriTheme.film).padding(4)
+                                        Image(systemName: "icloud").font(.footnote.weight(.semibold)).foregroundStyle(.white).shadow(color: .black.opacity(0.7), radius: 2).padding(6)
                                     }
                                 }
-                                .overlay { GreaseMark(kind: .circle, amount: on ? 1 : 0, width: 6).padding(14).padding(.bottom, 26).animation(.easeOut(duration: 0.3), value: on) }
+                                .overlay(alignment: .bottomTrailing) { ChoiceMark(kind: .keep, amount: on ? 1 : 0).padding(5).animation(.snappy, value: on) }
                         }
                         .buttonStyle(.plain)
                         .contextMenu { Button("Couper ou tester la qualité", systemImage: "scissors") { testing = v } }
@@ -713,7 +700,7 @@ struct CompressAllView: View {
     private var toDownload: Int64 { videos.filter { selection.contains($0.id) && cloud.contains($0.id) }.reduce(0) { $0 + $1.size } }
     private func chip(_ t: String, _ symbol: String, on: Bool) -> some View {
         Label(t, systemImage: symbol).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44)
-            .background(on ? TriTheme.text : .clear).overlay(Rectangle().strokeBorder(TriTheme.text, lineWidth: 1.5)).foregroundStyle(on ? TriTheme.onColor : TriTheme.text)
+            .background(on ? TriTheme.accent : TriTheme.surface2, in: Capsule()).foregroundStyle(on ? TriTheme.onColor : TriTheme.text)
     }
 
     private var progressView: some View {
@@ -722,7 +709,7 @@ struct CompressAllView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if finished { BigSize(bytes: saved, size: 128) } else { BigPercent(value: overall) }
                 Text(finished ? "à gagner, une fois les originaux supprimés" : "Vidéo \(min(current + 1, total)) sur \(total)\(saved > 0 ? ", déjà \(Fmt.size(saved)) à gagner" : "")").font(.title3.bold())
-                TriProgress(value: overall, items: todo).animation(.easeInOut, value: overall).frame(height: 84)
+                TriProgress(value: overall).animation(.easeInOut, value: overall)
                 if finished, !originals.isEmpty {
                     Receipt(rows: [("\(Fmt.items(originals.count, "original", "originaux"))", Fmt.size(originalBytes)),
                                    ("\(Fmt.items(originals.count, "copie", "copies")), même date, lieu et albums", Fmt.size(originalBytes - saved)),

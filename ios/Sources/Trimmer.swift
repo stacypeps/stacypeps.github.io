@@ -23,7 +23,7 @@ struct FilmTrimmer: View {
                         Color(white: 0.2).overlay { if i < frames.count { Image(decorative: frames[i], scale: 1).resizable().scaledToFill() } }.clipped()
                     }
                 }
-                .padding(.vertical, 16).background(FilmBase())
+                .clipShape(RoundedRectangle(cornerRadius: 8))
                 // Les chutes : voilées, hors du passage gardé
                 .overlay(alignment: .leading) { TriTheme.background.opacity(0.82).frame(width: a) }
                 .overlay(alignment: .trailing) { TriTheme.background.opacity(0.82).frame(width: max(0, w - b)) }
@@ -31,7 +31,7 @@ struct FilmTrimmer: View {
                 .overlay(alignment: .leading) { handle("Fin").offset(x: b - 22).gesture(drag(w, start: false)) }
                 .coordinateSpace(.named("film"))
             }
-            .frame(height: 92)
+            .frame(height: 60)
             Text(kept == 0...1 ? "Glisse les deux traits bleus pour ne garder qu'un passage."
                  : "Gardé : de \(Fmt.duration(kept.lowerBound * item.duration)) à \(Fmt.duration(kept.upperBound * item.duration)), sur \(Fmt.duration(item.duration))")
                 .font(.footnote).foregroundStyle(.triText2)
@@ -51,7 +51,7 @@ struct FilmTrimmer: View {
 
     private func handle(_ name: String) -> some View {
         let start = name == "Début"
-        return Rectangle().fill(TriTheme.accent).frame(width: 6).padding(.vertical, -4)
+        return Capsule().fill(TriTheme.accent).frame(width: 6).padding(.vertical, -4)
             .frame(width: 44).contentShape(Rectangle())
             .accessibilityElement()
             .accessibilityLabel("\(name) du passage gardé")

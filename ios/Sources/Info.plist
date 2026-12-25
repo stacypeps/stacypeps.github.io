@@ -31,10 +31,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Tri analyse ta galerie directement sur ton iPhone pour trouver ce qui prend de la place. Rien ne quitte ton téléphone.</string>
 	<key>UILaunchScreen</key>
-	<dict>
-		<key>UIColorName</key>
-		<string>Table</string>
-	</dict>
+	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

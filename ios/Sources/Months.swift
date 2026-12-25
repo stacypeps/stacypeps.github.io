@@ -51,7 +51,7 @@ struct YearView: View {
                     }
                     .padding(.horizontal, TriTheme.margin)
                 }
-                BottomAction(title: left == 0 ? "Tout est trié" : "Revoir toute l'année", subtitle: left == 0 ? nil : "Tu décides pour chaque photo.", busy: false, disabled: left == 0, color: TriTheme.text) { session = .year(year) }
+                BottomAction(title: left == 0 ? "Tout est trié" : "Revoir toute l'année", subtitle: left == 0 ? nil : "Tu décides pour chaque photo.", busy: false, disabled: left == 0, color: TriTheme.accent) { session = .year(year) }
             }
             .background(TableBackground())
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)   // aussi pour la place réservée au poids
@@ -64,32 +64,20 @@ struct YearView: View {
     private func row(_ m: MonthStat, top: Double) -> some View {
         let finished = m.done == m.count
         return Button { session = .month(m.id) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Rule()
-                HStack(alignment: .firstTextBaseline) {
-                    Text(MonthStat.name(m.id)).font(.big(32))
-                        .overlay { if finished { GreaseMark(kind: .line, width: 4).frame(height: 14).padding(.horizontal, -4) } }   // chapitre terminé
-                    Spacer()
-                    Text(finished ? "Trié" : m.done == 0 ? Fmt.items(m.count) : "\(Fmt.count(m.done)) sur \(Fmt.count(m.count)) triés").font(.edge).foregroundStyle(.triText2)
-                }
-                .padding(.top, 6)
-                GeometryReader { g in
-                    let w = max(26, (g.size.width - min(sizeRoom, 140)) * Double(m.bytes) / top)
-                    HStack(spacing: 8) {
-                        // Ce qui est trié s'estompe : il reste le film à passer en revue
-                        FilmBase().frame(width: w)
-                            .mask(alignment: .leading) {
-                                HStack(spacing: 0) {
-                                    Color.black.opacity(0.25).frame(width: w * Double(m.done) / Double(max(m.count, 1)))
-                                    Color.black
-                                }
-                            }
-                        Text(Fmt.size(m.bytes)).font(.edge).foregroundStyle(.triText2).fixedSize()
+            VStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(MonthStat.name(m.id)).foregroundStyle(finished ? TriTheme.text2 : TriTheme.text)
+                        Text(finished ? "Trié" : m.done == 0 ? Fmt.items(m.count) : "\(Fmt.count(m.done)) sur \(Fmt.count(m.count)) triés").font(.subheadline).foregroundStyle(.triText2)
                     }
+                    Spacer()
+                    Text(Fmt.size(m.bytes)).font(.subheadline).monospacedDigit().foregroundStyle(.triText2)
+                    Image(systemName: finished ? "checkmark" : "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 }
-                .frame(height: 30)
+                if m.done > 0, !finished { ProgressView(value: Double(m.done), total: Double(max(m.count, 1))) }
+                Divider()
             }
-            .foregroundStyle(TriTheme.text).padding(.bottom, 16).contentShape(Rectangle())
+            .padding(.top, 10).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle()).disabled(finished)
         .accessibilityElement(children: .ignore)
@@ -117,11 +105,11 @@ struct ThisDayView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 30) {
-                            Text(Date().formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "fr_FR")))).font(.big(72))
+                            Text(Date().formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "fr_FR")))).font(.title2.bold())
                             ForEach(list, id: \.years) { g in
                                 VStack(alignment: .leading, spacing: 10) {
                                     HStack(alignment: .firstTextBaseline) {
-                                        Text(Self.ago(g.years)).font(.big(34)).accessibilityAddTraits(.isHeader)
+                                        Text(Self.ago(g.years)).font(.headline).accessibilityAddTraits(.isHeader)
                                         Spacer()
                                         Text(Fmt.items(g.items.count)).font(.edge).foregroundStyle(.triText2)
                                     }
@@ -130,14 +118,14 @@ struct ThisDayView: View {
                                             ForEach(g.items) { it in
                                                 let w = 220 * min(1.6, max(0.6, Double(it.asset.pixelWidth) / Double(max(it.asset.pixelHeight, 1))))
                                                 Button { viewing = it } label: {
-                                                    AssetImage(asset: it.asset, target: CGSize(width: w, height: 220), placeholder: Color(white: 0.2)).frame(width: w, height: 220)
+                                                    AssetImage(asset: it.asset, target: CGSize(width: w, height: 220)).frame(width: w, height: 220).clipShape(RoundedRectangle(cornerRadius: TriTheme.radius, style: .continuous))
                                                         .contentShape(Rectangle())
                                                 }
                                                 .buttonStyle(.plain)
                                                 .accessibilityLabel("\(it.isVideo ? "Vidéo" : "Photo") du \(Fmt.dateTime(it.date))")
                                             }
                                         }
-                                        .padding(.vertical, 16).padding(.horizontal, 6).background(FilmBase())
+                                        
                                     }
                                     .scrollClipDisabled()
                                 }
@@ -146,7 +134,7 @@ struct ThisDayView: View {
                         }
                         .padding(TriTheme.margin)
                     }
-                    BottomAction(title: left == 0 ? "Tout est trié" : "Trier \(Fmt.items(left))", subtitle: nil, busy: false, disabled: left == 0, color: TriTheme.text) {
+                    BottomAction(title: left == 0 ? "Tout est trié" : "Trier \(Fmt.items(left))", subtitle: nil, busy: false, disabled: left == 0, color: TriTheme.accent) {
                         session = .list(title: "Ce jour-là", items: list.flatMap(\.items))
                     }
                 }

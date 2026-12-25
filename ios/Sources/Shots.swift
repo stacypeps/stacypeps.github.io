@@ -127,7 +127,7 @@ struct ShotsView: View {
                         if let p = lib.shotProgress { Text("Lecture des captures, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2) }
                     }
                     ForEach(groups, id: \.kind) { g in
-                        StripRow(title: g.kind.title, detail: g.kind.subtitle, count: g.items.count, bytes: g.items.reduce(0) { $0 + $1.size }, covers: Array(g.items.prefix(8)), whole: true) {
+                        StripRow(title: g.kind.title, detail: g.kind.subtitle, count: g.items.count, bytes: g.items.reduce(0) { $0 + $1.size }, covers: Array(g.items.prefix(8))) {
                             session = .list(title: g.kind.title, items: g.items)
                         }
                     }

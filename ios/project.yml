@@ -26,8 +26,7 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSPhotoLibraryUsageDescription: "Tri analyse ta galerie directement sur ton iPhone pour trouver ce qui prend de la place. Rien ne quitte ton téléphone."
         NSPhotoLibraryAddUsageDescription: "Tri peut marquer tes photos favorites."
-        UILaunchScreen:
-          UIColorName: Table
+        UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
     settings:

@@ -45,9 +45,12 @@ Cleanup, puis avis de ChatGPT : l'app s'ouvre sur le tri, plus sur un chiffre. T
 - `Library.partial` : vrai tant que seule la première poignée de photos est chargée. Tout ce qui compte ou totalise attend `!partial`.
 - `publication/` : fiche App Store et politique de confidentialité, pas encore en ligne.
 
-**Design revu le 25 décembre** (critique ChatGPT : 8 puis 8,9/10, « ne refais plus de refonte, polis ») : bande de 20 vues qui avance d'un cran à
-chaque choix (`ReelStrip`), trois blocs de couleur identiques jour et nuit (`deleteFill`, `keepFill`), coup de pince dans le film quand on peut
-lâcher (`FilmShape.notched`), onglets discrets, fond neutre, Place ouverte par les plus gros fichiers, Souvenirs sans cadre.
+**Design actuel, 25 décembre : sobre, comme une app d'Apple.** L'utilisateur a rejeté la « table lumineuse » (blocs de couleur, pellicule,
+crayon gras, titres géants, boutons découpés, fond rouge) : « horrible », « codé par IA ». Ne pas y revenir. Règles :
+- La photo est le design. Autour : couleurs, police, `TabView`, menus, listes et contrôles standards d'iOS, clair et sombre.
+- Pas de décor, de métaphore, de dégradé ni de gros aplats. Rouge = jeter, bleu = garder et action principale, cœur = favori.
+- Trois boutons ronds partout (`ChoiceButtons`), une pastille dans un coin pour un choix (`ChoiceMark`). Le sujet de la pile est un menu en haut.
+- `TriTheme` garde les couleurs, `Font.big` renvoie aux tailles d'iOS, `TriEmpty` est l'écran vide d'iOS.
 
 **3.0 vérifiée au simulateur** : premier lancement, pile de 20 complète, annulation, planche corrigée, corbeille et vraie suppression, pile
 suivante, objectif, express, studio, Live Photos, nuit, très grand texte. **Pas encore** : vrai iPhone (vitesse, sons, vibrations), petit
@@ -57,13 +60,8 @@ suivante, objectif, express, studio, Live Photos, nuit, très grand texte. **Pas
 git, grep ou Xcode se figent. Chercher avec `find . -flags +dataless`, faire revenir avec `brctl download <fichier>`.
 
 ## Socle (v2.0)
-**Design « La table lumineuse »** (validé avec ChatGPT, l'utilisateur ne veut plus du look « IA vert ») :
-- Pellicule = vraies photos seulement. Crayon gras = un choix seulement (cercle bleu garder, croix vermillon jeter, étoile jaune favori).
-- Table claire le jour, « Chambre noire » rouge la nuit (Réglages > Lumière). Chiffres en SF compressé, jamais de texte long.
-- Interdit : cartes arrondies, dégradés de texte, halos, flou, fausses textures. Composants dans `Table.swift` et `Theme.swift`.
-
 **Fonctions ajoutées** : tri intelligent (`Habits.swift`), objectif de place (`Plan.swift`), Siri (`Shortcuts.swift`), studio vidéo et
-test de qualité (`QualityLab.swift`), couper une vidéo sur la pellicule, sans perte possible (`Trimmer.swift`), trait groupé dans les
+test de qualité (`QualityLab.swift`), couper une vidéo, sans perte possible (`Trimmer.swift`), trait groupé dans les
 grilles (`Express.swift`), « Même scène, autre jour » (`Scenes.swift`, empreintes Vision, seuil 0,42 mesuré), loupe en appui long.
 
 **Captures par usage** (`Shots.swift`) : texte lu sur l'iPhone puis oublié, `shots.json` ne garde que le rangement et la dernière date.
@@ -97,8 +95,8 @@ grand, thème nuit, 9 captures de test bien rangées, 2 Live Photos séparées a
 Gestes rapides : 8 sur 8 à trois par seconde. Deux fois, un geste s'est perdu juste après une installation (simulateur à froid, blocages
 jusqu'à 0,9 s) ; une première analyse rejouée n'a montré aucun blocage de plus de 92 ms. À confirmer sur un vrai iPhone.
 
-**Règles d'interface** : croix à gauche partout (`TriClose`, sans bulle de verre), choix en cases carrées (`TriSegments`), avancement en pellicule
-(`TriProgress`), écran vide en grand (`TriEmpty`), marges de 20, textes alignés à gauche. L'accueil tient sur un écran, les catégories moins
+**Règles d'interface** : croix à gauche partout (`TriClose`, sans bulle de verre), choix en `Picker` segmenté (`TriSegments`), barre d'avancement
+d'iOS (`TriProgress`), écran vide (`TriEmpty`), marges de 20, textes alignés à gauche. L'accueil tient sur un écran, les catégories moins
 urgentes sont derrière un bouton. Toute vignette recadrée prend `.contentShape(Rectangle())`, sinon elle vole les touches de sa voisine.
 
 **Pas encore vérifié** : Siri, VoiceOver, vrai iPhone, vraies captures d'apps (les 9 de test sont fabriquées), vraies Live Photos d'iPhone,

@@ -65,7 +65,7 @@ struct AlbumPicker: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 10) {
                         TextField("Nouvel album", text: $name).focused($typing).submitLabel(.done).onSubmit(create)
-                            .padding(.horizontal, 14).frame(minHeight: 50).overlay(Rectangle().strokeBorder(TriTheme.text, lineWidth: 1.5))
+                            .padding(.horizontal, 14).frame(minHeight: 50).background(TriTheme.surface2, in: RoundedRectangle(cornerRadius: TriTheme.radius))
                         Button(action: create) {
                             Text("Créer").font(.headline).padding(.horizontal, 18).frame(minHeight: 50)
                                 .background(cleanName.isEmpty ? TriTheme.surface2 : TriTheme.text).foregroundStyle(cleanName.isEmpty ? TriTheme.text2 : TriTheme.onColor)

@@ -84,16 +84,16 @@ struct GoalView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Combien de place ?").font(.big(52)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text("Combien de place veux-tu ?").font(.title2.bold())
                     if let free = DeviceSpace.free {
                         Text("Ton iPhone a environ \(Fmt.size(free)) de libre.").font(.subheadline).foregroundStyle(.triText2)
                     }
-                    // Grands tant que rien n'est choisi, puis en ligne pour laisser la place au plan
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: goal > 0 ? Self.choices.count : 3), spacing: 12) {
-                        ForEach(Self.choices, id: \.self, content: choice)
+                    Picker("Objectif", selection: Binding(get: { goal }, set: { choose($0) })) {
+                        ForEach(Self.choices, id: \.self) { Text("\($0 / 1_000_000_000) Go").tag($0) }
                     }
+                    .pickerStyle(.segmented)
                     if goal > 0 { plan } else {
-                        Text("Entoure un chiffre. Tri te propose le plan qui touche le moins de souvenirs : les copies identiques d'abord, puis les vidéos à alléger, et tes photos en dernier.")
+                        Text("Choisis un chiffre. Tri te propose le plan qui touche le moins de souvenirs : les copies identiques d'abord, puis les vidéos à alléger, et tes photos en dernier.")
                             .font(.subheadline).foregroundStyle(.triText2)
                     }
                 }
@@ -110,24 +110,11 @@ struct GoalView: View {
         .sheet(isPresented: $showBin, onDismiss: refresh) { BinView() }
     }
 
-    private func choice(_ g: Int) -> some View {
-        Button {
-            UISelectionFeedbackGenerator().selectionChanged()
-            if goal != g { base = Int(lib.netFreed) }
-            withAnimation(.easeOut(duration: 0.4)) { goal = g }
-            refresh()
-        } label: {
-            VStack(spacing: goal > 0 ? -4 : -14) {
-                Text("\(g / 1_000_000_000)").font(.big(goal > 0 ? 54 : 104)).foregroundStyle(TriTheme.text)
-                Text("Go").font(.edge).foregroundStyle(.triText2)
-            }
-            .frame(maxWidth: .infinity, minHeight: goal > 0 ? 92 : 150)
-            .overlay { GreaseMark(kind: .circle, amount: goal == g ? 1 : 0, width: 5).padding(.horizontal, 2) }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityLabel(Fmt.size(Int64(g)))
-        .accessibilityAddTraits(goal == g ? .isSelected : [])
+    private func choose(_ g: Int) {
+        UISelectionFeedbackGenerator().selectionChanged()
+        if goal != g { base = Int(lib.netFreed) }
+        withAnimation(.snappy) { goal = g }
+        refresh()
     }
 
     @ViewBuilder private var plan: some View {
@@ -135,10 +122,7 @@ struct GoalView: View {
             Text(freed >= Int64(goal) ? "Objectif atteint" : "\(Fmt.size(freed)) sur \(Fmt.size(Int64(goal)))")
                 .font(.big(40))
                 .contentTransition(.numericText())
-            GeometryReader { g in
-                Rule().frame(maxHeight: .infinity).overlay(alignment: .leading) { FilmBase().frame(width: freed == 0 ? 0 : max(26, g.size.width * min(1, Double(freed) / Double(goal)))) }
-            }
-            .frame(height: 34).accessibilityHidden(true)
+            ProgressView(value: min(Double(freed), Double(goal)), total: Double(max(goal, 1))).accessibilityHidden(true)
             if lib.binCount > 0 {
                 Text("\(Fmt.size(lib.binNetBytes)) de plus t'attendent dans la corbeille de Tri : vide-la pour récupérer la place.").font(.footnote).foregroundStyle(.triText2)
                 TriSecondaryButton(title: "Ouvrir la corbeille") { showBin = true }
@@ -160,16 +144,15 @@ struct GoalView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Rule()
                 HStack(alignment: .top, spacing: 14) {
-                    Text("\(n)").font(.big(54)).frame(width: 34, alignment: .leading)
+                    Text("\(n)").font(.headline).foregroundStyle(.triText2).frame(width: 18, alignment: .leading)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(s.title).font(.headline).multilineTextAlignment(.leading)
                         Text("\(Fmt.items(s.items.count)). \(s.note).").font(.footnote).foregroundStyle(.triText2).multilineTextAlignment(.leading)
                     }
-                    .padding(.top, 8)
                     Spacer(minLength: 0)
-                    BigSize(bytes: s.gain, size: 34, approx: true).fixedSize().padding(.top, 6)
+                    Text("≈ \(Fmt.size(s.gain))").font(.subheadline).monospacedDigit().foregroundStyle(.triText2).fixedSize()
                 }
-                Color.clear.frame(height: 82).overlay(alignment: .leading) { FilmStrip(items: Array(s.items.prefix(8)), height: 50).allowsHitTesting(false) }
+                Color.clear.frame(height: 64).overlay(alignment: .leading) { FilmStrip(items: Array(s.items.prefix(8)), height: 64).allowsHitTesting(false) }
             }
             .foregroundStyle(TriTheme.text).contentShape(Rectangle())
         }

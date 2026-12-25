@@ -65,7 +65,7 @@ struct BinView: View {
                                     .overlay(alignment: .bottomLeading) {
                                         EdgePrint(it.isVideo ? "\(Fmt.size(it.size)) · \(Fmt.duration(it.duration))" : Fmt.size(it.size)).padding(4)
                                     }
-                                    .overlay(alignment: .topTrailing) { GreaseMark(kind: .cross, width: 4).frame(width: 22, height: 22).padding(8) }
+                                    .overlay(alignment: .topTrailing) { ChoiceMark(kind: .delete).padding(5) }
                                     .accessibilityElement()
                                     .accessibilityLabel("\(it.isVideo ? "Vidéo" : "Photo") du \(Fmt.date(it.date)), \(Fmt.size(it.size))")
                                     .accessibilityHint("Restaurer")

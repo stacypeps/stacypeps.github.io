@@ -7,7 +7,7 @@ import AVKit
 @main
 struct TriApp: App {
     @State private var library = Library()
-    @AppStorage("light") private var light = LightMode.table
+    @AppStorage("light") private var light = LightMode.auto
     init() {
         // Si l'app a été coupée pendant une compression, son fichier de travail peut peser des Go
         let fm = FileManager.default

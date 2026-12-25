@@ -71,7 +71,7 @@ struct LiveView: View {
                 else if items.isEmpty {
                     TriEmpty(title: "Aucune Live Photo", text: "Les favorites et celles que tu as modifiées ne sont pas proposées.")
                 } else {
-                    PickGridScreen(title: "Live Photos", items: items, selection: $selection, kind: .circle, weight: \.motion,
+                    PickGridScreen(title: "Live Photos", items: items, selection: $selection, kind: .keep, weight: \.motion,
                                    hint: "Entoure celles dont l'image suffit : seul le petit film disparaît. Appui long pour revoir le mouvement.",
                                    commitTitle: "Garder l'image seule") { Task { await run() } }
                 }
@@ -93,7 +93,7 @@ struct LiveView: View {
             Spacer()
             if finished { BigSize(bytes: saved, size: 128) } else { BigPercent(value: Double(done) / Double(max(total, 1))) }
             Text(finished ? "à gagner, une fois les originaux supprimés" : "Photo \(min(done + 1, total)) sur \(total)").font(.title3.bold())
-            TriProgress(value: finished ? 1 : Double(done) / Double(max(total, 1)), items: todo).frame(height: 84)
+            TriProgress(value: finished ? 1 : Double(done) / Double(max(total, 1)))
             if finished, !originals.isEmpty {
                 Receipt(rows: [(Fmt.items(originals.count, "Live Photo", "Live Photos"), Fmt.size(before)),
                                (Fmt.items(originals.count, "image fixe", "images fixes"), Fmt.size(before - saved)),

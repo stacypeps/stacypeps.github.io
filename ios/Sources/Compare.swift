@@ -55,7 +55,7 @@ struct CompareView: View {
             Text("Groupe \(index + 1) sur \(groups.count) · \(Fmt.items(group.count, "photo", "photos"))").font(.footnote).foregroundStyle(.triText2)
             if let f = focus ?? group.first {
                 // La marque reste dans un coin : la photo doit se comparer sans rien devant
-                CardView(item: f, live: false, stamp: keep.contains(f.id) ? .circle : .cross)
+                CardView(item: f, live: false, stamp: keep.contains(f.id) ? .keep : .delete)
                     .padding(.horizontal, 14)
                     .contentShape(Rectangle())
                     .onTapGesture { toggle(f) }
@@ -70,7 +70,7 @@ struct CompareView: View {
                 .padding(.horizontal, TriTheme.margin)
             }
             .frame(height: 96)
-            Text(category == .scenes ? "Elles se ressemblent, à toi de voir. Touche la grande photo pour la barrer."
+            Text(category == .scenes ? "Elles se ressemblent, à toi de voir. Touche la grande photo pour la jeter ou la garder."
                  : "Touche une miniature pour la voir, touche la grande photo pour la garder ou non. « Conseil » : \(mostFaces > 0 ? "yeux ouverts, sourire et netteté" : "la plus nette") selon Tri.")
                 .font(.footnote).foregroundStyle(.triText2).multilineTextAlignment(.center).padding(.horizontal, TriTheme.margin)
             HStack(spacing: 10) {
@@ -111,9 +111,11 @@ struct CompareView: View {
         return Button { withAnimation(.snappy) { focus = it; touched = true } } label: {
             AssetImage(asset: it.asset, target: CGSize(width: 90, height: 90))
                 .frame(width: 80, height: 80)
-                .overlay { GreaseMark(kind: kept ? .circle : .cross, width: 5).padding(10) }
+                .overlay { if !kept { Color.black.opacity(0.4) } }
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(alignment: .bottomTrailing) { ChoiceMark(kind: kept ? .keep : .delete).padding(4) }
                 .padding(4)
-                .background(focus?.id == it.id ? TriTheme.film : .clear)
+                .overlay { if focus?.id == it.id { RoundedRectangle(cornerRadius: 11).strokeBorder(TriTheme.accent, lineWidth: 2.5) } }
                 .overlay(alignment: .topLeading) {
                     if category == .scenes { EdgePrint(it.date.formatted(.dateTime.month(.twoDigits).year(.twoDigits))).padding(6) }
                     else if it.id == best { EdgePrint("Conseil").padding(6) }

@@ -99,7 +99,7 @@ struct SwipeSession: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .gesture(drag)   // sur la pile, qui ne bouge pas avec la photo
-                .padding(.horizontal, 4).padding(.vertical, 10)
+                .padding(.horizontal, 12).padding(.vertical, 10)
                 if let shown = current ?? flyers.last?.item { caption(shown) }
                 buttons
             }
@@ -253,24 +253,17 @@ struct SwipeSession: View {
                 CircleIcon(symbol: "xmark", label: "Fermer", action: close)
                 Group {
                     if let s = secondsLeft, loaded, !finished {
-                        Text("\(Int(s.rounded(.up)))").font(.big(44)).foregroundStyle(s < 10 ? Color.triDanger : TriTheme.text).contentTransition(.numericText())
+                        Text("\(Int(s.rounded(.up)))").font(.title2.bold()).monospacedDigit().foregroundStyle(s < 10 ? Color.triDanger : TriTheme.text).contentTransition(.numericText())
                             .accessibilityLabel("\(Int(s.rounded(.up))) secondes")
                     } else { Text(source.title).font(.headline).lineLimit(1).minimumScaleFactor(0.8) }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44)
-                menu
+                Color.clear.frame(width: 44, height: 44)   // le titre reste au centre
             } }
             if loaded && !finished {
-                if let left = secondsLeft {
-                    GeometryReader { g in
-                        Rule().overlay(alignment: .leading) { Rectangle().fill(TriTheme.text).frame(width: g.size.width * left / 60, height: 4) }
-                            .animation(.linear(duration: 0.5), value: left)
-                    }
-                    .frame(height: 4).accessibilityHidden(true)
-                } else if sheetEnd <= queue.count, sheetEnd - sheetStart > 2 {   // une ou deux photos : rien à situer
-                    ReelStrip(items: Array(queue[sheetStart..<sheetEnd]), index: index - sheetStart)
-                        .padding(.horizontal, deck == nil ? -16 : -TriTheme.margin)
-                }
+                let size = sheetEnd - sheetStart
+                ProgressView(value: secondsLeft.map { $0 / 60 } ?? Double(min(index - sheetStart, size)) / Double(max(size, 1)))
+                    .tint(TriTheme.text2).animation(.linear(duration: secondsLeft == nil ? 0.2 : 0.5), value: secondsLeft ?? Double(index)).accessibilityHidden(true)
             }
         }
         .padding(.horizontal, deck == nil ? 16 : TriTheme.margin).padding(.top, 6)
@@ -315,7 +308,7 @@ struct SwipeSession: View {
             .onEnded { v in
                 if loupe != nil { loupe = nil; return }
                 guard !finished else { return }
-                guard Self.moved(v) else { offset = .zero; viewing = current; return }
+                guard Self.moved(v) || offset != .zero else { viewing = current; return }   // revenir au départ annule, n'ouvre pas
                 let w = v.translation.width, h = v.translation.height
                 let pw = v.predictedEndTranslation.width
                 if w > 110 || pw > 320 { decide(.keep) }
@@ -337,60 +330,40 @@ struct SwipeSession: View {
 
     // MARK: Boutons
 
-    /// Tout ce qui se lit est sur la table, jamais sur la photo
+    /// Tout ce qui se lit est sous la photo, jamais dessus
     private func caption(_ it: MediaItem) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .lastTextBaseline) {
-                BigSize(bytes: it.size, size: deck == nil ? 60 : 44)
-                Spacer(minLength: 12)
-                VStack(alignment: .trailing, spacing: 2) {
-                    let left = min(index, sheetEnd - 1) - sheetStart + 1, size = sheetEnd - sheetStart
-                    Text(queue.count == size ? "\(left) sur \(size)" : "\(left) sur \(size) · planche \(Fmt.count(sheetNumber))")
-                    Text(it.isVideo ? "\(Fmt.date(it.date)) · \(Fmt.duration(it.duration))" : Fmt.date(it.date))
-                    if deck == nil, lib.binCount > 0 {
-                        Text("\(Fmt.size(lib.binBytes)) à jeter").foregroundStyle(.triDanger).contentTransition(.numericText())
-                    }
-                }
-                .font(.edge).foregroundStyle(.triText2).lineLimit(1).minimumScaleFactor(0.7)
+        let left = min(index, sheetEnd - 1) - sheetStart + 1, size = sheetEnd - sheetStart
+        let why = it.id == found ? "retrouvée, \(Self.age(it.date))" : lib.reason(for: it)
+        let hint = !showHint ? nil : index == 0 ? "Glisse à gauche pour jeter, à droite pour garder." : "Vers le haut : favori. Vers le bas : plus tard."
+        return HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Fmt.date(it.date)).font(.headline)
+                Text(note ?? hint ?? [it.isVideo ? Fmt.duration(it.duration) : nil, Fmt.size(it.size), why].compactMap { $0 }.joined(separator: " · "))
+                    .font(.subheadline).foregroundStyle(.triText2).lineLimit(1).minimumScaleFactor(0.8)
             }
-            HStack(spacing: 8) {
-                if showHint {
-                    Text(index == 0 ? "Gauche : jeter. Droite : garder." : "Vers le haut : favori. Vers le bas : plus tard.").font(.subheadline.weight(.semibold))
-                } else {
-                    // Ligne toujours là : la photo ne bouge pas quand le texte change
-                    let line = note ?? (it.id == found ? "Retrouvée : \(Self.age(it.date))" : lib.reason(for: it))
-                    Text(line ?? " ").font(.subheadline.weight(.semibold)).lineLimit(2).accessibilityHidden(line == nil)
-                }
-                Spacer(minLength: 0)
-                HStack(spacing: 0) {
-                    CircleIcon(symbol: "arrow.uturn.backward", label: "Annuler le dernier choix") { undo() }.disabled(undoStack.isEmpty).opacity(undoStack.isEmpty ? 0.3 : 1)
-                    if deck != nil { menu }
-                }
-                .padding(.trailing, -12)
-            }
+            Spacer(minLength: 12)
+            Text("\(left) sur \(size)").font(.subheadline).monospacedDigit().foregroundStyle(.triText2)
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)   // la photo reste visible en très grand texte
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, TriTheme.margin)
     }
 
     private var buttons: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 8) {
             if deck == nil, !showHint, let c = current, secondsLeft == nil, Compressor.worthIt(c) {
-                Button { compressing = c } label: {
-                    Text("Compresser et gagner ≈ \(Fmt.size(c.size - Compressor.estimate(c)))").underline()
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.triAccent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .padding(.horizontal, TriTheme.margin).contentShape(Rectangle())
-                }
-                .buttonStyle(PressStyle())
+                Button("Compresser, gagner ≈ \(Fmt.size(c.size - Compressor.estimate(c)))") { compressing = c }
+                    .font(.subheadline.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule)
             }
-            HStack(spacing: 4) {
-                PencilButton(kind: .cross, title: "Jeter", label: "Mettre dans la corbeille de Tri", color: TriTheme.deleteFill) { decide(.delete) }
-                PencilButton(kind: .star, title: nil, label: "Garder en favori", color: TriTheme.star) { decide(.favorite) }.frame(width: 64)
-                PencilButton(kind: .circle, title: "Garder", label: "Garder", color: TriTheme.keepFill) { decide(.keep) }
+            HStack {
+                CircleIcon(symbol: "arrow.uturn.backward", label: "Annuler le dernier choix") { undo() }.disabled(undoStack.isEmpty).opacity(undoStack.isEmpty ? 0.3 : 1)
+                Spacer()
+                ChoiceButtons(choose: { decide($0) })
+                Spacer()
+                menu
             }
-            .padding(.horizontal, TriTheme.margin).padding(.top, 6).padding(.bottom, 12)
+            .padding(.horizontal, TriTheme.margin - 6)
         }
+        .padding(.top, 12).padding(.bottom, 14)
     }
 
     // MARK: Actions
@@ -470,27 +443,29 @@ struct SwipeSession: View {
     }
 }
 
-/// Grand bouton : la marque au crayon gras et son nom
-/// Un choix, une couleur : le bloc entier se touche
-struct PencilButton: View {
-    let kind: GreaseMark.Kind; let title: String?; let label: String; let color: Color; let action: () -> Void
+/// Les trois choix, partout pareils : jeter, favori, garder
+struct ChoiceButtons: View {
+    let choose: (Decision) -> Void
     var body: some View {
-        let ink = kind == .star ? Color(hex: 0x111316) : .white
-        Button(action: action) {
-            HStack(spacing: 10) {
-                GreaseMark(kind: kind, width: 4, color: ink).frame(width: 26, height: 26)
-                if let title { Text(title).font(.big(27)).foregroundStyle(ink) }
-            }
-            .frame(maxWidth: .infinity, minHeight: 58).background(color).contentShape(Rectangle())
+        HStack(spacing: 18) {
+            button("trash", "Mettre dans la corbeille de Tri", TriTheme.danger, .delete)
+            button("heart", "Garder en favori", TriTheme.text, .favorite)
+            button("checkmark", "Garder", TriTheme.accent, .keep)
+        }
+    }
+    private func button(_ symbol: String, _ label: String, _ color: Color, _ d: Decision) -> some View {
+        Button { choose(d) } label: {
+            Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(color)
+                .frame(width: 60, height: 60).background(TriTheme.surface2, in: Circle()).contentShape(Circle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel(label)
+        .accessibilityLabel(label).accessibilityRemoveTraits(.isSelected)   // iOS lit la coche comme « sélectionné »
     }
 }
 
-// MARK: - Vue de film
+// MARK: - La photo
 
-/// Une vue découpée dans la pellicule, à la forme de la photo
+/// La photo entière, à sa forme
 struct CardView: View {
     let item: MediaItem
     let live: Bool
@@ -498,32 +473,28 @@ struct CardView: View {
     /// Point regardé à la loupe, dans le repère de la vue
     var loupe: CGPoint? = nil
     /// Petite marque posée dans un coin
-    var stamp: GreaseMark.Kind? = nil
-    private static let edge: CGFloat = 18, side: CGFloat = 7
+    var stamp: ChoiceMark.Kind? = nil
 
     var body: some View {
         GeometryReader { g in
             let p = photoSize(in: g.size)
             ZStack {
                 if item.isVideo && live { AssetVideo(asset: item.asset) }
-                else { AssetImage(asset: item.asset, target: p, placeholder: Color(white: 0.2)) }
+                else { AssetImage(asset: item.asset, target: p) }
             }
             .frame(width: p.width, height: p.height)
             .overlay { SwipeMark(offset: mark) }
-            .overlay(alignment: .bottomTrailing) {
-                if let stamp { GreaseMark(kind: stamp, width: 6).frame(width: 40, height: 40).padding(12).background(TriTheme.background) }
-            }
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(alignment: .bottomTrailing) { if let stamp { ChoiceMark(kind: stamp, size: 36).padding(12) } }
             .overlay {
                 if let loupe { Loupe(asset: item.asset, photo: p, at: CGPoint(x: loupe.x - (g.size.width - p.width) / 2, y: loupe.y - (g.size.height - p.height) / 2)) }
             }
-            .padding(.vertical, Self.edge).padding(.horizontal, Self.side)
-            .background(FilmBase(shape: FilmShape(notched: mark.width < -110)))
             .frame(width: g.size.width, height: g.size.height)
         }
     }
 
     private func photoSize(in s: CGSize) -> CGSize {
-        let w = max(1, s.width - Self.side * 2), h = max(1, s.height - Self.edge * 2)
+        let w = max(1, s.width), h = max(1, s.height)
         let ratio = CGFloat(max(item.asset.pixelWidth, 1)) / CGFloat(max(item.asset.pixelHeight, 1))
         return w / h > ratio ? CGSize(width: h * ratio, height: h) : CGSize(width: w, height: w / ratio)
     }
@@ -537,14 +508,14 @@ struct Loupe: View {
     var body: some View {
         let x = min(max(at.x, 0), photo.width), y = min(max(at.y, 0), photo.height)
         let big = CGSize(width: photo.width * Self.zoom, height: photo.height * Self.zoom)
-        TriTheme.film
+        Color.black
             .overlay {
                 AssetImage(asset: asset, target: big, placeholder: .clear).frame(width: big.width, height: big.height)
                     .offset(x: big.width / 2 - x * Self.zoom, y: big.height / 2 - y * Self.zoom)
             }
             .frame(width: Self.size, height: Self.size)
             .clipShape(Circle())
-            .overlay(Circle().strokeBorder(.white, lineWidth: 3)).overlay(Circle().strokeBorder(TriTheme.film, lineWidth: 1.5))
+            .overlay(Circle().strokeBorder(.white, lineWidth: 3)).shadow(radius: 8)
             .position(x: x, y: y - 110)   // au-dessus du doigt
             .allowsHitTesting(false)
     }

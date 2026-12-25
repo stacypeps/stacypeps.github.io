@@ -18,7 +18,7 @@ Règle retenue : Tri ne décide jamais à la place de l'utilisateur, il lui donn
 | Couper au lieu de jeter | Deux traits sur la pellicule, sans perte si on veut |
 | Trait groupé | Un trait barre plusieurs photos, rien n'est supprimé directement |
 | Même scène, autre jour | Ressemblances à des jours différents, tout est gardé par défaut |
-| Table lumineuse | Nouvelle direction artistique complète |
+| Table lumineuse | Essayée puis retirée : décor rejeté par l'utilisateur, remplacée par le style standard d'iOS |
 | Captures par usage | Codes, billets, colis, conversations, date passée. Le texte lu n'est jamais gardé |
 | Live Photos : l'image seule | La photo reste identique, l'original attend dans la corbeille |
 | Dernier souvenir d'un moment | Une phrase dans le tri, une alerte dans la corbeille |
@@ -38,8 +38,6 @@ Règle retenue : Tri ne décide jamais à la place de l'utilisateur, il lui donn
 | Photo retrouvée | Une photo d'une autre année glissée dans la pile récente |
 | Trois sons, trois vibrations | Garder, jeter, favori se reconnaissent sans regarder ; se coupent dans les réglages |
 | « À récupérer » puis « libérés » | On ne confond jamais ce qui est choisi et ce qui est supprimé |
-| Bande qui avance d'un cran | On voit la pile se remplir de ses propres choix, comme un film qu'on arme |
-| Coup de pince dans le film | Montre l'instant où l'on peut lâcher pour jeter |
 
 ## Écartées
 - Marge de 84 pt en bas des listes : le contenu coupé par la barre, c'est le défilement normal ; tout est visible en bas de page.
