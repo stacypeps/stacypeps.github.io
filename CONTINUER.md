@@ -45,6 +45,10 @@ Cleanup, puis avis de ChatGPT : l'app s'ouvre sur le tri, plus sur un chiffre. T
 - `Library.partial` : vrai tant que seule la première poignée de photos est chargée. Tout ce qui compte ou totalise attend `!partial`.
 - `publication/` : fiche App Store et politique de confidentialité, pas encore en ligne.
 
+**3.0 vérifiée au simulateur** : premier lancement, pile de 20 complète, annulation, planche corrigée, corbeille et vraie suppression, pile
+suivante, objectif, express, studio, Live Photos, nuit, très grand texte. **Pas encore** : vrai iPhone (vitesse, sons, vibrations), petit
+écran (17e), « Ce jour-là » avec de vraies années.
+
 **Piège du Mac** : le projet est sur le Bureau, donc dans iCloud. Quand le disque est presque plein, iCloud retire les fichiers du Mac et
 git, grep ou Xcode se figent. Chercher avec `find . -flags +dataless`, faire revenir avec `brctl download <fichier>`.
 
