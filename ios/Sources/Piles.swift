@@ -74,15 +74,19 @@ extension Library {
 enum Feel {
     private static let light = UIImpactFeedbackGenerator(style: .light), soft = UIImpactFeedbackGenerator(style: .soft)
     private static let rigid = UIImpactFeedbackGenerator(style: .rigid), medium = UIImpactFeedbackGenerator(style: .medium)
-    private static var sounds: [String: SystemSoundID] = [:]
+    /// Cinq versions presque pareilles de chaque bruit (marque/sons_app.py), jouées à tour de rôle : cent fois le même son fatigue
+    private static var sounds: [String: [SystemSoundID]] = [:]
+    private static var turn = 0
 
     static func ready() {
         for g in [light, soft, rigid, medium] { g.prepare() }
         guard sounds.isEmpty else { return }
         for n in ["garder", "jeter", "favori"] {
-            guard let u = Bundle.main.url(forResource: n, withExtension: "wav") else { continue }
-            var id: SystemSoundID = 0
-            AudioServicesCreateSystemSoundID(u as CFURL, &id); sounds[n] = id
+            sounds[n] = (1...5).compactMap { k in
+                guard let u = Bundle.main.url(forResource: "\(n)\(k)", withExtension: "wav") else { return nil }
+                var id: SystemSoundID = 0
+                return AudioServicesCreateSystemSoundID(u as CFURL, &id) == kAudioServicesNoError ? id : nil
+            }
         }
     }
     /// Le choix est pris : on peut lâcher
@@ -100,7 +104,8 @@ enum Feel {
     }
     /// Les sons du système se taisent avec le bouton silencieux de l'iPhone
     private static func play(_ n: String) {
-        guard UserDefaults.standard.object(forKey: "sounds") as? Bool ?? true, let id = sounds[n] else { return }
-        AudioServicesPlaySystemSound(id)
+        guard UserDefaults.standard.object(forKey: "sounds") as? Bool ?? true, let list = sounds[n], !list.isEmpty else { return }
+        turn += 1
+        AudioServicesPlaySystemSound(list[turn % list.count])
     }
 }
