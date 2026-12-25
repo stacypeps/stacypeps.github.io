@@ -190,7 +190,7 @@ enum Bench {
             for a in sample { autoreleasepool {
                 guard let x = get(a, .highQualityFormat, 320), let y = get(a, .fastFormat, 320), let p = features(x), let q = features(y) else { return }
                 var d: Float = 0; try? p.computeDistance(&d, to: q); gaps.append(d); n += 1
-                if blur.count < 14 { blur.append("\(Int(Analyzer.sharpness(x).0))/\(Int(Analyzer.sharpness(y).0))(\(max(y.width, y.height)))") }
+                if blur.count < 14 { blur.append("\(Int(Sharpness.measure(x).soft * 100))/\(Int(Sharpness.measure(y).soft * 100))(\(max(y.width, y.height)))") }
             } }
             gaps.sort()
             if !gaps.isEmpty { say("ecart d'empreinte median \(gaps[gaps.count / 2]), 90% \(gaps[gaps.count * 9 / 10]), max \(gaps.last!), \(gaps.count) photos, nettete \(blur)") }

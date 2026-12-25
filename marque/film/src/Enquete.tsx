@@ -22,7 +22,7 @@ const PL: [number, number] = [47, 10], GO: [number, number] = [57, -11], CHOC = 
 
 const toile = (w: number, h: number, dessin: (c: CanvasRenderingContext2D) => void) => {
   const e = document.createElement('canvas'); e.width = w; e.height = h; dessin(e.getContext('2d')!);
-  const x = new THREE.CanvasTexture(e); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 16; return x;
+  const x = new THREE.CanvasTexture(e); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 16; if (w >= 1320 && h > 2000) { x.generateMipmaps = false; x.minFilter = THREE.LinearFilter; } return x;   // écrans : le lissage vient de l'accumulation
 };
 const ecrit = (c: CanvasRenderingContext2D, s: string, x: number, y: number, taille: number, police: string, coul: string, a: CanvasTextAlign = 'center', poids = 700, max?: number) => { c.font = `${poids} ${taille}px ${police}`; c.fillStyle = coul; c.textAlign = a; c.fillText(s, x, y, max); };
 const MACHINE = '"American Typewriter"', MAIN = '"Bradley Hand"';
@@ -67,7 +67,7 @@ const monter = (cv: HTMLCanvasElement, img: Record<string, HTMLImageElement>) =>
   const ecran = plaque(LT, HT, 0.19), GCARTE = plaque(1.248, 1.802, 0.05), CARTE: V3 = [0, (1434 - 408 - 901) * U, 0.012];
   const lum = (map: THREE.Texture, v = 0.92) => new THREE.MeshBasicMaterial({map, color: new THREE.Color(v, v, v), side: THREE.DoubleSide});
   const telephone = () => { const g = groupe(); mesh(corps, mat({color: '#2b2b2e', metalness: 0.9, roughness: 0.28, envMapIntensity: 1.3}), g); const e = mesh(ecran, lum(lc), g, false); e.position.z = 0.003; const ile = mesh(plaque(0.37, 0.108, 0.054), new THREE.MeshBasicMaterial({color: 0}), g, false); ile.position.set(0, HT / 2 - 0.09, 0.01); return {g, e, ile}; };
-  const ui = [0, 1, 2, 3, 4].map((i) => lum(toile(1320, 2868, (c) => { c.drawImage(img[`ui${i}`], 0, 0); c.fillStyle = '#000'; c.fillRect(30, 400, 1260, 1818); })));
+  const ui = [0, 1, 2, 3, 4].map((i) => lum(toile(1320, 2868, (c) => { c.drawImage(img[`ui${i}`], 0, 0); c.fillStyle = '#000'; c.fillRect(30, 400, 1260, 1818); if (i < 2) c.fillRect(204, 2306, 560, 58); })));
   const pleinEcran = lum(toile(1320, 2868, (c) => c.drawImage(img.ui4, 0, 0)));
   const mos = toile(660, 2640, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 660, 2640); for (let i = 0; i < 36; i++) couvre(c, img[VRAC[(i * 5 + ((i / 3) | 0)) % 12]], (i % 3) * 221, ((i / 3) | 0) * 220, 217, 216, 0.3); }); mos.wrapS = mos.wrapT = THREE.RepeatWrapping; mos.repeat.set(1, 0.543);
 
@@ -203,7 +203,7 @@ const monter = (cv: HTMLCanvasElement, img: Record<string, HTMLImageElement>) =>
     const t = ancien(S), {p, c, r = 0} = camera(t, S); let hx = 0, hy = 0; for (const [a, f] of CHOCS) { hx += amorti(t, a, 13, 11) * f; hy += amorti(t, a + 0.012, 10, 10) * f; } for (const [a, f] of CHOCS2) { hx += amorti(S, a, 13, 9) * f; hy += amorti(S, a + 0.012, 10, 8) * f; }
     hx += 0.02 * Math.sin(t * 2.1) + 0.012 * Math.sin(t * 5.3); hy += 0.02 * Math.cos(t * 1.7) + 0.012 * Math.cos(t * 4.7);
     // téléphone retrouvé : il gonfle, il craque
-    const gonf = t < T.craque ? k(t, 2.2, T.craque, 0, 1, Easing.in(Easing.quad)) : 0; t0.g.position.set(0, 0, 0.16); t0.g.rotation.set(0, 0, 0.05 + 0.05 * gonf * Math.sin(t * 95) + amorti(t, T.craque, 4, 5) * 0.2); t0.g.scale.setScalar(1 + gonf * 0.13 + amorti(t, T.craque, 5, 6) * 0.1); mos.offset.y = -t * k(t, 0, 3, 0.5, 2.6, droit);
+    const gonf = t < T.craque ? k(t, 2.2, T.craque, 0, 1, Easing.in(Easing.quad)) : 0; t0.g.position.set(0, 0, 0.16); t0.g.rotation.set(0, 0, 0.05 + 0.05 * gonf * Math.sin(t * 95) + amorti(t, T.craque, 4, 5) * 0.2); t0.g.scale.setScalar(1 + gonf * 0.13 + amorti(t, T.craque, 5, 6) * 0.1); mos.offset.y = -t * k(t, 0, 3, 0.12, 0.7, droit);
     p0.forEach((q, i) => { const u = Math.max(0, t - T.craque); q.position.z = 0.02 + u * 9 * (i ? 1 : 1.4); q.position.x = (i ? 0.62 : -0.5) + u * (i ? 2 : -2.5); q.rotation.set(u * 14, u * 9, 0); q.visible = u < 0.8; });
     for (const x of eclat) { const u = S - 1.62 - x.q; x.m.visible = u > 0 && S < 4.2; if (!x.m.visible) continue; const f = 1 - Math.exp(-u * 5), z = Math.max(0.05 + x.v * 0.25, 0.3 + (3 + x.v * 6.5) * Math.sin(Math.min(1, u / 0.75) * 3.14159)); x.m.position.set(Math.cos(x.a) * x.d * f, Math.sin(x.a) * x.d * 1.3 * f, z); const w = Math.max(0, 1 - u / 0.75); x.m.rotation.set(w * x.r * 5, w * x.r * 7, x.r + w * 3); x.m.scale.setScalar(x.s); }
     derouler(k(t, 3.95, 5.12, 0.75, LK - 0.35, entre) + amorti(t, 5.12, 3, 5) * 0.1);
@@ -258,7 +258,7 @@ const monter = (cv: HTMLCanvasElement, img: Record<string, HTMLImageElement>) =>
     lampe.intensity = dark ? 0 : apres ? 2.5 : (t < 0.5 ? 0.5 : sus ? 0.35 : t < 3 ? 0.55 : 1.0) * vac; lampe.color.set(apres ? 0xfff0d2 : 0xffd29a); amb.intensity = dark ? 0.01 : apres ? 0.2 : 0.07; sc.environmentIntensity = dark ? 0.02 : apres ? 0.3 : 0.14;
     torche.position.set(p[0] + 0.8, p[1] - 0.8, p[2]); torche.target.position.set(c[0] + Math.sin(t * 2.6) * (t < 3 ? 0.7 : 0.35), c[1] + Math.cos(t * 2.1) * (t < 3 ? 0.9 : 0.4), 0); torche.intensity = dark ? 0 : apres ? 0 : sus ? 2.2 : 2.6;
     let fi = 0; if (large) { lampe.intensity = 0.55 + 1.1 * large; amb.intensity += 0.22 * large; } for (const f of FLASHS) if (t >= f && f !== 1.04 && f !== 1.63) fi += 9 * Math.exp(-(t - f) * (f === T.drop ? 9 : 15)); for (const f of [1.62, CHOC]) if (S >= f) fi += 8 * Math.exp(-(S - f) * 8); flash.position.set(p[0] + 0.5, p[1] + 0.7, p[2]); flash.target.position.set(...c); flash.intensity = fi;
-    return {ouv: t > T.drop && t < 17.3 ? 0.12 : 0.055, p: [p[0] + hx, p[1] + hy, p[2]] as V3, c: [c[0] + hx * 0.6, c[1] + hy * 0.6, c[2]] as V3, r: r + hx * 0.06};
+    return {ouv: S < 1.7 ? 0.012 : S > 10.3 && S < 21.1 ? 0.014 : S > 23.9 ? 0.02 : 0.055, obt: S < 1.6 || (S > 10.9 && S < 21.1) || S > 28.2 ? 0.22 : 0.5, p: [p[0] + hx, p[1] + hy, p[2]] as V3, c: [c[0] + hx * 0.6, c[1] + hy * 0.6, c[2]] as V3, r: r + hx * 0.06};
   };
 
   // ---- accumulation : flou de mouvement, profondeur de champ et lissage d'un coup
@@ -269,8 +269,9 @@ const monter = (cv: HTMLCanvasElement, img: Record<string, HTMLImageElement>) =>
   const qs = new THREE.Scene(), qm = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), add); qm.frustumCulled = false; qs.add(qm);
   return (image: number, n: number) => {
     rd.setRenderTarget(acc); rd.setClearColor(0, 1); rd.clear(); add.uniforms.n.value = n;
+    const obt = pose(image / 60).obt;   // l'écran du téléphone reste lisible : obturateur court quand il est là
     for (let i = 0; i < n; i++) {
-      const t = (image + (n > 1 ? (i / n) * 0.55 : 0)) / 60, q = pose(t), ra = Math.sqrt((i + 0.5) / n) * q.ouv, an = i * 2.39996;
+      const t = (image + (n > 1 ? (i / n) * obt : 0)) / 60, q = pose(t), ra = Math.sqrt((i + 0.5) / n) * q.ouv, an = i * 2.39996;
       cam.position.set(q.p[0] + Math.cos(an) * ra, q.p[1] + Math.sin(an) * ra, q.p[2]); cam.up.set(Math.sin(q.r), Math.cos(q.r), 0); cam.lookAt(...q.c); cam.setViewOffset(W, H, n > 1 ? ((i * 0.754877) % 1) - 0.5 : 0, n > 1 ? ((i * 0.56984) % 1) - 0.5 : 0, W, H);
       rd.setRenderTarget(rt); rd.autoClear = true; rd.render(sc, cam); rd.setRenderTarget(acc); rd.autoClear = false; qm.material = add; rd.render(qs, oc);
     }

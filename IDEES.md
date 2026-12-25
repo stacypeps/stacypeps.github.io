@@ -39,6 +39,12 @@ Règle retenue : Tri ne décide jamais à la place de l'utilisateur, il lui donn
 | Trois sons, trois vibrations | Garder, jeter, favori se reconnaissent sans regarder ; se coupent dans les réglages |
 | « À récupérer » puis « libérés » | On ne confond jamais ce qui est choisi et ce qui est supprimé |
 
+## Photos floues : nouvelle mesure (25 décembre 2026)
+`Sharpness.swift`. L'ancienne règle (laplacien + note esthétique) ratait le flou moyen et accusait les photos sombres et les portraits.
+Essai sur 62 images, floutées exprès : flou net à l'œil trouvé 62 fois sur 62 (avant 25), photo nette accusée 0 fois (avant 2), portrait à fond flou accusé 0 fois (avant 25), photo de nuit nette accusée 0 fois (avant 11).
+Limites : photo de nuit floue avec beaucoup de grain, toujours ratée (avant 13 sur 62) ; fort flou de bougé, 14 sur 62 (avant 34, mais avec des photos nettes accusées à tort) ; pas encore essayé sur une vraie galerie.
+L'IA d'Apple (iOS 27, Apple Intelligence, dans l'iPhone) relit les cas douteux : elle peut innocenter une photo ou trancher quand il n'y a aucun contour, jamais accuser une photo mesurée nette. Sans elle, l'app marche pareil.
+
 ## Écartées
 - Marge de 84 pt en bas des listes : le contenu coupé par la barre, c'est le défilement normal ; tout est visible en bas de page.
 - Gros chiffre en page d'accueil : une statistique ne donne pas envie de commencer. Il est dans l'onglet Place.

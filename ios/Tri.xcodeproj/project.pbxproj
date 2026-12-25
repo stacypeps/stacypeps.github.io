@@ -30,6 +30,7 @@
 		A5E03330AD2DF1DAD7EA0028 /* Shots.swift in Sources */ = {isa = PBXBuildFile; fileRef = B26403DB7E89BEA43F09D0ED /* Shots.swift */; };
 		A8B0F97E8A3D1914B47A00CE /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E67829C1A855483FB0898E /* Home.swift */; };
 		A94513EA68B43DECB6E68802 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0C00D0AA6191AA3F310547C7 /* Assets.xcassets */; };
+		ACF67C71BC05C4D018D0AFB5 /* Sharpness.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4D6349BCF8E961AD574956D /* Sharpness.swift */; };
 		B5FAE6F0E64C67CB8A6B66B3 /* QualityLab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49BB1D8F11F48AEA85DA3FD8 /* QualityLab.swift */; };
 		B85E7BCAA764369C885286D1 /* Viewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81D569878B4DB00C6D15A8FA /* Viewer.swift */; };
 		C03B942387E2643F68FE9D3A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB3409428E0E0D763CF509A /* Theme.swift */; };
@@ -93,6 +94,7 @@
 		D250D36590E6B9FB3307F4BF /* SwipeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeSession.swift; sourceTree = "<group>"; };
 		D50E88B94835D6CB56978CE7 /* FonctionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FonctionsTests.swift; sourceTree = "<group>"; };
 		DB9B4F89998442B8FA222950 /* Scenes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scenes.swift; sourceTree = "<group>"; };
+		E4D6349BCF8E961AD574956D /* Sharpness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sharpness.swift; sourceTree = "<group>"; };
 		E5302CFE47EF8D56A32ADD3F /* Care.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Care.swift; sourceTree = "<group>"; };
 		E5C61107E04C532FD6EE8319 /* garder.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = garder.wav; sourceTree = "<group>"; };
 		E655E6F4E4B2C546FD4EED0B /* Moments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Moments.swift; sourceTree = "<group>"; };
@@ -136,6 +138,7 @@
 				49BB1D8F11F48AEA85DA3FD8 /* QualityLab.swift */,
 				DB9B4F89998442B8FA222950 /* Scenes.swift */,
 				3A1E2BEABF9A1CA2DB73AEA3 /* Share.swift */,
+				E4D6349BCF8E961AD574956D /* Sharpness.swift */,
 				3369FA5BF3B6E05189FD85A0 /* Shortcuts.swift */,
 				B26403DB7E89BEA43F09D0ED /* Shots.swift */,
 				77886C39150D5FA74EFC2C46 /* Stills.swift */,
@@ -296,6 +299,7 @@
 				B5FAE6F0E64C67CB8A6B66B3 /* QualityLab.swift in Sources */,
 				1B3682106CB3FA4954A67242 /* Scenes.swift in Sources */,
 				C774CF7B1EA089732A01C8B6 /* Share.swift in Sources */,
+				ACF67C71BC05C4D018D0AFB5 /* Sharpness.swift in Sources */,
 				E7E7D98AED5B7DA76CF8D496 /* Shortcuts.swift in Sources */,
 				A5E03330AD2DF1DAD7EA0028 /* Shots.swift in Sources */,
 				7246BFF31303AA56B824E241 /* Stills.swift in Sources */,

@@ -621,7 +621,7 @@ final class Library {
             guard !Task.isCancelled, var results = await self?.analysisCache else { return }
             var prints = Prints.load()
             prints.keepOnly(Set(ids))   // les photos supprimées n'ont plus d'empreinte
-            let todo = photos.indices.reversed().filter { results[photos[$0].id] == nil || !prints.has(photos[$0].id) }
+            let todo = photos.indices.reversed().filter { results[photos[$0].id]?.soft == nil || !prints.has(photos[$0].id) }
             if !todo.isEmpty { await MainActor.run { self?.analysisProgress = 0 } }
             var unsaved = 0
             for start in stride(from: 0, to: todo.count, by: 64) {
@@ -634,7 +634,9 @@ final class Library {
                 let fresh = found.all
                 for (i, a) in fresh {
                     if let v = a.print?.floats { prints.set(photos[i].id, v) }
-                    results[photos[i].id] = AnalysisResult(blur: a.blur, lum: a.lum, quality: a.quality, utility: a.utility, similarToPrevious: false)
+                    let old = results[photos[i].id]
+                    results[photos[i].id] = AnalysisResult(lum: a.lum, quality: a.quality, utility: a.utility, similarToPrevious: old?.similarToPrevious ?? false, soft: a.soft,
+                                                           aiBlurry: old?.soft == a.soft ? old?.aiBlurry : nil)
                 }
                 // Chaque photo se compare à la précédente, dès que les deux empreintes sont là
                 for i in Set(fresh.keys).union(fresh.keys.map { $0 + 1 }) where i > 0 && i < photos.count && photos[i].date.timeIntervalSince(photos[i - 1].date) < 120 {
@@ -650,8 +652,29 @@ final class Library {
             }
             if unsaved > 0 { await self?.keep(results, prints) }   // interrompue : on reprendra d'ici
             await self?.findScenes(photos, prints)
+            await self?.askAI(photos)
             await MainActor.run { if !Task.isCancelled { self?.analysing = [] } }
         }
+    }
+    /// L'IA d'Apple, dans l'iPhone et sans internet, relit les photos où la mesure hésite. Absente ou occupée : la mesure suffit.
+    private func askAI(_ photos: [MediaItem]) async {
+        guard #available(iOS 27.0, *), SecondLook.available else { return }
+        let doubtful = photos.reversed().filter { p in
+            guard let r = analysisCache[p.id], let s = r.soft, !r.isDark, r.aiBlurry == nil else { return false }
+            return SecondLook.doubt.contains(s)
+        }.prefix(SecondLook.perRun)
+        var results = analysisCache, n = 0
+        for p in doubtful {
+            await Compressor.work.giveWay()
+            if Task.isCancelled || ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue { break }
+            guard let blurry = await SecondLook.isBlurry(p.asset) else { continue }
+            results[p.id]?.aiBlurry = blurry; n += 1
+        }
+        guard n > 0 else { return }
+        let r = results
+        await Task.detached(priority: .utility) { Store.save(r, "analysis.json") }.value
+        analysisCache = r
+        applyAnalysisCache()
     }
     private func keep(_ r: [String: AnalysisResult], _ p: Prints) async {
         await Task.detached(priority: .utility) { Store.save(r, "analysis.json"); p.save() }.value
@@ -802,7 +825,7 @@ final class Library {
         switch t {
         case .duplicate: return "Copie identique d'un fichier que tu gardes"
         case .burst: return "Une autre photo de cette rafale est gardée"
-        case .blurry: return (analysisCache[it.id]?.lum ?? 255) < 18 ? "Très sombre, peut-être prise par erreur" : "Semble floue, à vérifier"
+        case .blurry: return analysisCache[it.id]?.isDark == true ? "Très sombre, peut-être prise par erreur" : "Semble floue, à vérifier"
         case .similar: return "Presque la même que la photo prise juste avant"
         case .recording: return "Enregistrement d'écran"
         case .screenshot:
@@ -953,8 +976,7 @@ final class Library {
     /// Note de qualité pour suggérer la meilleure photo (aide, pas un verdict)
     func qualityScore(_ it: MediaItem) -> Float? {
         guard let r = analysisCache[it.id] else { return nil }
-        if let q = r.quality { return q }
-        return min(r.blur / 1000, 1)
+        return r.quality ?? 1 - (r.soft ?? 1)
     }
 
     func resetDecisions() { decisions = [:]; saveState() }
@@ -1019,16 +1041,16 @@ final class Library {
 
 struct SizeInfo: Codable { let size: Int64; let name: String; let mod: Double; var motion: Int64? = nil }
 struct AnalysisResult: Codable {
-    let blur: Float
     let lum: Float
     let quality: Float?
     let utility: Bool
     var similarToPrevious: Bool
-    var isBlurry: Bool {
-        if lum < 18 { return true }
-        if let q = quality, q < -0.35 { return true }
-        return blur < Analyzer.blurThreshold
-    }
+    /// 0,5 = très net, 0,9 = flou. Vide : photo analysée par une ancienne version, à refaire.
+    var soft: Float? = nil
+    /// Avis de l'IA de l'iPhone, demandé seulement quand la mesure hésite
+    var aiBlurry: Bool? = nil
+    var isDark: Bool { lum < 18 }
+    var isBlurry: Bool { isDark || (aiBlurry ?? ((soft ?? 0) >= Analyzer.blurThreshold)) }
 }
 struct SavedState: Codable { let decisions: [String: Decision]; let freedTotal: Int64; let history: [HistoryEntry]; var compressed: [String]? = nil; var habits: Habits? = nil; var copies: [String: Int64]? = nil; var netFreed: Int64? = nil; var later: [String]? = nil }
 
@@ -1069,7 +1091,7 @@ final class ChangeObserver: NSObject, PHPhotoLibraryChangeObserver, @unchecked S
 // MARK: - Analyse d'une photo (100 % locale)
 
 struct AnalysisOutput {
-    let blur: Float
+    let soft: Float
     let lum: Float
     let quality: Float?
     let utility: Bool
@@ -1108,7 +1130,7 @@ final class Found<T>: @unchecked Sendable {
 
 final class Analyzer: @unchecked Sendable {
     static let shared = Analyzer()
-    static let blurThreshold: Float = 35
+    static let blurThreshold: Float = 0.82
     static let similarThreshold: Float = 0.32
     private let manager = PHImageManager.default()
     private let opts: PHImageRequestOptions = {
@@ -1120,13 +1142,17 @@ final class Analyzer: @unchecked Sendable {
         return o
     }()
 
-    func analyze(_ asset: PHAsset) -> AnalysisOutput? {
+    func image(_ asset: PHAsset, side: CGFloat = 512) -> CGImage? {
         var cg: CGImage?
-        manager.requestImage(for: asset, targetSize: CGSize(width: 320, height: 320), contentMode: .aspectFit, options: opts) { img, _ in
+        manager.requestImage(for: asset, targetSize: CGSize(width: side, height: side), contentMode: .aspectFit, options: opts) { img, _ in
             cg = img?.cgImage
         }
-        guard let cg else { return nil }
-        let (blur, lum) = Analyzer.sharpness(cg)
+        return cg
+    }
+
+    func analyze(_ asset: PHAsset) -> AnalysisOutput? {
+        guard let cg = image(asset) else { return nil }
+        let (soft, lum) = Sharpness.measure(cg)
         let handler = VNImageRequestHandler(cgImage: cg, options: [:])
         let fpReq = VNGenerateImageFeaturePrintRequest()
         // Chaque mesure est indépendante : si l'une échoue, les autres restent valables
@@ -1138,34 +1164,7 @@ final class Analyzer: @unchecked Sendable {
             try? handler.perform([aes])
             if let o = aes.results?.first { quality = o.overallScore; utility = o.isUtility }
         }
-        return AnalysisOutput(blur: blur, lum: lum, quality: quality, utility: utility, print: fpReq.results?.first)
-    }
-
-    /// Variance du laplacien sur une image 256 px en niveaux de gris (+ luminosité moyenne)
-    static func sharpness(_ img: CGImage) -> (Float, Float) {
-        let W = 256
-        let H = max(8, Int(Double(W) * Double(img.height) / Double(max(img.width, 1))))
-        var px = [UInt8](repeating: 0, count: W * H)
-        let ok: Bool = px.withUnsafeMutableBytes { buf in
-            guard let ctx = CGContext(data: buf.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W,
-                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
-            ctx.interpolationQuality = .medium
-            ctx.draw(img, in: CGRect(x: 0, y: 0, width: W, height: H))
-            return true
-        }
-        guard ok else { return (999, 128) }
-        var sum: Double = 0
-        for v in px { sum += Double(v) }
-        var m: Double = 0, m2: Double = 0, n: Double = 0
-        for y in 1..<(H - 1) {
-            for x in 1..<(W - 1) {
-                let i = y * W + x
-                let l = Double(px[i - 1]) + Double(px[i + 1]) + Double(px[i - W]) + Double(px[i + W]) - 4 * Double(px[i])
-                m += l; m2 += l * l; n += 1
-            }
-        }
-        let variance = n > 0 ? m2 / n - (m / n) * (m / n) : 0
-        return (Float(variance), Float(sum / Double(W * H)))
+        return AnalysisOutput(soft: soft, lum: lum, quality: quality, utility: utility, print: fpReq.results?.first)
     }
 }
 
