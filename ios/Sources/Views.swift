@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreImage
 import Photos
 import AVKit
 
@@ -42,7 +43,7 @@ struct RootView: View {
             await lib.start()
             if lib.status == .notDetermined, ProcessInfo.processInfo.environment["TRI_SCREEN"] != nil { await lib.requestAccess() }
         }
-        .onChange(of: phase) { _, p in if p == .background { lib.saveState() } else if p == .active { lib.refreshDay() } }
+        .onChange(of: phase) { _, p in if p == .background { lib.saveState(wait: true) } else if p == .active { lib.refreshDay() } }
     }
 }
 
@@ -85,22 +86,28 @@ struct AssetImage: View {
         .onAppear(perform: load)
         .onChange(of: key) { load() }
         .onDisappear {
-            if let r = requestID { PHImageManager.default().cancelImageRequest(r); requestID = nil }
+            if let r = requestID { Self.manager.cancelImageRequest(r); requestID = nil }
         }
         .accessibilityHidden(true)
     }
-    private func load() {
-        if let r = requestID { PHImageManager.default().cancelImageRequest(r); requestID = nil }
-        if let cached = ThumbCache.shared.object(forKey: key) { image = cached; return }
+    /// Un seul gestionnaire : ce que `Ahead` prépare sert ici
+    static let manager = PHCachingImageManager()
+    static func options(for target: CGSize) -> PHImageRequestOptions {
         let o = PHImageRequestOptions()
         o.deliveryMode = .opportunistic
         // Petites miniatures : pas de téléchargement iCloud ; grandes images : autorisé
         o.isNetworkAccessAllowed = target.width > 200
         o.resizeMode = .fast
-        let scale = UIScreen.main.scale
-        let px = CGSize(width: target.width * scale, height: target.height * scale)
+        return o
+    }
+    static func pixels(_ t: CGSize) -> CGSize { CGSize(width: t.width * UIScreen.main.scale, height: t.height * UIScreen.main.scale) }
+
+    private func load() {
+        if let r = requestID { Self.manager.cancelImageRequest(r); requestID = nil }
+        if let cached = ThumbCache.shared.object(forKey: key) { image = cached; return }
+        let o = Self.options(for: target), px = Self.pixels(target)
         let k = key
-        requestID = PHImageManager.default().requestImage(for: asset, targetSize: px, contentMode: fill ? .aspectFill : .aspectFit, options: o) { img, info in
+        requestID = Self.manager.requestImage(for: asset, targetSize: px, contentMode: fill ? .aspectFill : .aspectFit, options: o) { img, info in
             guard let img else { return }
             image = img
             let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
@@ -108,6 +115,53 @@ struct AssetImage: View {
                 ThumbCache.shared.setObject(img, forKey: k, cost: Int(img.size.width * img.size.height * img.scale * img.scale * 4))
             }
         }
+    }
+}
+
+/// Prépare les photos qui arrivent : avec une galerie sur iCloud, trier vite ne doit pas rattraper le téléchargement
+@MainActor
+final class Ahead {
+    private var ready: [String: (asset: PHAsset, size: CGSize)] = [:]
+    func prepare(_ items: [MediaItem], in area: CGSize) {
+        guard area.width > 1 else { return }
+        let want = Dictionary(items.filter { !$0.isVideo }.map { ($0.id, (asset: $0.asset, size: CardView.photoSize($0.asset, in: area))) }, uniquingKeysWith: { a, _ in a })
+        for (id, w) in want where ready[id]?.size != w.size { call(w, on: true) }
+        for (id, r) in ready where want[id]?.size != r.size { call(r, on: false) }
+        ready = want
+    }
+    func stop() { ready.values.forEach { call($0, on: false) }; ready = [:] }
+    private func call(_ w: (asset: PHAsset, size: CGSize), on: Bool) {
+        let px = AssetImage.pixels(w.size), o = AssetImage.options(for: w.size)
+        if on { AssetImage.manager.startCachingImages(for: [w.asset], targetSize: px, contentMode: .aspectFill, options: o) }
+        else { AssetImage.manager.stopCachingImages(for: [w.asset], targetSize: px, contentMode: .aspectFill, options: o) }
+    }
+}
+
+/// La photo, floue, derrière elle-même : remplit la carte sans rien rogner.
+/// Floutée une fois en tout petit, puis agrandie : ne coûte rien pendant le geste.
+@MainActor
+enum Backdrop {
+    private static let known: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 300; return c }()
+    nonisolated private static let context = CIContext()
+    static func cached(_ a: PHAsset) -> UIImage? { known.object(forKey: a.localIdentifier as NSString) }
+    static func of(_ a: PHAsset) async -> UIImage? {
+        if let i = cached(a) { return i }
+        // La vignette toute prête d'abord ; à défaut, une petite image calculée
+        var img: UIImage?
+        for mode in [PHImageRequestOptionsDeliveryMode.fastFormat, .highQualityFormat] where img == nil {
+            let o = PHImageRequestOptions(); o.deliveryMode = mode; o.resizeMode = .exact; o.isNetworkAccessAllowed = false
+            img = await withCheckedContinuation { c in
+                PHImageManager.default().requestImage(for: a, targetSize: CGSize(width: 80, height: 80), contentMode: .aspectFit, options: o) { i, _ in c.resume(returning: i) }
+            }
+        }
+        guard let g = img?.cgImage else { return nil }
+        let soft = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            let k = 80 / CGFloat(max(g.width, g.height)), small = CIImage(cgImage: g).transformed(by: .init(scaleX: k, y: k))
+            let out = small.clampedToExtent().applyingGaussianBlur(sigma: 7).cropped(to: small.extent.integral)
+            return context.createCGImage(out, from: out.extent).map { UIImage(cgImage: $0) }
+        }.value
+        if let soft { known.setObject(soft, forKey: a.localIdentifier as NSString) }
+        return soft
     }
 }
 

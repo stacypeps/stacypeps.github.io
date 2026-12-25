@@ -16,7 +16,7 @@ struct BinView: View {
                 if let freed {
                     SuccessView(bytes: freed, phone: phone) { dismiss() }
                 } else if lib.binItems.isEmpty {
-                    TriEmpty(title: "Corbeille vide", text: "Swipe à gauche pour ajouter des photos ici. Rien n'est supprimé avant que tu confirmes.")
+                    TriEmpty(title: "Corbeille vide", text: "Glisse une photo à gauche pour la mettre ici. Rien n'est supprimé avant que tu confirmes.")
                 } else {
                     grid
                 }

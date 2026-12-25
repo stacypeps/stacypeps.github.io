@@ -21,6 +21,7 @@ enum Bench {
         case "icloud": await cloud(lib)
         #if targetEnvironment(simulator)
         case "notes": await notes(lib)
+        case "tri": await sorting(lib)
         #endif
         default: return
         }
@@ -69,6 +70,43 @@ enum Bench {
     }
 
     #if targetEnvironment(simulator)
+    /// 16 000 fausses photos dont 8 000 déjà triées, puis 40 gestes : combien de temps l'écran se fige-t-il ?
+    /// Efface les choix de tri : simulateur seulement.
+    static func sorting(_ lib: Library) async {
+        while lib.partial || lib.scanning { try? await Task.sleep(for: .milliseconds(100)) }
+        let real = lib.items.filter { !$0.isProtected && !$0.isVideo }
+        guard !real.isEmpty else { say("pas de photo"); return }
+        lib.items = (0..<16_000).map { i in let r = real[i % real.count]; return MediaItem(id: "faux-\(i)", asset: r.asset, size: r.size, filename: r.filename, motion: 0) }
+        lib.decisions = Dictionary(uniqueKeysWithValues: (8_000..<16_000).map { ("faux-\($0)", $0 % 3 == 0 ? .delete : .keep) })
+        try? await Task.sleep(for: .seconds(4))
+        let meter = Frames(); meter.start()
+        try? await Task.sleep(for: .seconds(3))
+        say("repos : \(meter.report())")
+        var calls: [Double] = []
+        for i in 0..<40 {
+            let t = Date(); meter.at = i; drive?(i % 3 == 0 ? .delete : .keep); calls.append(Date().timeIntervalSince(t) * 1000)
+            try? await Task.sleep(for: .milliseconds(i % 5 == 4 ? 1200 : 300))   // une pause de temps en temps laisse partir la sauvegarde
+        }
+        calls.sort()
+        say("40 gestes : \(meter.report())"); say(String(format: "appel median %.1f ms, pire %.1f ms", calls[20], calls[39]))
+        meter.stop(); lib.decisions = [:]; lib.saveState()
+    }
+    /// Posé par l'écran de tri pour que la mesure passe par le vrai chemin
+    static var drive: ((Decision) -> Void)?
+
+    final class Frames: NSObject {
+        private var link: CADisplayLink?, last = 0.0, gaps: [Double] = []
+        /// Geste en cours, et où sont les gels
+        var at = -1, where_: [String] = []
+        func start() { link = CADisplayLink(target: self, selector: #selector(tick)); link?.add(to: .main, forMode: .common) }
+        func stop() { link?.invalidate() }
+        @objc private func tick() { let n = CACurrentMediaTime(); if last > 0 { let g = (n - last) * 1000; gaps.append(g); if g > 40 { where_.append("\(at):\(Int(g))") } }; last = n }
+        func report() -> String {
+            defer { gaps = []; where_ = [] }
+            return String(format: "pire gel %.0f ms, %d images de plus de 25 ms, %d de plus de 50 ms, sur %d, geste:ms " + where_.joined(separator: " "), gaps.max() ?? 0, gaps.filter { $0 > 25 }.count, gaps.filter { $0 > 50 }.count, gaps.count)
+        }
+    }
+
     /// Une copie garde-t-elle étoiles, légende et mots-clés ? (crée une copie : simulateur seulement)
     static func notes(_ lib: Library) async {
         while lib.partial || lib.scanning { try? await Task.sleep(for: .milliseconds(100)) }

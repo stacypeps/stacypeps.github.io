@@ -16,7 +16,14 @@ struct TabTools: ToolbarContent {
     var body: some ToolbarContent {
         let n = lib.partial ? 0 : lib.binCount
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button(action: bin) { Image(systemName: n > 0 ? "trash.fill" : "trash").symbolEffect(.bounce, value: n) }
+            // Le poids monte à chaque photo jetée : on voit ce qu'on gagne
+            Button(action: bin) {
+                HStack(spacing: 6) {
+                    Image(systemName: n > 0 ? "trash.fill" : "trash").symbolEffect(.bounce, value: n)
+                    if n > 0 { Text(Fmt.size(lib.binBytes)).font(.subheadline.weight(.semibold)).monospacedDigit().contentTransition(.numericText()).fixedSize() }
+                }
+                .animation(.snappy, value: n)
+            }
                 .tint(n > 0 ? TriTheme.danger : TriTheme.text)
                 .accessibilityLabel(n > 0 ? "Corbeille de Tri, \(Fmt.items(n)), \(Fmt.size(lib.binBytes))" : "Corbeille de Tri, vide")
             Button(action: settings) { Image(systemName: "gearshape") }.tint(TriTheme.text).accessibilityLabel("Réglages")
@@ -72,7 +79,7 @@ struct SortTab: View {
                 Section("Autres façons de trier") {
                     Button("60 secondes", systemImage: "timer") { session(.sprint) }
                     Button("Intelligent", systemImage: "wand.and.stars") { session(.smart) }
-                    if !lib.compareGroups(for: .similar).isEmpty { Button("Presque pareilles", systemImage: "square.on.square", action: twins) }
+                    if lib.hasTwins { Button("Presque pareilles", systemImage: "square.on.square", action: twins) }
                 }
             }
         } label: {
@@ -108,12 +115,14 @@ struct SpaceTab: View {
                 }
             }
             VStack(alignment: .leading, spacing: 16) {
-                TriPrimaryButton(title: "Faire de la place", action: goal)
-                    .accessibilityHint("Choisis combien de place il te faut, Tri te propose un plan")
+                VStack(spacing: 8) {
+                    TriPrimaryButton(title: "Faire de la place", action: goal)
+                    Text("Dis combien il te faut, Tri prépare le plan.").font(.footnote).foregroundStyle(.triText2)
+                }
                 VStack(spacing: 0) {
-                    mode("Express", "Nettoie par groupes entiers", "bolt", express)
+                    mode("Nettoyage rapide", "Doublons, photos floues, vieilles captures", "sparkles.rectangle.stack", express)
                     Divider().padding(.leading, 44)
-                    mode("Studio vidéo", h.compressGain > 0 ? "Environ \(Fmt.size(h.compressGain)) à gagner" : "Coupe et compresse", "video", studio)
+                    mode("Alléger les vidéos", h.compressGain > 0 ? "Environ \(Fmt.size(h.compressGain)) à gagner en les gardant" : "Coupe et compresse", "video", studio)
                 }
             }
             if lib.status == .limited { LimitedBanner() }
@@ -123,9 +132,9 @@ struct SpaceTab: View {
                 .sorted { (wide.contains($0) ? 1 : 0, -(h.tiles[$0]?.bytes ?? 0)) < (wide.contains($1) ? 1 : 0, -(h.tiles[$1]?.bytes ?? 0)) }
             if !list.isEmpty {
                 TriSectionHeader(title: "Ce qui pèse", subtitle: "Du plus lourd au plus léger.")
-                ForEach(all ? list : Array(list.prefix(5))) { c in CategoryStrip(category: c) { open(c) } }
-                if list.count > 5 {
-                    TriSecondaryButton(title: all ? "Montrer moins" : Fmt.items(list.count - 5, "autre catégorie", "autres catégories")) { withAnimation(.snappy) { all.toggle() } }
+                ForEach(all ? list : Array(list.prefix(3))) { c in CategoryStrip(category: c) { open(c) } }
+                if list.count > 3 {
+                    TriSecondaryButton(title: all ? "Montrer moins" : Fmt.items(list.count - 3, "autre catégorie", "autres catégories")) { withAnimation(.snappy) { all.toggle() } }
                 }
             }
             if !lib.history.isEmpty { HistoryCard() }

@@ -50,6 +50,11 @@ crayon gras, titres géants, boutons découpés, fond rouge) : « horrible », �
 - La photo est le design. Autour : couleurs, police, `TabView`, menus, listes et contrôles standards d'iOS, clair et sombre.
 - Pas de décor, de métaphore, de dégradé ni de gros aplats. Rouge = jeter, bleu = garder et action principale, cœur = favori.
 - Trois boutons ronds partout (`ChoiceButtons`), une pastille dans un coin pour un choix (`ChoiceMark`). Le sujet de la pile est un menu en haut.
+- La carte de tri a toujours la même taille : photo entière, elle-même floue derrière (`Backdrop`) ; remplie si moins de 10 % à rogner. Un fond de couleur
+  unie a été essayé et retiré : c'est encore un « bloc ».
+- Le poids de la corbeille monte en haut à chaque photo jetée. Place : un bouton, deux outils nommés par leur résultat, trois catégories puis le reste.
+- Vitesse : `TRI_BENCH=tri` (simulateur) simule 16 000 photos ; seul arrêt visible, 70 à 140 ms à l'affichage de la fin de pile. Ne mesurer que Mac au repos.
+  À vérifier sur iPhone : deux gestes perdus sur 18 au simulateur, Mac saturé, cause non trouvée. `Ahead` prépare 8 photos d'avance (gain iCloud non mesuré).
 - `TriTheme` garde les couleurs, `Font.big` renvoie aux tailles d'iOS, `TriEmpty` est l'écran vide d'iOS.
 
 **3.0 vérifiée au simulateur** : premier lancement, pile de 20 complète, annulation, planche corrigée, corbeille et vraie suppression, pile

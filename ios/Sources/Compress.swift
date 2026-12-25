@@ -593,7 +593,7 @@ struct CompressAllView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(TableBackground())
-            .navigationTitle("Studio vidéo")
+            .navigationTitle("Alléger les vidéos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !running { TriClose { dismiss() } }

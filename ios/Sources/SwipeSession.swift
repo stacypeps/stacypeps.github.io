@@ -40,6 +40,8 @@ struct SwipeSession: View {
     @State private var filingFailed = false
     /// Petit mot qui confirme une action, à la place de la raison
     @State private var note: String?
+    @State private var ahead = Ahead()
+    @State private var area = CGSize.zero
     @AppStorage("lastAlbum") private var lastAlbum = ""
     @State private var recentAlbum: PHAssetCollection?
     @AppStorage("swipeHintSeen") private var hintSeen = 0
@@ -97,6 +99,8 @@ struct SwipeSession: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0; prepare() }
+                .onChange(of: index) { prepare() }
                 .contentShape(Rectangle())
                 .gesture(drag)   // sur la pile, qui ne bouge pas avec la photo
                 .padding(.horizontal, 12).padding(.vertical, 10)
@@ -121,8 +125,12 @@ struct SwipeSession: View {
             addSurprise()
             Feel.ready()
             recentAlbum = Albums.find(lastAlbum)
+            #if DEBUG && targetEnvironment(simulator)
+            Bench.drive = { decide($0) }
+            #endif
             if source == .sprint { secondsLeft = 60 }
         }
+        .onDisappear { ahead.stop() }
         .onChange(of: lib.partial) { addSurprise() }
         .onChange(of: deck?.active) { _, on in if on == true { refresh() } }
         .onChange(of: finished) { _, done in
@@ -222,6 +230,9 @@ struct SwipeSession: View {
         guard loaded, index < queue.count else { return }
         queue = Array(queue[..<index]) + queue[index...].filter(lib.isOpen)
     }
+
+    /// Les 4 premières sont déjà posées ; on prépare les 8 d'après
+    private func prepare() { ahead.prepare(Array(queue.dropFirst(index + 4).prefix(8)), in: area) }
 
     private func addSurprise() {
         guard source == .pile(.recent), found == nil, !lib.partial, index < 5, queue.count > 12, let it = lib.surprise(notIn: Set(queue.map(\.id))) else { return }
@@ -334,7 +345,7 @@ struct SwipeSession: View {
     private func caption(_ it: MediaItem) -> some View {
         let left = min(index, sheetEnd - 1) - sheetStart + 1, size = sheetEnd - sheetStart
         let why = it.id == found ? "retrouvée, \(Self.age(it.date))" : lib.reason(for: it)
-        let hint = !showHint ? nil : index == 0 ? "Glisse à gauche pour jeter, à droite pour garder." : "Vers le haut : favori. Vers le bas : plus tard."
+        let hint = !showHint ? nil : index == 0 ? "À gauche : jeter. À droite : garder." : "En haut : favori. En bas : plus tard."
         return HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Fmt.date(it.date)).font(.headline)
@@ -465,9 +476,10 @@ struct ChoiceButtons: View {
 
 // MARK: - La photo
 
-/// La photo entière, à sa forme
+/// Une carte toujours de la même taille, sa photo floue derrière elle : rien ne saute d'une photo à l'autre
 struct CardView: View {
     let item: MediaItem
+    @State private var soft: UIImage?
     let live: Bool
     var mark: CGSize = .zero
     /// Point regardé à la loupe, dans le repère de la vue
@@ -477,26 +489,39 @@ struct CardView: View {
 
     var body: some View {
         GeometryReader { g in
-            let p = photoSize(in: g.size)
+            let p = Self.photoSize(item.asset, in: g.size)
             ZStack {
-                if item.isVideo && live { AssetVideo(asset: item.asset) }
-                else { AssetImage(asset: item.asset, target: p) }
+                TriTheme.surface2
+                // Rien à cacher derrière une photo qui remplit la carte
+                if p.width < g.size.width - 1 || p.height < g.size.height - 1, let soft = soft ?? Backdrop.cached(item.asset) {
+                    Image(uiImage: soft).resizable().interpolation(.high).scaledToFill()
+                        .frame(width: g.size.width, height: g.size.height).clipped()
+                        .overlay(.black.opacity(0.18))
+                }
+                Group {
+                    if item.isVideo && live { AssetVideo(asset: item.asset) }
+                    else { AssetImage(asset: item.asset, target: p, placeholder: .clear) }
+                }
+                .frame(width: p.width, height: p.height)
             }
-            .frame(width: p.width, height: p.height)
+            .frame(width: g.size.width, height: g.size.height)
             .overlay { SwipeMark(offset: mark) }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(alignment: .bottomTrailing) { if let stamp { ChoiceMark(kind: stamp, size: 36).padding(12) } }
             .overlay {
                 if let loupe { Loupe(asset: item.asset, photo: p, at: CGPoint(x: loupe.x - (g.size.width - p.width) / 2, y: loupe.y - (g.size.height - p.height) / 2)) }
             }
-            .frame(width: g.size.width, height: g.size.height)
         }
+        .task(id: item.id) { soft = await Backdrop.of(item.asset) }
     }
 
-    private func photoSize(in s: CGSize) -> CGSize {
+    /// Entière dans la carte. S'il ne manque presque rien pour la remplir, elle la remplit : pas de liseré.
+    static func photoSize(_ a: PHAsset, in s: CGSize) -> CGSize {
         let w = max(1, s.width), h = max(1, s.height)
-        let ratio = CGFloat(max(item.asset.pixelWidth, 1)) / CGFloat(max(item.asset.pixelHeight, 1))
-        return w / h > ratio ? CGSize(width: h * ratio, height: h) : CGSize(width: w, height: w / ratio)
+        let ratio = CGFloat(max(a.pixelWidth, 1)) / CGFloat(max(a.pixelHeight, 1))
+        let fit = w / h > ratio ? CGSize(width: h * ratio, height: h) : CGSize(width: w, height: w / ratio)
+        let missing = max(w / fit.width, h / fit.height)
+        return missing <= 1.1 ? CGSize(width: fit.width * missing, height: fit.height * missing) : fit
     }
 }
 

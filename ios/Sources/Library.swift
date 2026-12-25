@@ -232,14 +232,14 @@ struct HistoryEntry: Codable, Identifiable {
 @Observable
 final class Library {
     var status: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-    var items: [MediaItem] = [] { didSet { byId = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }); homeChanged() } }
+    var items: [MediaItem] = [] { didSet { byId = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }); binCache = nil; homeChanged() } }
     @ObservationIgnored private var byId: [String: MediaItem] = [:]
     var scanning = false
     /// Seules les dernières photos sont lues : on peut déjà trier, pas encore compter
     private(set) var partial = true
     var scanProgress: Double = 0
     var analysisProgress: Double? = nil
-    var decisions: [String: Decision] = [:] { didSet { homeChanged() } }
+    var decisions: [String: Decision] = [:] { didSet { binCache = nil; homeChanged() } }
     var freedTotal: Int64 = 0
     var history: [HistoryEntry] = []
     /// Vidéos créées par la compression : on ne les propose plus
@@ -831,12 +831,19 @@ final class Library {
 
     /// Un élément mis en favori après coup sort de la corbeille
     var binItems: [MediaItem] { bin.sorted { $0.size > $1.size } }
-    private var bin: [MediaItem] {
-        _ = items   // `byId` n'est pas observé : on dépend de sa source
-        return decisions.compactMap { $0.value == .delete ? byId[$0.key] : nil }.filter { !$0.isProtected }
+    private var bin: [MediaItem] { binNow.items }
+    var binBytes: Int64 { binNow.bytes }
+    var binCount: Int { binNow.items.count }
+    /// Lue plusieurs fois par geste, recalculée une seule fois par choix
+    @ObservationIgnored private var binCache: (items: [MediaItem], bytes: Int64)?
+    private var binNow: (items: [MediaItem], bytes: Int64) {
+        _ = items; _ = decisions   // le cache n'est pas observé : on dépend de ses sources
+        if let c = binCache { return c }
+        let l = decisions.compactMap { $0.value == .delete ? byId[$0.key] : nil }.filter { !$0.isProtected }
+        let c = (items: l, bytes: l.reduce(Int64(0)) { $0 + $1.size })
+        binCache = c
+        return c
     }
-    var binBytes: Int64 { bin.reduce(0) { $0 + $1.size } }
-    var binCount: Int { bin.count }
     var totalBytes: Int64 { items.reduce(0) { $0 + $1.size } }
     var reviewedCount: Int { decisions.count }
 
@@ -928,6 +935,8 @@ final class Library {
             .sorted { ($0.size - Compressor.estimate($0)) > ($1.size - Compressor.estimate($1)) }
     }
 
+    var hasTwins: Bool { similarGroups.contains { g in g.contains { decisions[$0.id] == nil && !$0.isProtected } } }
+
     /// Groupes à comparer, sans ceux déjà entièrement triés
     func compareGroups(for c: Category) -> [[MediaItem]] {
         #if DEBUG
@@ -985,9 +994,13 @@ final class Library {
             self?.saveState()
         }
     }
-    func saveState() {
-        Store.save(SavedState(decisions: decisions, freedTotal: freedTotal, history: history, compressed: Array(compressedIds), habits: habits, copies: copies, netFreed: netFreed, later: Array(marks.later)), "state.json")
+    /// Écrit hors du fil principal, dans l'ordre. `wait` : l'app va être suspendue, on attend la fin de l'écriture.
+    func saveState(wait: Bool = false) {
+        let s = SavedState(decisions: decisions, freedTotal: freedTotal, history: history, compressed: Array(compressedIds), habits: habits, copies: copies, netFreed: netFreed, later: Array(marks.later))
+        Self.writer.async { Store.save(s, "state.json") }
+        if wait { Self.writer.sync {} }
     }
+    nonisolated private static let writer = DispatchQueue(label: "tri.state", qos: .userInitiated)
     private func loadState() {
         if let s = Store.load(SavedState.self, "state.json") {
             decisions = s.decisions; freedTotal = s.freedTotal; history = s.history; compressedIds = Set(s.compressed ?? [])

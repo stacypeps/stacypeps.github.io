@@ -30,7 +30,7 @@ struct ExpressView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(TableBackground())
-            .navigationTitle("Express")
+            .navigationTitle("Nettoyage rapide")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { TriClose { dismiss() } }
             .alert("Suppression annulée", isPresented: $failed) { Button("OK") {} } message: {
