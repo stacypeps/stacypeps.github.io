@@ -35,7 +35,20 @@ captures, compression vidéo). SwiftUI + PhotoKit, iOS 17, tout en local, rien n
 - Sur Mac avec Xcode : `brew install xcodegen && cd ios && xcodegen` puis ouvrir Tri.xcodeproj et lancer sur l'iPhone
   (signature : son Apple ID gratuit, à réinstaller tous les 7 jours).
 
-## Où on en est (v2.0)
+## Où on en est (v3.0)
+**Refonte du parcours** : testée 3 minutes par l'utilisateur, la 2.0 était « pas assez rapide, simple, fun ». Audit de Swipewipe, Slidebox et
+Cleanup, puis avis de ChatGPT : l'app s'ouvre sur le tri, plus sur un chiffre. Toutes les fonctions sont gardées.
+- `Tabs.swift` : trois onglets. **Trier** (la pile est déjà posée, sujets en haut), **Place** (ce qui pèse, objectif, express, studio),
+  **Souvenirs** (ce jour-là, sorties, mois, années). L'onglet Trier reste vivant quand on change d'onglet (`Deck.active`).
+- `Piles.swift` : piles de 20, chacune a un sujet, la suivante change de sujet. Vibrations et sons dans `Feel` (Réglages > Sons du tri).
+- `SwipeSession(source:deck:)` : le même tri, posé dans l'onglet ou en plein écran. Photo retrouvée d'une autre année en 7e place.
+- `Library.partial` : vrai tant que seule la première poignée de photos est chargée. Tout ce qui compte ou totalise attend `!partial`.
+- `publication/` : fiche App Store et politique de confidentialité, pas encore en ligne.
+
+**Piège du Mac** : le projet est sur le Bureau, donc dans iCloud. Quand le disque est presque plein, iCloud retire les fichiers du Mac et
+git, grep ou Xcode se figent. Chercher avec `find . -flags +dataless`, faire revenir avec `brctl download <fichier>`.
+
+## Socle (v2.0)
 **Design « La table lumineuse »** (validé avec ChatGPT, l'utilisateur ne veut plus du look « IA vert ») :
 - Pellicule = vraies photos seulement. Crayon gras = un choix seulement (cercle bleu garder, croix vermillon jeter, étoile jaune favori).
 - Table claire le jour, « Chambre noire » rouge la nuit (Réglages > Lumière). Chiffres en SF compressé, jamais de texte long.
@@ -60,7 +73,7 @@ sans le dire et « Annuler » ne marchait pas. Maintenant : téléchargement aff
 télécharge pendant l'encodage. `Encoder` fixe le débit (gain annoncé = gain obtenu) et réduit l'image dès la lecture. Mesuré sur iPhone 16 Pro
 (extraits de 10 s, vers 1080p) : 2208×2944 HDR 30 i/s x3,4 → x5,2 ; 4K 120 i/s x1,36. Deux encodages en parallèle ne gagnent rien.
 
-**Planches de 24** (`SwipeSession.sheetSize`) : pause avec la planche-contact, un reste de 8 ou moins rejoint la planche précédente, pas de
+**Planches** (24 en plein écran, 20 dans l'onglet Trier) (`SwipeSession.sheetSize`) : pause avec la planche-contact, un reste de 8 ou moins rejoint la planche précédente, pas de
 planche pendant les 60 secondes. **Live Photos** : 4 à la fois, arrêt immédiat, abandon si iCloud se tait 45 s.
 API iOS 27 derrière `#if compiler(>=6.4)` : le build GitHub utilise un Xcode plus ancien.
 
@@ -86,12 +99,12 @@ depuis l'app (la méthode a été testée sur Mac), écrans vides.
 
 **Simulateur** : Vision n'y calcule pas d'empreintes, donc « similaires » et « même scène » se testent sur iPhone. La lecture de texte y marche.
 Écrans directs avec `SIMCTL_CHILD_TRI_SCREEN=<nom>` : home, swipe, sprint, goal, express, scenes, compare, compressall, bin, settings, shots, live, moment, viewer, compress,
-day, year, month, faces (compare les photos de « Ce jour-là »), scan (écran d'analyse).
+place, souvenirs, day, year, month, faces (compare les photos de « Ce jour-là »), scan (écran d'analyse).
 
 ## À faire ensuite
 1. Essayer sur un vrai iPhone (liste ci-dessus).
 2. Bilan mensuel et « rouleau silencieux », gardés avec ChatGPT pour plus tard.
-3. Plus tard : version Pro, fiche App Store, page de confidentialité.
+3. Publier : compte Apple Developer payant, politique de confidentialité en ligne, captures d'écran (voir `publication/`).
 
 Les idées discutées avec ChatGPT, gardées ou écartées, sont dans `IDEES.md`.
 

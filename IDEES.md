@@ -33,7 +33,15 @@ Règle retenue : Tri ne décide jamais à la place de l'utilisateur, il lui donn
 | Place iPhone / iCloud | Dites séparément dans la corbeille, jamais additionnées |
 | Reçu | Originaux, copies, gain réel, après une compression ou des Live Photos |
 
+| Ouvrir sur le tri | La première photo est déjà posée, aucun écran avant |
+| Piles de 20 à thème | Contre l'ennui : jamais 100 décisions identiques, le sujet change à chaque pile |
+| Photo retrouvée | Une photo d'une autre année glissée dans la pile récente |
+| Trois sons, trois vibrations | Garder, jeter, favori se reconnaissent sans regarder ; se coupent dans les réglages |
+| « À récupérer » puis « libérés » | On ne confond jamais ce qui est choisi et ce qui est supprimé |
+
 ## Écartées
+- Gros chiffre en page d'accueil : une statistique ne donne pas envie de commencer. Il est dans l'onglet Place.
+- Limite de gestes, pub ou abonnement : c'est le premier reproche fait à Swipewipe.
 - Photo limitée à 55 % de l'écran : la photo est le sujet, elle prend toute la place.
 - Vouvoiement : Tri tutoie.
 - Pause de 18 h pour les Moments : quelqu'un qui photographie tous les jours aurait un seul moment géant.

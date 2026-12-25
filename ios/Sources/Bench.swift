@@ -71,7 +71,7 @@ enum Bench {
     #if targetEnvironment(simulator)
     /// Une copie garde-t-elle étoiles, légende et mots-clés ? (crée une copie : simulateur seulement)
     static func notes(_ lib: Library) async {
-        while lib.items.isEmpty || lib.scanning { try? await Task.sleep(for: .milliseconds(100)) }
+        while lib.partial || lib.scanning { try? await Task.sleep(for: .milliseconds(100)) }
         guard let it = lib.items.first(where: { $0.isVideo && $0.duration < 3 }), #available(iOS 27, *) else { say("pas de video"); return }
         do {
             try await PHPhotoLibrary.shared().performChanges { let r = PHAssetChangeRequest(for: it.asset); r.rating = .five; r.caption = "Légende d'essai"; r.addKeyword("plage"); r.addKeyword("été") }
@@ -85,7 +85,7 @@ enum Bench {
 
     /// Quelles images l'iPhone peut-il donner sans rien télécharger, à quelle vitesse, et sont-elles fidèles ?
     static func sources(_ lib: Library) async {
-        while lib.items.isEmpty || lib.scanning { try? await Task.sleep(for: .milliseconds(50)) }
+        while lib.partial || lib.scanning { try? await Task.sleep(for: .milliseconds(50)) }
         let photos = lib.items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }, done = lib.analysisCache
         say("photos \(photos.count), analysees \(photos.filter { done[$0.id] != nil }.count), captures \(lib.items.filter(\.isScreenshot).count), captures lues \(lib.shots.count)")
         say("floues \(lib.blurry.count), similaires \(lib.similarGroups.count) groupes, rafales \(lib.burstGroups.count), scenes \(lib.sceneGroups.count), doublons \(lib.duplicateExtras.count)")
@@ -122,7 +122,7 @@ enum Bench {
 
     /// Télécharge une petite vidéo d'iCloud (cache de Photos seulement), l'annule en route, puis la compresse sans l'enregistrer
     static func cloud(_ lib: Library) async {
-        while lib.items.isEmpty || lib.scanning { try? await Task.sleep(for: .milliseconds(50)) }
+        while lib.partial || lib.scanning { try? await Task.sleep(for: .milliseconds(50)) }
         Compressor.work.begin()
         var pick: MediaItem?
         for v in lib.studioVideos.filter({ $0.size > 40_000_000 && $0.size < 90_000_000 }) { if await Compressor.onlyInCloud(v.asset) { pick = v; break } }
@@ -155,7 +155,9 @@ enum Bench {
     /// Ouverture de la galerie, puis vitesse de l'analyse
     static func gallery(_ lib: Library) async {
         let t = Date()
-        while lib.items.isEmpty || lib.scanning { if Date().timeIntervalSince(t) > 40 { break }; try? await Task.sleep(for: .milliseconds(50)) }
+        while lib.items.isEmpty { if Date().timeIntervalSince(t) > 40 { break }; try? await Task.sleep(for: .milliseconds(5)) }
+        say("premiere photo \(since(t)), \(lib.items.count) elements")
+        while lib.partial || lib.scanning { if Date().timeIntervalSince(t) > 40 { break }; try? await Task.sleep(for: .milliseconds(50)) }
         say("ouverture \(since(t)), \(lib.items.count) elements")
         // Toutes les 10 s : où en est l'analyse, et le plus gros gel de l'écran
         for i in 1...(Int(ProcessInfo.processInfo.environment["TRI_TOURS"] ?? "") ?? 5) {

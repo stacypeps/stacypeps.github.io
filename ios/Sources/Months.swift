@@ -10,6 +10,8 @@ struct MonthStat: Identifiable {
     var bytes: Int64 = 0
     var count = 0
     var done = 0
+    /// Quelques vues encore à trier
+    var covers: [MediaItem] = []
     var year: Int { id / 12 }
     static func key(_ d: Date) -> Int {
         let c = Calendar.current.dateComponents([.year, .month], from: d)
@@ -66,8 +68,8 @@ struct YearView: View {
                 Rule()
                 HStack(alignment: .firstTextBaseline) {
                     Text(MonthStat.name(m.id)).font(.big(32))
+                        .overlay { if finished { GreaseMark(kind: .line, width: 4).frame(height: 14).padding(.horizontal, -4) } }   // chapitre terminé
                     Spacer()
-                    if finished { GreaseMark(kind: .circle, width: 3).frame(width: 18, height: 18) }
                     Text(finished ? "Trié" : m.done == 0 ? Fmt.items(m.count) : "\(Fmt.count(m.done)) sur \(Fmt.count(m.count)) triés").font(.edge).foregroundStyle(.triText2)
                 }
                 .padding(.top, 6)

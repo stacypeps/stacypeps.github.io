@@ -3,16 +3,20 @@ import Photos
 
 struct SwipeSession: View {
     let source: SortSource
+    /// Posé dans l'onglet Trier : ni croix ni titre, et une autre pile après celle-ci
+    var deck: Deck? = nil
+    struct Deck { let active: Bool; let next: PileKind?; let go: (PileKind) -> Void; let choose: () -> Void }
     @Environment(Library.self) private var lib
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
 
     @State private var queue: [MediaItem] = []
     @State private var loaded = false
     @State private var index = 0
-    /// Le tri avance par planches de 24 : une vraie fin, au lieu d'une file de milliers de photos
+    /// Le tri avance par planches de 20 : une vraie fin, au lieu d'une file de milliers de photos
     @State private var sheetStart = 0
-    static let sheetSize = 24
+    static let sheetSize = PileKind.size
     @State private var offset: CGSize = .zero
     /// Photos déjà choisies qui finissent de s'envoler : elles ne bloquent jamais le geste suivant
     @State private var flyers: [Flyer] = []
@@ -39,16 +43,20 @@ struct SwipeSession: View {
     @AppStorage("lastAlbum") private var lastAlbum = ""
     @State private var recentAlbum: PHAssetCollection?
     @AppStorage("swipeHintSeen") private var hintSeen = 0
+    /// Photo d'une autre année glissée dans la pile
+    @State private var found: String?
+    @AppStorage("pileDay") private var pileDay = ""
+    @AppStorage("pileCount") private var pileCount = 0
     private var showHint: Bool { hintSeen < 3 && index < 2 }
 
     struct Flyer { let item: MediaItem; var offset: CGSize }
     struct UndoStep { let index: Int; let item: MediaItem; let previous: Decision?; var wasLater = false; var album: PHAssetCollection? = nil }
 
     private var current: MediaItem? { index < queue.count ? queue[index] : nil }
-    /// Celle qu'on trie, la suivante, puis celles qui partent. L'identité est la photo : elle ne se recharge pas en changeant de rôle.
+    /// Celle qu'on trie, les suivantes (déjà chargées), puis celles qui partent. L'identité est la photo : elle ne se recharge pas en changeant de rôle.
     private var stack: [MediaItem] {
         let gone = Set(flyers.map(\.item.id))
-        return (finished ? [] : queue[index...].prefix(2).filter { !gone.contains($0.id) }) + flyers.map(\.item)
+        return (finished ? [] : queue[index...].prefix(4).filter { !gone.contains($0.id) }) + flyers.map(\.item)
     }
     private var timeUp: Bool { secondsLeft == 0 }
     private var finished: Bool { current == nil || timeUp || sheetDone }
@@ -65,6 +73,8 @@ struct SwipeSession: View {
                 Color.clear
             } else if sheetDone && flyers.isEmpty {
                 sheetBreak
+            } else if finished && flyers.isEmpty, let deck {
+                pileEnd(deck)
             } else if finished && flyers.isEmpty {
                 DoneView(sheet: undoStack.compactMap { s in lib.decisions[s.item.id].map { (s.item, $0) } }, timeUp: timeUp && current != nil, showBin: $showBin, resume: { secondsLeft = nil }, close: close)
             } else {
@@ -73,8 +83,9 @@ struct SwipeSession: View {
                         let flyer = flyers.first { $0.item.id == it.id }
                         let top = it.id == current?.id
                         let at = flyer?.offset ?? (top ? offset : .zero)
-                        let depth = flyer == nil && !top ? progress : 1
-                        CardView(item: it, live: flyer != nil || (top && viewing == nil && compressing == nil), mark: at, loupe: top && flyer == nil ? loupe : nil)
+                        let second = index + 1 < queue.count && it.id == queue[index + 1].id
+                        let depth = flyer != nil || top ? 1 : second ? progress : 0
+                        CardView(item: it, live: flyer != nil || (top && deck?.active != false && viewing == nil && compressing == nil), mark: at, loupe: top && flyer == nil ? loupe : nil)
                             .offset(at)
                             .rotationEffect(.degrees(max(-5, min(5, Double(at.width) / 30))), anchor: .bottom)
                             .scaleEffect(0.9 + 0.1 * depth)
@@ -88,12 +99,12 @@ struct SwipeSession: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .gesture(drag)   // sur la pile, qui ne bouge pas avec la photo
-                .padding(.horizontal, 14).padding(.vertical, 10)
+                .padding(.horizontal, 14).padding(.vertical, deck == nil ? 10 : 6)
                 if let shown = current ?? flyers.last?.item { caption(shown) }
                 buttons
             }
         }
-        .background(TableBackground())
+        .background { if deck == nil { TableBackground() } }
         .task(id: clockRunning) {
             guard clockRunning else { return }
             while let left = secondsLeft, left > 0 {
@@ -107,9 +118,20 @@ struct SwipeSession: View {
             guard !loaded else { return }
             loaded = true
             queue = lib.queue(for: source)
+            addSurprise()
+            Feel.ready()
             recentAlbum = Albums.find(lastAlbum)
             if source == .sprint { secondsLeft = 60 }
         }
+        .onChange(of: lib.partial) { addSurprise() }
+        .onChange(of: deck?.active) { _, on in if on == true { refresh() } }
+        .onChange(of: finished) { _, done in
+            guard done, deck != nil, !undoStack.isEmpty else { return }
+            let today = Date().formatted(.iso8601.year().month().day())
+            if pileDay != today { pileDay = today; pileCount = 0 }
+            pileCount += 1
+        }
+        .task { await nudge() }
         .onChange(of: dragging) { _, on in
             // Geste interrompu par iOS (appel, notification) : `onEnded` n'arrive pas, la carte revient à sa place
             if !on, offset != .zero { withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { offset = .zero } }
@@ -175,6 +197,45 @@ struct SwipeSession: View {
         }
     }
 
+    // MARK: Fin de pile (onglet Trier)
+
+    private func pileEnd(_ deck: Deck) -> some View {
+        let sheet = undoStack.compactMap { s in lib.decisions[s.item.id].map { (item: s.item, decision: $0) } }
+        let out = sheet.filter { $0.decision == .delete }, bytes = out.reduce(Int64(0)) { $0 + $1.item.size }
+        let title = sheet.isEmpty ? "Rien à trier ici" : out.isEmpty ? "Tout est gardé" : "à récupérer, \(Fmt.items(out.count)) sur \(Fmt.count(sheet.count))"
+        let nth = pileCount > 1 && !sheet.isEmpty ? "\(Fmt.count(pileCount)) piles aujourd'hui. " : ""
+        return TriEndScreen(bytes: out.isEmpty ? nil : bytes, title: title, message: sheet.isEmpty ? nil : nth + (out.isEmpty ? "" : "Rien n'est encore supprimé. ") + "Une erreur ? Touche la photo.", sheet: sheet, flip: flip, table: false) {
+            if let next = deck.next {
+                TriPrimaryButton(title: source == .pile(next) ? "Encore 20" : "Pile suivante : \(next.title.prefix(1).lowercased() + next.title.dropFirst())") { deck.go(next) }
+            } else {
+                TriPrimaryButton(title: "Trier autrement", action: deck.choose)
+            }
+            if lib.binCount > 0 { TriSecondaryButton(title: "Vider la corbeille · \(Fmt.size(lib.binBytes))") { showBin = true } }
+        }
+    }
+
+    /// Ce qui a été trié ou supprimé ailleurs quitte la pile
+    private func refresh() {
+        guard loaded, index < queue.count else { return }
+        queue = Array(queue[..<index]) + queue[index...].filter(lib.isOpen)
+    }
+
+    private func addSurprise() {
+        guard source == .pile(.recent), found == nil, !lib.partial, index < 5, queue.count > 12, let it = lib.surprise(notIn: Set(queue.map(\.id))) else { return }
+        queue.insert(it, at: index + 6); queue.removeLast()
+        found = it.id
+    }
+
+    /// Tout premier tri : la photo montre d'elle-même où elle peut aller
+    private func nudge() async {
+        guard deck != nil, hintSeen == 0, !reduceMotion else { return }
+        for x in [0, -95, 0, 95, 0] as [CGFloat] {
+            try? await Task.sleep(for: .milliseconds(x == 0 ? 750 : 650))
+            guard !Task.isCancelled, !dragging, index == 0, viewing == nil else { return }
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { offset = CGSize(width: x, height: 0) }
+        }
+    }
+
     /// Un favori se change dans le tri, pas d'un simple toucher
     private func flip(_ it: MediaItem) {
         guard let d = lib.decisions[it.id], d != .favorite else { return }
@@ -185,7 +246,7 @@ struct SwipeSession: View {
 
     private var header: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 12) {
+            if deck == nil { HStack(spacing: 12) {
                 CircleIcon(symbol: "xmark", label: "Fermer", action: close)
                 Group {
                     if let s = secondsLeft, loaded, !finished {
@@ -194,19 +255,8 @@ struct SwipeSession: View {
                     } else { Text(source.title).font(.headline).lineLimit(1).minimumScaleFactor(0.8) }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44)
-                Menu {
-                    if let current, !finished { Button("Voir en grand", systemImage: "arrow.up.left.and.arrow.down.right") { viewing = current } }
-                    if let current, !finished {
-                        if let a = recentAlbum { Button("Ranger dans « \(a.localizedTitle ?? "Album") »", systemImage: "rectangle.stack.badge.plus") { file(current, in: a) } }
-                        Button("Ranger dans un album…", systemImage: "rectangle.stack") { filing = current }
-                        Button("Partager…", systemImage: "square.and.arrow.up") { sharing = current }
-                        Button("Revoir plus tard", systemImage: "questionmark") { putOff() }
-                    }
-                    if !finished { Button("Choisir dans la grille", systemImage: "square.grid.3x3") { showGrid = true } }
-                    Button("Ouvrir la corbeille", systemImage: "trash") { showBin = true }
-                } label: { CircleIconLabel(symbol: "ellipsis") }
-                    .accessibilityLabel("Plus d'options")
-            }
+                menu
+            } }
             if loaded && !finished {
                 GeometryReader { g in
                     let part = secondsLeft.map { $0 / 60 } ?? Double(index - sheetStart) / Double(max(sheetEnd - sheetStart, 1))
@@ -216,7 +266,23 @@ struct SwipeSession: View {
                 .frame(height: 4).accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, 16).padding(.top, 6)
+        .padding(.horizontal, deck == nil ? 16 : TriTheme.margin).padding(.top, 6)
+    }
+
+    private var menu: some View {
+                Menu {
+                    if let current, !finished { Button("Voir en grand", systemImage: "arrow.up.left.and.arrow.down.right") { viewing = current } }
+                    if let current, !finished {
+                        if let a = recentAlbum { Button("Ranger dans « \(a.localizedTitle ?? "Album") »", systemImage: "rectangle.stack.badge.plus") { file(current, in: a) } }
+                        Button("Ranger dans un album…", systemImage: "rectangle.stack") { filing = current }
+                        Button("Partager…", systemImage: "square.and.arrow.up") { sharing = current }
+                        if deck != nil, Compressor.worthIt(current) { Button("Compresser, gagner ≈ \(Fmt.size(current.size - Compressor.estimate(current)))", systemImage: "arrow.down.right.and.arrow.up.left") { compressing = current } }
+                        Button("Revoir plus tard", systemImage: "questionmark") { putOff() }
+                    }
+                    if !finished { Button("Choisir dans la grille", systemImage: "square.grid.3x3") { showGrid = true } }
+                    Button("Ouvrir la corbeille", systemImage: "trash") { showBin = true }
+                } label: { CircleIconLabel(symbol: "ellipsis") }
+                    .accessibilityLabel("Plus d'options")
     }
 
     private func close() { lib.saveState(); dismiss() }
@@ -237,7 +303,7 @@ struct SwipeSession: View {
                 clockStarted = true
                 offset = v.translation
                 let zone = v.translation.width > 110 ? 1 : v.translation.width < -110 ? -1 : (abs(v.translation.width) < 70 && abs(v.translation.height) > 120 ? (v.translation.height < 0 ? 2 : 3) : 0)
-                if zone != lastHapticZone { if zone != 0 { UIImpactFeedbackGenerator(style: .light).impactOccurred() }; lastHapticZone = zone }
+                if zone != lastHapticZone { if zone != 0 { Feel.edge() }; lastHapticZone = zone }
             }
             .onEnded { v in
                 if loupe != nil { loupe = nil; return }
@@ -254,6 +320,12 @@ struct SwipeSession: View {
             }
     }
 
+    private static func age(_ d: Date) -> String {
+        let c = Calendar.current, n = max(1, c.dateComponents([.year], from: c.startOfDay(for: d), to: Date()).year ?? 1)
+        let same = c.dateComponents([.month, .day], from: d) == c.dateComponents([.month, .day], from: Date())
+        return "il y a \(n) an\(n > 1 ? "s" : "")" + (same ? ", jour pour jour" : "")
+    }
+
     private static func moved(_ v: DragGesture.Value) -> Bool { hypot(v.translation.width, v.translation.height) > 8 }
 
     // MARK: Boutons
@@ -262,25 +334,27 @@ struct SwipeSession: View {
     private func caption(_ it: MediaItem) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .lastTextBaseline) {
-                BigSize(bytes: it.size, size: 60)
+                BigSize(bytes: it.size, size: deck == nil ? 60 : 44)
                 Spacer(minLength: 12)
                 VStack(alignment: .trailing, spacing: 2) {
                     let left = min(index, sheetEnd - 1) - sheetStart + 1, size = sheetEnd - sheetStart
                     Text(queue.count == size ? "\(left) sur \(size)" : "\(left) sur \(size) · planche \(Fmt.count(sheetNumber))")
                     Text(it.isVideo ? "\(Fmt.date(it.date)) · \(Fmt.duration(it.duration))" : Fmt.date(it.date))
-                    if lib.binCount > 0 {
+                    if deck == nil, lib.binCount > 0 {
                         Text("\(Fmt.size(lib.binBytes)) à jeter").foregroundStyle(.triDanger).contentTransition(.numericText())
                     }
                 }
                 .font(.edge).foregroundStyle(.triText2).lineLimit(1).minimumScaleFactor(0.7)
             }
-            if showHint {
-                Text("À gauche pour jeter, à droite pour garder, vers le haut pour un favori, vers le bas pour revoir plus tard. Appui long : la loupe.")
-                    .font(.footnote).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
-            } else {
-                // Ligne toujours là : la photo ne bouge pas quand le texte change
-                let line = note ?? lib.reason(for: it)
-                Text(line ?? " ").font(.subheadline.weight(.semibold)).lineLimit(2).accessibilityHidden(line == nil)
+            HStack(spacing: 8) {
+                if showHint {
+                    Text(index == 0 ? "Gauche : jeter. Droite : garder." : "Vers le haut : favori. Vers le bas : plus tard.").font(.subheadline.weight(.semibold))
+                } else {
+                    // Ligne toujours là : la photo ne bouge pas quand le texte change
+                    let line = note ?? (it.id == found ? "Retrouvée : \(Self.age(it.date))" : lib.reason(for: it))
+                    Text(line ?? " ").font(.subheadline.weight(.semibold)).lineLimit(2).accessibilityHidden(line == nil)
+                }
+                if deck != nil { Spacer(minLength: 0); menu.padding(.trailing, -12) }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)   // la photo reste visible en très grand texte
@@ -290,7 +364,7 @@ struct SwipeSession: View {
 
     private var buttons: some View {
         VStack(spacing: 0) {
-            if !showHint, let c = current, secondsLeft == nil, Compressor.worthIt(c) {
+            if deck == nil, !showHint, let c = current, secondsLeft == nil, Compressor.worthIt(c) {
                 Button { compressing = c } label: {
                     Text("Compresser et gagner ≈ \(Fmt.size(c.size - Compressor.estimate(c)))").underline()
                         .font(.subheadline.weight(.semibold)).foregroundStyle(.triAccent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -298,13 +372,13 @@ struct SwipeSession: View {
                 }
                 .buttonStyle(PressStyle())
             }
-            Rule().padding(.top, 10)
+            Rule().padding(.top, deck == nil ? 10 : 2)
             HStack(spacing: 0) {
-                PencilButton(kind: .cross, title: "Jeter", label: "Mettre dans la corbeille de Tri") { decide(.delete) }
+                PencilButton(kind: .cross, title: "Jeter", label: "Mettre dans la corbeille de Tri", height: deck == nil ? 84 : 64) { decide(.delete) }
                 CircleIcon(symbol: "arrow.uturn.backward", label: "Annuler le dernier choix") { undo() }.disabled(undoStack.isEmpty).opacity(undoStack.isEmpty ? 0.3 : 1)
                 Button { decide(.favorite) } label: { GreaseMark(kind: .star, width: 3.5).frame(width: 26, height: 26).frame(width: 52, height: 52).contentShape(Rectangle()) }
                     .buttonStyle(PressStyle()).accessibilityLabel("Garder en favori")
-                PencilButton(kind: .circle, title: "Garder", label: "Garder") { decide(.keep) }
+                PencilButton(kind: .circle, title: "Garder", label: "Garder", height: deck == nil ? 84 : 64) { decide(.keep) }
             }
             .padding(.bottom, 4)
         }
@@ -315,7 +389,7 @@ struct SwipeSession: View {
     private func decide(_ d: Decision, album: PHAssetCollection? = nil) {
         guard let it = current, !finished else { return }
         clockStarted = true
-        UIImpactFeedbackGenerator(style: d == .delete ? .rigid : .medium).impactOccurred()
+        Feel.choose(d)
         undoStack.append(UndoStep(index: index, item: it, previous: lib.decisions[it.id], wasLater: lib.isLater(it), album: album))
         if undoStack.count > 300 { undoStack.removeFirst() }
         lib.decide(it, d)
@@ -331,13 +405,13 @@ struct SwipeSession: View {
     }
 
     private func fly(_ it: MediaItem, to target: CGSize) {
-        withAnimation(.easeIn(duration: 0.22)) {
+        withAnimation(.timingCurve(0.25, 0.55, 0.45, 1, duration: 0.24)) {   // part franchement, sans élan mou
             flyers.append(Flyer(item: it, offset: target))
             index += 1
             offset = .zero
         }
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(240))
+            try? await Task.sleep(for: .milliseconds(250))
             flyers.removeAll { $0.item.id == it.id }
         }
     }
@@ -346,7 +420,7 @@ struct SwipeSession: View {
     private func putOff() {
         guard let it = current, !finished else { return }
         clockStarted = true
-        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        Feel.choose(nil)
         undoStack.append(UndoStep(index: index, item: it, previous: lib.decisions[it.id], wasLater: lib.isLater(it)))
         lib.setLater(it, true)
         note = "La précédente est dans « À revoir »"
@@ -389,14 +463,14 @@ struct SwipeSession: View {
 
 /// Grand bouton : la marque au crayon gras et son nom
 struct PencilButton: View {
-    let kind: GreaseMark.Kind; let title: String; let label: String; let action: () -> Void
+    let kind: GreaseMark.Kind; let title: String; let label: String; var height: CGFloat = 84; let action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 GreaseMark(kind: kind, width: 5).frame(width: 32, height: 32)
                 Text(title).font(.big(30)).foregroundStyle(TriTheme.text)
             }
-            .frame(maxWidth: .infinity, minHeight: 84).contentShape(Rectangle())
+            .frame(maxWidth: .infinity, minHeight: height).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(label)

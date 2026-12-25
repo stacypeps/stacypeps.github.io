@@ -100,24 +100,6 @@ struct ExpressGroup: Identifiable {
     var bytes: Int64 { items.reduce(0) { $0 + $1.size } }
 }
 
-enum CategorySection: CaseIterable {
-    case priority, sort, other
-    var title: String {
-        switch self {
-        case .priority: return "À examiner en priorité"
-        case .sort: return "Pour faire du tri"
-        case .other: return "Autres éléments"
-        }
-    }
-    var categories: [Category] {
-        switch self {
-        case .priority: return [.later, .heaviest, .videos, .live, .duplicates, .screenshots]
-        case .sort: return [.similar, .scenes, .bursts, .blurry]
-        case .other: return [.screenRecordings, .shortVideos, .utility, .old, .all]
-        }
-    }
-}
-
 /// Une soirée, une sortie, un voyage
 struct Moment: Identifiable, Hashable {
     let id: String
@@ -176,7 +158,7 @@ struct HomeStats {
             let open = decisions[it.id] == nil && !it.isProtected
             if let k = monthOf[it.id] {
                 var m = months[k] ?? MonthStat(id: k)
-                m.count += 1; m.bytes += it.size; if !open { m.done += 1 }
+                m.count += 1; m.bytes += it.size; if !open { m.done += 1 } else if m.covers.count < 8 { m.covers.append(it) }
                 months[k] = m
             }
             guard open else { continue }
@@ -210,7 +192,7 @@ struct YearStat: Identifiable {
 
 /// Ce que l'on trie en swipant
 enum SortSource: Identifiable, Hashable {
-    case category(Category), moment(Moment), year(Int), month(Int), list(title: String, items: [MediaItem]), smart, sprint
+    case category(Category), moment(Moment), year(Int), month(Int), list(title: String, items: [MediaItem]), smart, sprint, pile(PileKind)
     var id: String {
         switch self {
         case .category(let c): return c.rawValue
@@ -220,6 +202,7 @@ enum SortSource: Identifiable, Hashable {
         case .list(let t, _): return "l-" + t
         case .smart: return "smart"
         case .sprint: return "sprint"
+        case .pile(let k): return "p-" + k.rawValue
         }
     }
     var title: String {
@@ -231,6 +214,7 @@ enum SortSource: Identifiable, Hashable {
         case .list(let t, _): return t
         case .smart: return "Tri intelligent"
         case .sprint: return "Tri de 60 secondes"
+        case .pile(let k): return k.title
         }
     }
 }
@@ -251,6 +235,8 @@ final class Library {
     var items: [MediaItem] = [] { didSet { byId = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }); homeChanged() } }
     @ObservationIgnored private var byId: [String: MediaItem] = [:]
     var scanning = false
+    /// Seules les dernières photos sont lues : on peut déjà trier, pas encore compter
+    private(set) var partial = true
     var scanProgress: Double = 0
     var analysisProgress: Double? = nil
     var decisions: [String: Decision] = [:] { didSet { homeChanged() } }
@@ -361,6 +347,38 @@ final class Library {
         }
     }
 
+    /// Poids et nom d'un élément, relus seulement s'il a changé
+    nonisolated private static func weigh(_ a: PHAsset, _ cache: [String: SizeInfo]) -> SizeInfo {
+        let mod = a.modificationDate?.timeIntervalSince1970 ?? 0
+        if let c = cache[a.localIdentifier], c.mod == mod, c.motion != nil || !a.mediaSubtypes.contains(.photoLive) { return c }
+        // Taille = somme des ressources originales (photo, vidéo de la Live Photo, version modifiée).
+        // Si elle manque, la taille vaut 0 = inconnue (jamais classée doublon).
+        // C'est une estimation : iOS peut garder des versions optimisées ou des caches en plus.
+        let res = PHAssetResource.assetResources(for: a)
+        var size: Int64 = 0, motion: Int64 = 0
+        for r in res {
+            guard let v = r.bytes else { continue }
+            size += v
+            if r.type == .pairedVideo { motion += v }
+        }
+        // Séparer une Live Photo modifiée ou doublée d'un RAW perdrait la retouche ou le RAW : on n'y touche pas
+        if a.hasAdjustments || res.contains(where: { $0.type == .alternatePhoto }) { motion = 0 }
+        return SizeInfo(size: size, name: res.first?.originalFilename ?? "", mod: mod, motion: motion)
+    }
+
+    /// De quoi remplir la première pile, sans attendre que toute la galerie soit lue
+    nonisolated private static func latest(_ r: PHFetchResult<PHAsset>, _ cache: [String: SizeInfo], skip: Set<String>) -> [MediaItem] {
+        var out: [MediaItem] = [], real = 0
+        for i in 0..<min(r.count, 1500) where real < PileKind.size + 5 {
+            let a = r.object(at: i)
+            guard !skip.contains(a.localIdentifier), !a.isCherished else { continue }
+            if a.mediaSubtypes.contains(.photoScreenshot) { if out.count - real >= PileKind.size { continue } } else { real += 1 }
+            let w = weigh(a, cache)
+            out.append(MediaItem(id: a.localIdentifier, asset: a, size: w.size, filename: w.name, motion: w.motion ?? 0))
+        }
+        return out
+    }
+
     func scan() async {
         guard canRead, !scanning else { return }
         scanning = true
@@ -375,31 +393,17 @@ final class Library {
         let cache = Store.load([String: SizeInfo].self, "sizes.json") ?? [:]
         let total = result.count
 
+        if items.isEmpty, total > 0 {
+            let seen = Set(decisions.keys).union(marks.later)
+            items = await Task.detached(priority: .userInitiated) { Self.latest(result, cache, skip: seen) }.value
+        }
         let built: [MediaItem] = await Task.detached(priority: .userInitiated) { [weak self] in
             var out: [MediaItem] = []
             out.reserveCapacity(total)
             var fresh: [String: SizeInfo] = [:]
             for i in 0..<total {
                 let a = result.object(at: i)
-                let mod = a.modificationDate?.timeIntervalSince1970 ?? 0
-                let info: SizeInfo
-                if let c = cache[a.localIdentifier], c.mod == mod, c.motion != nil || !a.mediaSubtypes.contains(.photoLive) {
-                    info = c
-                } else {
-                    // Taille = somme des ressources originales (photo, vidéo de la Live Photo, version modifiée).
-                    // Si elle manque, la taille vaut 0 = inconnue (jamais classée doublon).
-                    // C'est une estimation : iOS peut garder des versions optimisées ou des caches en plus.
-                    let res = PHAssetResource.assetResources(for: a)
-                    var size: Int64 = 0, motion: Int64 = 0
-                    for r in res {
-                        guard let v = r.bytes else { continue }
-                        size += v
-                        if r.type == .pairedVideo { motion += v }
-                    }
-                    // Séparer une Live Photo modifiée ou doublée d'un RAW perdrait la retouche ou le RAW : on n'y touche pas
-                    if a.hasAdjustments || res.contains(where: { $0.type == .alternatePhoto }) { motion = 0 }
-                    info = SizeInfo(size: size, name: res.first?.originalFilename ?? "", mod: mod, motion: motion)
-                }
+                let info = Self.weigh(a, cache)
                 fresh[a.localIdentifier] = info
                 out.append(MediaItem(id: a.localIdentifier, asset: a, size: info.size, filename: info.name, motion: info.motion ?? 0))
                 if i % max(20, min(400, total / 100)) == 0 {
@@ -412,6 +416,7 @@ final class Library {
         }.value
 
         items = built
+        partial = false
         // On oublie les décisions de photos qui n'existent plus
         let ids = Set(built.map(\.id))
         marks.later.formIntersection(ids)
@@ -471,6 +476,8 @@ final class Library {
     }
 
     private func isPending(_ it: MediaItem) -> Bool { decisions[it.id] == nil && !it.isProtected }
+    /// Encore dans la galerie et pas encore trié
+    func isOpen(_ it: MediaItem) -> Bool { byId[it.id] != nil && isPending(it) }
 
     // MARK: Doublons et rafales (instantané)
 
@@ -715,6 +722,7 @@ final class Library {
         case .month(let m): return items.filter { isPending($0) && monthOf[$0.id] == m }.sorted { $0.date < $1.date }
         case .sprint: return smartOrder(80)
         case .smart: return smartOrder(300)
+        case .pile(let k): return pile(k)
         }
     }
 

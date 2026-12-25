@@ -274,6 +274,8 @@ struct TriEndScreen<Actions: View>: View {
     var sheet: [(item: MediaItem, decision: Decision)] = []
     /// Toucher une photo de la planche change son choix
     var flip: ((MediaItem) -> Void)? = nil
+    /// Faux quand la table est déjà dessous
+    var table = true
     @ViewBuilder let actions: Actions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawn = false
@@ -294,8 +296,8 @@ struct TriEndScreen<Actions: View>: View {
             VStack(spacing: 10) { actions }.padding(.horizontal, TriTheme.margin).padding(.bottom, 12)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(TableBackground())
-        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.9).delay(0.2)) { drawn = true } }
+        .background { if table { TableBackground() } }
+        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.6).delay(0.1)) { drawn = true } }
     }
     private var contact: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: flip == nil ? min(4, max(2, sheet.count)) : 5), spacing: 3) {
@@ -303,7 +305,7 @@ struct TriEndScreen<Actions: View>: View {
                 let cell = Color.clear.aspectRatio(1, contentMode: .fit)
                     .overlay(AssetImage(asset: e.item.asset, target: sheet.count > 3 ? CGSize(width: 90, height: 90) : CGSize(width: 180, height: 180)))
                     .clipped().contentShape(Rectangle())   // une image large ne prend pas les touches de sa voisine
-                    .overlay { GreaseMark(kind: .init(e.decision), amount: drawn ? 1 : 0, width: 4).padding(flip == nil ? 9 : 7) }
+                    .overlay { GreaseMark(kind: .init(e.decision), amount: drawn ? 1 : 0, width: flip == nil ? 4 : 3.5).padding(flip == nil ? 9 : 14) }
                 if let flip {
                     Button { UIImpactFeedbackGenerator(style: .light).impactOccurred(); flip(e.item) } label: { cell }
                         .buttonStyle(.plain)
