@@ -23,11 +23,19 @@ N={"Vêtements":"a t-shirt laid flat;a photo of a folded sweater;a jacket on a h
 "Boissons en bouteille":"a plastic bottle;a can of soda;a bottle of water",
 "Écran de voiture et compteur":"a car speedometer;a car infotainment screen",
 "Foule":"a crowd of people;people in the street","Drapeau":"a flag","Affiches et enseignes":"a store sign;a billboard;a neon sign"}
-M={"Vêtements":("Vêtements",-4.5),"Personnes en entier":("Personnes debout",-5.5),"Ville et immeubles":("Immeubles et maisons",-5.5),"Électroménager":("Électroménager",-5.),"Cosmétiques et soins":("Cosmétiques et soins",-5.5),"Emballages et produits":("Produits et emballages",-5.),"Boissons en bouteille":("Bouteilles et canettes",-5.),"Foule":("Foule",-5.),"Affiches et enseignes":("Enseignes",-5.)}
+M={"Vêtements":("Vêtements",-4.5),"Ville et immeubles":("Bâtiments",-5.5),"Électroménager":("Électroménager",-5.),"Cosmétiques et soins":("Cosmétiques et soins",-5.5),"Emballages et produits":("Produits et emballages",-5.),"Boissons en bouteille":("Bouteilles et canettes",-5.),"Foule":("Foule",-5.),"Affiches et enseignes":("Enseignes",-5.)}
 P0=dict(L.lire(L.PHOTO)); P0["Chaussures"]+=N["Chaussures"].split(';'); PLUSF={"Chaussures":-4.5}
 for a,(b,lim) in M.items(): P0[b]=N[a].split(';'); PLUSF[b]=lim
-GENS|={"Personnes debout","Foule"}; assert OUT|FIN|GENS<=set(P0)
+# Après le test fait par un autre juge : « Personnes debout » n'est pas un mot de galerie, et des sujets manquaient
+P0["Portrait"]+=N["Personnes en entier"].split(';'); PLUSF["Portrait"]=-4.5
+P0["Basket et volley"]=P0.pop("Basket")+["a photo of a volleyball game"]; P0["Football et rugby"]=P0.pop("Football")+["an american football game","a rugby match"]
+NEUF={"Conférence":"a person giving a presentation on stage;a speaker at a conference;a panel of speakers at a table","Musique et instruments":"a person playing guitar;a musical instrument;musicians playing instruments;a piano","Animaux de la ferme":"cows in a field;sheep in a field;goats;chickens;a pig","Reptile et grenouille":"a photo of a lizard;a photo of a snake;a photo of a frog;a turtle","Course à pied":"people running a race;a runner in a marathon","Camion et engins":"a truck;an excavator;a tractor;construction vehicles","Place de parking":"a parking garage;cars parked in an underground parking lot","Meubles":"a sofa;a wooden table;a chair;a wardrobe;furniture for sale","Noël":"a decorated christmas tree;christmas presents","Valise et bagages":"a suitcase;luggage","Danse":"people dancing;a dancer performing","Militaires":"soldiers in uniform","Carte et plan":"a map;a subway map","Dessin et peinture":"a drawing on paper;a pencil sketch;a painting"}
+for a,b in NEUF.items(): P0[a]=b.split(';'); PLUSF[a]=-4.
+PLUSF|={"Animal sauvage":-6.,"Combat":-6.,"Piscine":-6.,"Mariage":-5.5,"Jouet":-5.5,"Plante":-5.5,"Meubles":-5.,"Parc et jardin":-5.}   # vu sur des photos limites : elle avait raison et se taisait
+OUT-={"Danse"}
+GENS|={"Foule","Conférence","Course à pied","Danse","Militaires"}; assert OUT|FIN|GENS<=set(P0)
 ph=[{'name':a,'rows':[row(p) for p in ps],'floor':PLUSF.get(a,-3. if a in FIN else -4.),'people':a in GENS} for a,ps in P0.items() if a not in OUT]
+assert len({x['name'] for x in ph})==len(ph)
 sh=dict(L.lire(L.SHOT)); sr={a:[row(p) for p in ps] for a,ps in sh.items()}; assert set(sh)=={x for v in G.values() for x in v.split(',')},set(sh)^{x for v in G.values() for x in v.split(',')}
 gr=[{'name':a,'rows':[r for x in v.split(',') for r in sr[x]]} for a,v in G.items()]
 words=[{'names':[a.lower()],'rows':next((x['rows'] for x in ph if x['name']==a),None) or [row(p) for p in ps]} for a,ps in P0.items()]+[{'names':[a.lower()],'rows':r} for a,r in sr.items()]

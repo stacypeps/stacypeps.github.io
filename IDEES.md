@@ -124,3 +124,12 @@ Défaut corrigé : « Presque identiques » gardait la première photo de la sé
 - Fait : nouveaux sujets (vêtements, produits, immeubles…) et rangement par ressemblance. Une photo que l'IA ne sait pas nommer prend le sujet de ses voisines, le reste forme des piles « Se ressemblent ».
 - Fait : 79 sujets entraînés sur des photos publiques (trois fois plus de photos retrouvées) et une IA qui apprend de chaque choix pour mettre devant ce que tu jettes.
 - À faire : 23 sujets manquent d'exemples (tenue, sac, salle de sport, jouet…). Il faut une base publique de plus.
+
+## ChatGPT teste l'IA (26 décembre 2026)
+Premier test, 120 photos publiques nommées et 40 sans mot. Il en jugeait 10 fausses, dont 3 à tort (il a corrigé), et en avait raté 2. Second test après corrections : 5 fausses selon lui, environ 7 selon nous.
+- Fait : 14 sujets de plus (conférence, instruments, ferme, reptiles, course, camions, parking, meubles, Noël, valise, danse, militaires, cartes, dessins), « Personnes debout » retiré, un seuil par sujet.
+- Fait : l'IA pose une question dans le bilan : « Tes captures « Snapchat et stories », tu les jettes d'habitude ? ». Oui ouvre la pile, rien n'est coché. Non : plus jamais proposées, sauf en double ou ratées. Trois questions au plus, seulement sur ce qu'on accumule (captures, colis, vêtements, plats), jamais sur les personnes, papiers, messages ou souvenirs, jamais deux fois sur les mêmes photos. La réponse se change dans les réglages.
+- Fait : « Vieilles photos d'objets », plus de 6 mois, une pile par genre dès 40. Jamais cochées d'avance.
+- Écarté : regrouper les captures presque identiques. Mesuré : 43 sur 6 077.
+- Écarté : une confirmation « Appliquer aux 80 photos » (rien n'est supprimé en répondant), nommer soi-même les piles, note esthétique sur toutes les photos, assistant qui discute, descriptions longues.
+- À suivre : Go libérés par minute, sans regret. C'est la mesure qui compte, plus que le nombre de sujets reconnus.

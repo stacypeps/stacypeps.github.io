@@ -1,6 +1,6 @@
 # Entraîne d'un coup un petit modèle par sujet (photos publiques seulement), en partant des mots, en deux passes.
 import sys; sys.argv=['x']; exec(open('../sujets/titres.py').read().split("from scipy")[0]); import torch,time
-W.pop('Moto',0);W.pop('Gâteau',0); W={k:v for k,v in W.items() if k in NM}; I=[NM.index(k) for k in W]; L=np.stack([lab[k] for k in W],1)
+W={k:v for k,v in W.items() if k in NM}; I=[NM.index(k) for k in W]; L=np.stack([lab[k] for k in W],1)
 m=p.mean(0); P=torch.tensor(p-m); n=len(NM)
 T0=torch.tensor(np.stack([t[x['rows'][np.argmax([0]*len(x['rows']))]]*0+t[x['rows']].mean(0) for x in ph])); T0=T0/T0.norm(dim=1,keepdim=True)
 def fit(idx,y,near,lam=30.,it=70):

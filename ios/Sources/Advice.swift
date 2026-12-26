@@ -23,6 +23,7 @@ extension ExpressGroup {
         g("burst", "Rafales non choisies", "La photo choisie de chaque rafale reste") { m.burstExtras.contains($0.id) }
         g("blur", "Photos ratées", "Floues, noires, vides ou un doigt devant") { m.blurry.contains($0.id) }
         g("sim", "Presque identiques", "Prises à quelques secondes d'écart") { m.similarExtras.contains($0.id) }
+        left.removeAll { m.spared.contains($0.id) }   // « Non, je les garde »
         g("short", "Vidéos très courtes", "Moins de 3 secondes") { $0.isShortVideo }
         g("rec", "Enregistrements d'écran", "Souvent très lourds") { $0.isScreenRecording }
         // Un tas de 6 000 captures décourage : une pile par genre, et le reste ensemble
@@ -33,8 +34,14 @@ extension ExpressGroup {
         g("meme", "Mèmes et images avec texte", "Blagues, citations, affiches, plus d'un mois") { m.memes.contains($0.id) && $0.date < month }
         g("note", "Vieux prix et étiquettes", "Rayons, codes-barres, numéros, plus d'un mois") { m.notes.contains($0.id) && $0.date < month }
         g("paper", "Vieux papiers et photos d'écran", "Tickets, documents, tableaux de plus de 3 mois") { m.utility.contains($0.id) && $0.date < season }
+        // Un vêtement à vendre, un colis, un produit : la photo a servi, elle est restée
+        let half = ago(180), things = m.topics.filter(\.key.isObject).sorted { ($0.value.count, $1.key.id) > ($1.value.count, $0.key.id) }
+        for (t, ids) in things where ids.intersection(m.objects).count >= 40 {
+            g("thing-" + t.id, "Vieilles photos : " + t.title.prefix(1).lowercased() + t.title.dropFirst(), "Plus de 6 mois", delicate: true) { m.objects.contains($0.id) && ids.contains($0.id) && $0.date < half }
+        }
+        g("thing", "Vieilles photos d'objets", "Produits, colis, vêtements de plus de 6 mois", delicate: true) { m.objects.contains($0.id) && $0.date < half }
         g("saved", "Images et vidéos enregistrées", "Reçues ou téléchargées, plus d'un mois") { m.saved.contains($0.id) && $0.date < month }
-        g("taste", "Ce que tu jettes d'habitude", "Ressemblent à celles que tu jettes 8 fois sur 10") { m.disliked.contains($0.id) }
+        g("taste", "Ce que tu jettes d'habitude", "D'après tes choix et tes réponses") { m.disliked.contains($0.id) }
         return out.filter(\.preselected) + out.filter { !$0.preselected }.sorted { $0.bytes > $1.bytes }
     }
 }

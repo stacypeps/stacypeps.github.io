@@ -143,8 +143,14 @@ struct Marks {
     var topics: [Topic: Set<String>] = [:]
     /// Papiers d'identité et cartes : jamais proposés
     var identity: Set<String> = []
-    /// Sujets que tu jettes au moins 8 fois sur 10
+    /// Sujets que tu jettes au moins 8 fois sur 10, ou que tu as dit jeter
     var disliked: Set<String> = []
+    /// Genres que tu as dit garder : plus jamais proposés, sauf en double ou ratés
+    var spared: Set<String> = []
+    /// Photos dont le sujet principal est un objet, sans personne reconnue dessus
+    var objects: Set<String> = []
+    /// Genres sur lesquels tu as déjà répondu
+    var answered: Set<String> = []
     var errorShots: Set<String> = []
 
     func matches(_ it: MediaItem, _ c: Category, old: Date) -> Bool {
@@ -186,6 +192,8 @@ struct HomeStats {
     var moments: [PendingMoment] = []
     /// Photos à trier par sujet, les plus nombreuses d'abord
     var topics: [TopicPile] = []
+    /// Le prochain genre d'images sur lequel l'IA a besoin de ton avis : le plus lourd, assez nombreux, et rien que des images dont elle ne sait pas encore quoi faire
+    var question: TopicPile?
     var months: [Int: MonthStat] = [:]
 
     init() {}
@@ -212,10 +220,15 @@ struct HomeStats {
         }
         // Les plus récentes d'abord ; un sujet vu une ou deux fois n'est pas une pile
         let rank = Dictionary(items.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { a, _ in a })
-        topics = marks.topics.compactMap { t, ids -> TopicPile? in
+        func pile(_ t: Topic, _ ids: Set<String>) -> TopicPile {
             let at = ids.compactMap { pending[$0] == nil ? nil : rank[$0] }.sorted()
-            return at.count < 3 ? nil : TopicPile(topic: t, count: at.count, bytes: at.reduce(0) { $0 + items[$1].size }, covers: at.prefix(3).map { items[$0] })
-        }.sorted { ($0.count, $1.id) > ($1.count, $0.id) }
+            return TopicPile(topic: t, count: at.count, bytes: at.reduce(0) { $0 + items[$1].size }, covers: at.prefix(3).map { items[$0] })
+        }
+        topics = marks.topics.map(pile).filter { $0.count >= 3 }.sorted { ($0.count, $1.id) > ($1.count, $0.id) }
+        let settled = marks.spared.union(marks.disliked)
+        question = topics.filter { $0.topic.canAsk && !marks.answered.contains($0.topic.title) }
+            .map { pile($0.topic, marks.topics[$0.topic, default: []].subtracting(settled)) }
+            .filter { $0.count >= Library.askFrom }.max { ($0.bytes, $1.id) < ($1.bytes, $0.id) }
         advice = Advice.all(items: items.filter { pending[$0.id] != nil }, marks: marks, compressed: compressed)
         potential = advice.reduce(0) { $0 + $1.gain }
         // La grande bande de l'accueil : les fichiers les plus lourds, du plus gros au plus petit
@@ -745,11 +758,25 @@ final class Library {
         // Les personnes ne sont jamais proposées, même si tu en jettes beaucoup
         m.disliked = topics.reduce(into: []) { if let t = topic($1.key), t != .gens, (habits.outOfTen(t) ?? 0) >= 8 { $0.formUnion($1.value) } }
         // Deviné d'après tes choix. Ni les personnes, ni ce qui peut servir (banque, billets, cours, messages).
-        m.disliked.formUnion(guess.likely.filter { id in
+        func harmless(_ id: String) -> Bool {
             guard byId[id] != nil, !m.identity.contains(id), analysisCache[id]?.family != .gens, let l = labels[id], !l.guarded else { return false }
             if let s = l.screen, Topic.screen(s).isDelicate { return false }
             return !l.subjects.contains { Vocabulary.shared.photos[$0].people }
-        })
+        }
+        m.disliked.formUnion(guess.likely.filter(harmless))
+        // Tes réponses passent avant ce que l'IA devine, et un « je les garde » passe avant tout
+        for (t, ids) in piles where t.canAsk {
+            switch habits.answers?[t.title] {
+            case true?: m.disliked.formUnion(ids.filter(harmless))
+            case false?: m.spared.formUnion(ids)
+            case nil: break
+            }
+        }
+        for it in items where !it.isVideo && !it.isScreenshot {
+            guard let l = labels[it.id], !l.looksLikeScreen, let s = l.subjects.first ?? kindred.names[it.id] else { continue }
+            if Topic.subject(s).isObject, harmless(it.id) { m.objects.insert(it.id) }
+        }
+        m.disliked.subtract(m.spared); m.answered = Set((habits.answers ?? [:]).keys)
         m.voidShots = Set(shots.filter { $0.value.miss == .black || $0.value.miss == .empty }.keys)
         m.errorShots = Set(shots.filter { $0.value.miss != nil }.keys)
         marks = m
@@ -1106,6 +1133,7 @@ final class Library {
     /// Ce que tu as le plus de chances de jeter et qui libère le plus de place, d'abord
     private func smartOrder(_ n: Int) -> [MediaItem] {
         func score(_ it: MediaItem) -> Double {
+            if marks.spared.contains(it.id) { return Double(it.size) * 0.02 }
             let habit = trait(for: it).map { $0.isTopic && habits.outOfTen($0) == nil ? 0.2 : habits.tendency($0) } ?? 0.2
             return Double(it.size) * (guess.odds[it.id].map { (habit + Double($0)) / 2 } ?? habit)
         }
@@ -1305,6 +1333,21 @@ final class Library {
         habits.learn(t, binned: d == .delete)
         learned[it.id] = (t, d == .delete)
     }
+    /// Les totaux arrivent un instant après une réponse : la question à laquelle on vient de répondre disparaît tout de suite
+    var question: TopicPile? { home.question.flatMap { habits.answers?[$0.topic.title] == nil ? $0 : nil } }
+    /// Les images de la question, sans celles dont le sort est déjà connu : autant que le nombre annoncé
+    func asked(_ q: TopicPile) -> [MediaItem] { kin(q.topic).filter { !marks.spared.contains($0.id) && !marks.disliked.contains($0.id) } }
+    #if DEBUG
+    nonisolated static let askFrom = ProcessInfo.processInfo.environment["TRI_ASK"].flatMap { Int($0) } ?? 12
+    #else
+    nonisolated static let askFrom = 12
+    #endif
+    /// `nil` : l'IA redemandera
+    func answer(_ genre: String, bins: Bool?) {
+        var a = habits.answers ?? [:]; a[genre] = bins
+        habits.answers = a.isEmpty ? nil : a
+        applyAnalysisCache(); saveState()
+    }
     func forgetHabits() { habits = Habits(); learned = [:]; guessing?.cancel(); Taste.shared.forget(); guess = Taste.Guess(); applyAnalysisCache(); saveState() }
 
     func restoreAll() {
@@ -1426,10 +1469,24 @@ final class Library {
         g = groups(.gens); check("8 personnes jetees : les gens ne le sont pas", !g.contains("taste"), g)
         habits.learn(.plat, binned: false); habits.learn(.plat, binned: false); habits.learn(.plat, binned: false)
         g = groups(.plat); check("trop de plats gardes : on arrete", !g.contains("taste"), g)
+        // Tes réponses à la question de l'IA
+        habits = Habits(); habits.answers = [Family.plat.plural: true]
+        g = groups(.plat); check("oui je les jette : proposes, jamais coches", g.contains("taste") && expressGroups().first { $0.id == "taste" }?.suggested.isEmpty == true, g)
+        g = groups(.gens); check("la reponse sur les plats ne touche pas les personnes", !g.contains("taste"), g)
+        habits.answers = [Family.gens.plural: true]
+        g = groups(.gens); check("meme avec un oui, les personnes ne sont pas proposees", !g.contains("taste"), g)
+        habits.answers = [Family.plat.plural: false]; for _ in 0..<10 { habits.learn(.plat, binned: true) }
+        g = groups(.plat); check("non je les garde : passe avant les habitudes", !g.contains("taste"), g)
+        g = groups(.plat, blurry: true); check("non je les garde : une ratee reste signalee", g.contains("blur") || g.contains("sim"), g)
+        let anciens = try? JSONDecoder().decode(Habits.self, from: Data(#"{"tallies":{"plat":{"kept":1,"binned":9}}}"#.utf8))
+        check("les habitudes deja enregistrees se relisent", anciens?.outOfTen(.plat) == 9 && anciens?.answers == nil, [])
         // Tout ce que l'IA a vraiment reconnu ici comme papier d'identité
         (analysisCache, copyOf, decisions, habits) = old; applyAnalysisCache()
         let real = items.filter { analysisCache[$0.id]?.family == .identite }.map(\.id)
         g = expressGroups().filter { g in g.items.contains { real.contains($0.id) && !duplicateExtras.contains($0.id) } }.map(\.id)
+        let things = expressGroups().filter { $0.id.hasPrefix("thing") }, seen = things.flatMap(\.items), limit = Date().addingTimeInterval(-179 * 86_400)
+        let wrong = things.filter { !$0.suggested.isEmpty }.map(\.title) + seen.filter { $0.date > limit || $0.isProtected || marks.identity.contains($0.id) || Senses.shared.label($0.id)?.subjects.contains { Vocabulary.shared.photos[$0].people } == true }.map(\.id)
+        check("\(marks.objects.count) photo(s) d'objets, \(seen.count) de plus de 6 mois proposee(s), sans personne ni favori, jamais cochees", wrong.isEmpty, wrong)
         check("\(real.count) papier(s) d'identite reconnu(s) dans la galerie, aucun propose", g.isEmpty, g)
         return out
     }
@@ -1476,6 +1533,9 @@ final class Library {
         if let s = Store.load(SavedState.self, "state.json") {
             decisions = s.decisions; freedTotal = s.freedTotal; history = s.history; compressedIds = Set(s.compressed ?? [])
             habits = s.habits ?? Habits(); copies = s.copies ?? [:]; netFreed = s.netFreed ?? 0; marks.later = Set(s.later ?? [])
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["TRI_ASK"] != nil { habits.answers = nil }   // l'essai repart sans réponse
+            #endif
         }
     }
 }

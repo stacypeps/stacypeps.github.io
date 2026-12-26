@@ -29,7 +29,21 @@ enum Topic: Hashable, Identifiable {
     }
     var isAlike: Bool { if case .alike = self { return true } else { return false } }
     var isScreen: Bool { if case .screen = self { return true } else { return false } }
-    var isDelicate: Bool { ["Banque et argent", "Billets et trajets", "Cours et notes", "Messages et discussions"].contains(title) }
+    var isDelicate: Bool { ["Banque et argent", "Billets et trajets", "Cours et notes", "Messages et discussions", "Cours et exercices", "Notes manuscrites", "Médicament"].contains(title) }
+    /// L'IA peut demander si tu jettes ce genre d'images : ce qu'on accumule sans y penser.
+    /// Jamais les personnes, les papiers, ni les souvenirs (paysages, voyages, animaux).
+    var canAsk: Bool {
+        switch self {
+        case .family(let f): return f == .plat || f == .image || f.isNote
+        case .subject: return Self.piled.contains(title)
+        case .screen: return !isDelicate
+        case .alike: return false
+        }
+    }
+    /// Photo d'une chose, prise pour la montrer ou la vendre : elle sert un moment, puis reste là
+    var isObject: Bool { if case .subject = self { return Self.objects.contains(title) } else { return false } }
+    private static let objects: Set<String> = ["Vêtements", "Chaussures", "Colis", "Produits et emballages", "Cosmétiques et soins", "Électroménager", "Bouteilles et canettes", "Meubles", "Outils et réparation", "Câbles et électronique", "Téléphone", "Ordinateur", "Place de parking", "Parfum", "Sac"]
+    private static let piled: Set<String> = ["Vêtements", "Chaussures", "Colis", "Produits et emballages", "Cosmétiques et soins", "Électroménager", "Bouteilles et canettes", "Meubles", "Plat", "Burger", "Pizza", "Sushi", "Pâtes", "Dessert", "Boisson", "Café", "Fruits", "Courses", "Viande et grillade", "Livre", "Affiche", "Menu", "Ordinateur", "Téléphone", "Enseignes", "Place de parking", "Outils et réparation", "Câbles et électronique", "Magasin", "Voiture", "Intérieur de voiture", "Parfum", "Sac", "Jouet"]
     /// L'app peut proposer d'en jeter d'autres du même genre. Jamais les personnes.
     var offersMore: Bool {
         switch self {

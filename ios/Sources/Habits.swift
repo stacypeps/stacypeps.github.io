@@ -41,6 +41,8 @@ extension Trait {
 struct Habits: Codable, Equatable {
     struct Tally: Codable, Equatable { var kept = 0; var binned = 0; var total: Int { kept + binned } }
     private(set) var tallies: [String: Tally] = [:]
+    /// Tes réponses à « tu les jettes d'habitude ? » : genre d'images, et oui ou non. Facultatif : absent des anciens fichiers enregistrés.
+    var answers: [String: Bool]? = nil
     /// En dessous, on n'affirme rien
     static let enough = 8
 

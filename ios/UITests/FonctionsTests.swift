@@ -29,6 +29,30 @@ final class FonctionsTests: XCTestCase {
     }
 
     /// La première fois, l'analyse s'ouvre toute seule ; elle finit par un bilan dont chaque conseil mène quelque part
+    /// L'IA pose sa question, la réponse agit et se change dans les réglages
+    func testQuestion() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-swipeHintSeen", "3", "-analysisSeen", "0"]
+        app.launchEnvironment["TRI_ASK"] = "3"
+        app.launch()
+        let end = app.navigationBars["Ton bilan"]
+        XCTAssertTrue(end.waitForExistence(timeout: 180)); sleep(1)
+        let q = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "tu les jettes d'habitude"))
+        XCTAssertTrue(q.firstMatch.waitForExistence(timeout: 5), "aucune question"); shot("question-1")
+        let first = q.firstMatch.label
+        button(app, "Non, je garde").tap(); sleep(1); shot("question-2")
+        XCTAssertNotEqual(q.firstMatch.exists ? q.firstMatch.label : "", first, "la même question revient")
+        if q.firstMatch.exists {
+            let said = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Rien n'est supprimé en répondant")).firstMatch.label.components(separatedBy: ",")[0]
+            button(app, "Oui, montre-les").tap(); XCTAssertTrue(button(app, "Fermer").waitForExistence(timeout: 5)); sleep(1); shot("question-pile")
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", said)).firstMatch.exists, "la pile ne montre pas les \(said) annoncés")
+            XCTAssertFalse(app.buttons["Supprimer"].exists && app.buttons["Supprimer"].isEnabled, "des photos sont cochées d'avance")
+            button(app, "Fermer").tap(); sleep(1)
+        }
+        if q.firstMatch.exists { button(app, "Non, je garde").tap(); sleep(1) }
+        XCTAssertFalse(q.firstMatch.exists, "plus de trois questions"); shot("question-fin")
+    }
+
     func testAnalyse() {
         let app = XCUIApplication()
         app.launchArguments = ["-swipeHintSeen", "3", "-analysisSeen", "0"]

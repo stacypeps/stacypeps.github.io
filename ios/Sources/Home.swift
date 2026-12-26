@@ -381,7 +381,13 @@ struct SettingsView: View {
                         LabeledContent("Quand l'IA dit « à jeter »", value: "juste \(n) fois sur 10")
                     }
                     if Taste.shared.count > 0 { LabeledContent("Choix dont elle apprend", value: Fmt.count(Taste.shared.count)) }
-                    if !known.isEmpty || Taste.shared.count > 0 { Button("Oublier mes habitudes", role: .destructive) { lib.forgetHabits() }.foregroundStyle(.triDanger) }
+                    let said = (lib.habits.answers ?? [:]).keys.sorted()
+                    ForEach(said, id: \.self) { g in
+                        Picker(g, selection: Binding(get: { lib.habits.answers?[g] }, set: { lib.answer(g, bins: $0) })) {
+                            Text("Je les jette").tag(Bool?.some(true)); Text("Je les garde").tag(Bool?.some(false)); Text("Me redemander").tag(Bool?.none)
+                        }
+                    }
+                    if !known.isEmpty || !said.isEmpty || Taste.shared.count > 0 { Button("Oublier mes habitudes", role: .destructive) { lib.forgetHabits() }.foregroundStyle(.triDanger) }
                 }
                 Section("Confidentialité") {
                     Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. L'IA rangée dans l'app repère les photos ratées, les tickets, les mèmes, les prix ou les documents. Quand une photo semble floue, l'IA d'Apple installée dans ton iPhone, s'il en a une, la regarde une deuxième fois, sans internet. Bazarde garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions, un résumé en chiffres de tes derniers choix) dans son propre espace.")

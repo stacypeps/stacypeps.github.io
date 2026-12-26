@@ -14,6 +14,8 @@ struct AnalyzeView: View {
     @State private var topic: SortSource?
     @State private var heavy = false
     @State private var again = false
+    /// Trois questions au plus par bilan : c'est l'IA qui travaille, pas toi
+    @State private var asked = 0
     /// Le bilan attend que les totaux soient calculés : jamais de « propre » affiché avant d'avoir regardé
     @State private var settled = false
 
@@ -23,6 +25,7 @@ struct AnalyzeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     if let work { live(work) } else { verdict(advice) }
+                    if work == nil, asked < 3, let q = lib.question { ask(q) }
                     if !lib.partial { list(advice, done: work == nil) }
                     if work == nil { census; foot }
                     Color.clear.frame(height: 90)
@@ -119,6 +122,37 @@ struct AnalyzeView: View {
     }
 
     // MARK: Après
+
+    /// L'IA hésite sur tout un genre d'images : une réponse, et elle sait quoi en faire
+    private func ask(_ q: TopicPile) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(q.topic.isScreen ? "Tes captures « \(q.topic.title) », tu les jettes d'habitude ?" : "Tes photos « \(q.topic.title) », tu les jettes d'habitude ?")
+                    .font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
+                Text("\(Fmt.items(q.count)), \(Fmt.size(q.bytes)). Rien n'est supprimé en répondant.").font(.footnote).foregroundStyle(.triText2)
+            }
+            HStack(spacing: 4) {
+                ForEach(q.covers) { c in
+                    Color.clear.aspectRatio(1, contentMode: .fit).overlay { AssetImage(asset: c.asset, target: CGSize(width: 120, height: 120)) }
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+            }
+            .accessibilityHidden(true)
+            HStack(spacing: 10) {
+                TriSecondaryButton(title: "Non, je garde") { reply(q, false) }
+                TriSecondaryButton(title: "Oui, montre-les") { reply(q, true) }
+            }
+        }
+        .id(q.id).transition(.opacity)
+    }
+
+    private func reply(_ q: TopicPile, _ bins: Bool) {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        let pile = lib.asked(q)
+        withAnimation(reduceMotion ? nil : .snappy) { asked += 1; lib.answer(q.topic.title, bins: bins) }
+        // Rien n'est coché d'avance : c'est toi qui choisis, ou tout d'un coup
+        if bins { group = ExpressGroup(id: "taste", title: q.topic.title, subtitle: "Les plus récentes d'abord", items: pile, preselected: false) }
+    }
 
     @ViewBuilder private func verdict(_ advice: [Advice]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
