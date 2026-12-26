@@ -9,11 +9,11 @@ extension ExpressGroup {
         func ago(_ days: Int) -> Date { Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? .distantPast }
         let month = ago(30), season = ago(90)
         var left = open.filter { !m.identity.contains($0.id) || m.duplicateExtras.contains($0.id) }, out: [ExpressGroup] = []
-        func g(_ id: String, _ t: String, _ sub: String, sure: Bool = false, _ f: (MediaItem) -> Bool) {
+        func g(_ id: String, _ t: String, _ sub: String, sure: Bool = false, delicate: Bool = false, _ f: (MediaItem) -> Bool) {
             let l = left.filter(f)
             guard !l.isEmpty else { return }
             let taken = Set(l.map(\.id)); left.removeAll { taken.contains($0.id) }
-            out.append(ExpressGroup(id: id, title: t, subtitle: sub, items: l.sorted { $0.size > $1.size }, preselected: sure))
+            out.append(ExpressGroup(id: id, title: t, subtitle: sub, items: l.sorted { $0.size > $1.size }, preselected: sure, delicate: delicate))
         }
         g("dup", "Doublons exacts", "Copies identiques, une de chaque reste", sure: true) { m.duplicateExtras.contains($0.id) }
         g("void", "Captures noires ou vides", "Rien dessus, à part l'heure", sure: true) { m.voidShots.contains($0.id) }
@@ -25,7 +25,11 @@ extension ExpressGroup {
         g("sim", "Presque identiques", "Prises à quelques secondes d'écart") { m.similarExtras.contains($0.id) }
         g("short", "Vidéos très courtes", "Moins de 3 secondes") { $0.isShortVideo }
         g("rec", "Enregistrements d'écran", "Souvent très lourds") { $0.isScreenRecording }
-        g("shots", "Vieilles captures d'écran", "Plus d'un mois") { $0.isScreenshot && $0.date < month }
+        // Un tas de 6 000 captures décourage : une pile par genre, et le reste ensemble
+        for (t, ids) in m.topics where t.isScreen && ids.count >= 12 {
+            g("shots-" + t.id, "Vieilles captures : " + t.title.prefix(1).lowercased() + t.title.dropFirst(), t.isDelicate ? "Plus d'un mois, à regarder avant de jeter" : "Plus d'un mois", delicate: t.isDelicate) { $0.isScreenshot && $0.date < month && ids.contains($0.id) }
+        }
+        g("shots", "Autres vieilles captures", "Plus d'un mois") { $0.isScreenshot && $0.date < month }
         g("meme", "Mèmes et images avec texte", "Blagues, citations, affiches, plus d'un mois") { m.memes.contains($0.id) && $0.date < month }
         g("note", "Vieux prix et étiquettes", "Rayons, codes-barres, numéros, plus d'un mois") { m.notes.contains($0.id) && $0.date < month }
         g("paper", "Vieux papiers et photos d'écran", "Tickets, documents, tableaux de plus de 3 mois") { m.utility.contains($0.id) && $0.date < season }

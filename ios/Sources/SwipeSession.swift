@@ -48,17 +48,16 @@ struct SwipeSession: View {
     @State private var recentAlbum: PHAssetCollection?
     @AppStorage("swipeHintSeen") private var hintSeen = 0
     /// Après deux photos jetées du même genre : les autres, d'un coup
-    @State private var binned: [Family: Int] = [:]
+    @State private var binned: [Topic: Int] = [:]
     @State private var offer: Offer?
-    @State private var kin: Offer?
-    @State private var kinSelection: Set<String> = []
+    @State private var kin: Pick?
     /// Photo d'une autre année glissée dans la pile
     @State private var found: String?
     @AppStorage("pileDay") private var pileDay = ""
     @AppStorage("pileCount") private var pileCount = 0
     private var showHint: Bool { hintSeen < 3 && index < 2 }
 
-    struct Offer: Identifiable { let family: Family; let items: [MediaItem]; var id: String { family.rawValue } }
+    struct Offer { let topic: Topic; let items: [MediaItem] }
     struct Flyer { let item: MediaItem; var offset: CGSize }
     struct UndoStep { let index: Int; let item: MediaItem; let previous: Decision?; var wasLater = false; var album: PHAssetCollection? = nil }
 
@@ -181,17 +180,7 @@ struct SwipeSession: View {
         .sheet(item: $compressing) { it in
             CompressSheet(item: it, autoStart: ProcessInfo.processInfo.environment["TRI_SCREEN"] == "compress") { skipCompressed(it) }.presentationDetents([.large])
         }
-        .sheet(item: $kin) { o in
-            NavigationStack {
-                PickGridScreen(title: o.family.plural, items: o.items, selection: $kinSelection, commitTitle: "Mettre à la corbeille") {
-                    lib.moveToBin(kinSelection)
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    note = "\(Fmt.items(kinSelection.count)) dans la corbeille"
-                    kinSelection = []; kin = nil; refresh()
-                }
-                .toolbar { TriClose { kinSelection = []; kin = nil } }
-            }
-        }
+        .sheet(item: $kin, onDismiss: refresh) { p in PickSheet(pick: p) { n in note = "\(Fmt.items(n)) dans la corbeille"; kin = nil } }
         .sheet(isPresented: $showGrid) {
             NavigationStack {
                 PickGridScreen(title: source.title, items: Array(queue.dropFirst(index)), selection: $gridSelection, commitTitle: "Mettre à la corbeille") {
@@ -309,6 +298,9 @@ struct SwipeSession: View {
                         if deck != nil, Compressor.worthIt(current) { Button("Compresser, gagner ≈ \(Fmt.size(current.size - Compressor.estimate(current)))", systemImage: "arrow.down.right.and.arrow.up.left") { compressing = current } }
                         Button("Revoir plus tard", systemImage: "questionmark") { putOff() }
                     }
+                    if let current, !finished, Senses.shared.has(current.id) {
+                        Button("Voir celles du même genre", systemImage: "square.stack.3d.up") { Task { let l = await lib.alike(current); if l.isEmpty { note = "Aucune autre du même genre" } else { kin = Pick(title: "Du même genre", items: l) } } }
+                    }
                     if !finished { Button("Choisir dans la grille", systemImage: "square.grid.3x3") { showGrid = true } }
                     Button("Ouvrir la corbeille", systemImage: "trash") { showBin = true }
                 } label: { CircleIconLabel(symbol: "ellipsis") }
@@ -388,7 +380,7 @@ struct SwipeSession: View {
     private var buttons: some View {
         VStack(spacing: 8) {
             if let o = offer {
-                Button("Voir les \(Fmt.count(o.items.filter(lib.isOpen).count)) autres : \(o.family.plural.lowercased())") { kin = Offer(family: o.family, items: lib.kin(o.family)); withAnimation(.snappy) { offer = nil } }
+                Button("Voir les \(Fmt.count(o.items.filter(lib.isOpen).count)) autres : \(o.topic.title.prefix(1).lowercased() + o.topic.title.dropFirst())") { kin = Pick(title: o.topic.title, items: lib.kin(o.topic)); withAnimation(.snappy) { offer = nil } }
                     .font(.subheadline.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule)
                     .transition(.opacity)
             } else if deck == nil, !showHint, let c = current, secondsLeft == nil, Compressor.worthIt(c) {
@@ -430,8 +422,8 @@ struct SwipeSession: View {
 
     /// Deux photos du même genre jetées : on propose les autres, une seule fois par genre
     private func propose(_ it: MediaItem, _ d: Decision) {
-        guard secondsLeft == nil, let f = lib.family(it) else { return }
-        guard d == .delete, f.offersMore else { if offer?.family == f { withAnimation(.snappy) { offer = nil } }; return }
+        guard secondsLeft == nil, let f = lib.topic(of: it) else { return }
+        guard d == .delete, f.offersMore else { if offer?.topic == f { withAnimation(.snappy) { offer = nil } }; return }
         switch source {   // elles sont déjà toutes là
         case .topic, .category(.memes), .category(.notes), .category(.utility): return
         default: break
@@ -439,7 +431,7 @@ struct SwipeSession: View {
         binned[f, default: 0] += 1
         guard binned[f] == 2 else { return }
         let others = lib.kin(f)
-        if others.count >= 3 { withAnimation(.snappy) { offer = Offer(family: f, items: others) } }
+        if others.count >= 3 { withAnimation(.snappy) { offer = Offer(topic: f, items: others) } }
     }
 
     private func fly(_ it: MediaItem, to target: CGSize) {
@@ -490,7 +482,7 @@ struct SwipeSession: View {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         lib.decide(step.item, step.previous)
         lib.setLater(step.item, step.wasLater)
-        if let o = offer, lib.family(step.item) == o.family { withAnimation(.snappy) { offer = nil }; binned[o.family] = 1 }
+        if let o = offer, lib.topic(of: step.item) == o.topic { withAnimation(.snappy) { offer = nil }; binned[o.topic] = 1 }
         if let a = step.album { note = "Retirée de l'album"; Task { await Albums.remove(step.item.asset, from: a) } }
         flyers.removeAll { $0.item.id == step.item.id }
         index = step.index

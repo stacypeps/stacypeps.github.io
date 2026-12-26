@@ -80,6 +80,24 @@ final class FonctionsTests: XCTestCase {
         XCTAssertFalse(more.exists)
     }
 
+    /// Un mot tapé ramène les bonnes photos ; un mot inconnu le dit ; une photo ramène celles du même genre
+    func testChercher() {
+        let app = open("chercher"); sleep(4); shot("chercher-accueil")
+        XCTAssertTrue(app.staticTexts["Dans tes photos"].waitForExistence(timeout: 90), "aucun sujet"); sleep(1); shot("chercher-sujets")
+        let field = app.searchFields.firstMatch
+        for w in ["fleurs", "cascade", "zzzz"] {
+            field.tap(); if let v = field.value as? String, !v.isEmpty, app.buttons["Effacer le texte"].exists { app.buttons["Effacer le texte"].tap() }
+            field.typeText(w); sleep(3); shot("chercher-\(w)")
+            if w == "zzzz" { XCTAssertTrue(app.staticTexts["Je ne connais pas ce mot"].exists) } else { XCTAssertTrue(button(app, "Trier : \(w.prefix(1).uppercased() + w.dropFirst())").exists, "\(w) : rien trouvé") }
+        }
+        app.terminate()
+        let one = open("chercher"), tile = button(one, "Sujet : Montagne"); sleep(4)
+        for _ in 0..<8 where !(tile.exists && tile.frame.maxY < one.frame.height * 0.8) { one.swipeUp(velocity: 600); sleep(1) }
+        tile.tap(); sleep(1); shot("genre-planche"); button(one, "Trier une par une").tap(); sleep(3)
+        button(one, "Plus d'options").tap(); sleep(1); button(one, "Voir celles du même genre").tap()
+        XCTAssertTrue(one.navigationBars["Du même genre"].waitForExistence(timeout: 5)); sleep(1); shot("genre-voisines")
+    }
+
     func testNettoyer() {
         let app = open("express")
         XCTAssertTrue(app.staticTexts["Nettoyer pour moi"].waitForExistence(timeout: 12))

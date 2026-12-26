@@ -87,6 +87,7 @@ struct MainView: View {
                 SortTab(active: tab == .sort && !covered, session: { session = $0 }, twins: { compare = .similar }, express: { showExpress = true }, analyze: { showAnalyze = true })
                     .navigationBarTitleDisplayMode(.inline)
             }
+            page(.search) { SearchTab().navigationTitle("Chercher") }
             page(.space) {
                 scroll { SpaceTab(analyze: { showAnalyze = true }, goal: { showGoal = true }, express: { showExpress = true }, studio: { showCompress = true }, open: open) }.navigationTitle("Place")
             }
@@ -124,6 +125,7 @@ struct MainView: View {
             switch s {
             case "place", "scan": tab = .space
             case "souvenirs": tab = .memories
+            case "chercher": tab = .search
             case "express": showExpress = true
             case "analyse": showAnalyze = true
             case "swipe", "viewer": session = .category(.heaviest)

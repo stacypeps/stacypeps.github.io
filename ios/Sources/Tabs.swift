@@ -4,8 +4,8 @@ import Photos
 // MARK: - Trois envies : trier, faire de la place, revoir
 
 enum TriTab: String, CaseIterable, Identifiable {
-    case sort = "Trier", space = "Place", memories = "Souvenirs"
-    var symbol: String { self == .sort ? "photo.stack" : self == .space ? "internaldrive" : "calendar" }
+    case sort = "Trier", search = "Chercher", space = "Place", memories = "Souvenirs"
+    var symbol: String { self == .sort ? "photo.stack" : self == .search ? "magnifyingglass" : self == .space ? "internaldrive" : "calendar" }
     var id: String { rawValue }
 }
 
@@ -82,7 +82,7 @@ struct SortTab: View {
                 Section("Autres façons de trier") {
                     if !lib.home.topics.isEmpty {
                         Menu("Par sujet", systemImage: "tag") {
-                            ForEach(lib.home.topics, id: \.family) { t in Button("\(t.family.plural) (\(Fmt.count(t.count)))") { session(.topic(t.family)) } }
+                            ForEach(lib.home.topics.prefix(20)) { t in Button("\(t.topic.title) (\(Fmt.count(t.count)))") { session(.topic(t.topic)) } }
                         }
                     }
                     Button("Nettoyer pour moi", systemImage: "wand.and.stars", action: express)

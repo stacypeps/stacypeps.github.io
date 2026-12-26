@@ -181,24 +181,27 @@ struct AnalyzeView: View {
     }
 
     /// Chaque sujet reconnu est une pile prête à trier
+    @State private var all = false
     @ViewBuilder private var census: some View {
         let known = lib.home.topics
         if !known.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 TriSectionHeader(title: "Trie par sujet", subtitle: "Ce que l'IA a reconnu, sur ton iPhone, sans internet.").padding(.bottom, 6)
-                ForEach(known, id: \.family) { k in
-                    Button { topic = .topic(k.family) } label: {
-                        HStack(spacing: 8) {
-                            Text(k.family.plural).foregroundStyle(TriTheme.text)
+                ForEach(all ? known : Array(known.prefix(8))) { k in
+                    Button { topic = .topic(k.topic) } label: {
+                        HStack(spacing: 12) {
+                            if let c = k.covers.first { AssetImage(asset: c.asset, target: CGSize(width: 44, height: 44)).frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)) }
+                            Text(k.topic.title).foregroundStyle(TriTheme.text)
                             Spacer(minLength: 8)
                             Text(Fmt.count(k.count)).font(.subheadline).monospacedDigit().foregroundStyle(.triText2)
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                         }
-                        .frame(minHeight: 48).contentShape(Rectangle())
+                        .frame(minHeight: 56).contentShape(Rectangle())
                     }
-                    .buttonStyle(PressStyle()).accessibilityLabel("Trier : \(k.family.plural), \(Fmt.items(k.count))")
-                    if k.family != known.last?.family { Divider() }
+                    .buttonStyle(PressStyle()).accessibilityLabel("Trier : \(k.topic.title), \(Fmt.items(k.count))")
+                    Divider()
                 }
+                if known.count > 8 { TriSecondaryButton(title: all ? "Montrer moins" : "Voir les \(known.count) sujets") { withAnimation(.snappy) { all.toggle() } }.padding(.top, 14) }
             }
         }
     }

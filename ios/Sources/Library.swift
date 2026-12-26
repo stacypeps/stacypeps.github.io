@@ -108,7 +108,9 @@ struct ExpressGroup: Identifiable {
     let items: [MediaItem]
     let preselected: Bool
     /// Peut contenir des souvenirs ou des papiers utiles : rien n'est choisi d'avance
-    var careful: Bool { id == "saved" || id == "paper" || id == "taste" }
+    /// Captures qui peuvent servir encore : banque, billets, cours, messages
+    var delicate = false
+    var careful: Bool { delicate || id == "saved" || id == "paper" || id == "taste" }
     var suggested: Set<String> { careful ? [] : Set(items.map(\.id)) }
     var bytes: Int64 { items.reduce(0) { $0 + $1.size } }
 }
@@ -138,7 +140,7 @@ struct Marks {
     var memes: Set<String> = []
     var notes: Set<String> = []
     /// Ce que montre chaque photo reconnue
-    var topics: [Family: Set<String>] = [:]
+    var topics: [Topic: Set<String>] = [:]
     /// Papiers d'identité et cartes : jamais proposés
     var identity: Set<String> = []
     /// Sujets que tu jettes au moins 8 fois sur 10
@@ -183,7 +185,7 @@ struct HomeStats {
     var advice: [Advice] = []
     var moments: [PendingMoment] = []
     /// Photos à trier par sujet, les plus nombreuses d'abord
-    var topics: [(family: Family, count: Int)] = []
+    var topics: [TopicPile] = []
     var months: [Int: MonthStat] = [:]
 
     init() {}
@@ -208,7 +210,12 @@ struct HomeStats {
             }
             compressGain += Compressor.worthIt(it, done: compressed) ? it.size - Compressor.estimate(it) : 0
         }
-        topics = marks.topics.map { f, ids in (f, ids.reduce(0) { $0 + (pending[$1] != nil ? 1 : 0) }) }.filter { $0.1 > 0 }.sorted { ($0.1, $1.0.rawValue) > ($1.1, $0.0.rawValue) }
+        // Les plus récentes d'abord ; un sujet vu une ou deux fois n'est pas une pile
+        let rank = Dictionary(items.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { a, _ in a })
+        topics = marks.topics.compactMap { t, ids -> TopicPile? in
+            let at = ids.compactMap { pending[$0] == nil ? nil : rank[$0] }.sorted()
+            return at.count < 3 ? nil : TopicPile(topic: t, count: at.count, bytes: at.reduce(0) { $0 + items[$1].size }, covers: at.prefix(3).map { items[$0] })
+        }.sorted { ($0.count, $1.id) > ($1.count, $0.id) }
         advice = Advice.all(items: items.filter { pending[$0.id] != nil }, marks: marks, compressed: compressed)
         potential = advice.reduce(0) { $0 + $1.gain }
         // La grande bande de l'accueil : les fichiers les plus lourds, du plus gros au plus petit
@@ -228,7 +235,7 @@ struct YearStat: Identifiable {
 
 /// Ce que l'on trie en swipant
 enum SortSource: Identifiable, Hashable {
-    case category(Category), moment(Moment), year(Int), month(Int), list(title: String, items: [MediaItem]), smart, sprint, pile(PileKind), topic(Family)
+    case category(Category), moment(Moment), year(Int), month(Int), list(title: String, items: [MediaItem]), smart, sprint, pile(PileKind), topic(Topic)
     var id: String {
         switch self {
         case .category(let c): return c.rawValue
@@ -239,7 +246,7 @@ enum SortSource: Identifiable, Hashable {
         case .smart: return "smart"
         case .sprint: return "sprint"
         case .pile(let k): return "p-" + k.rawValue
-        case .topic(let f): return "t-" + f.rawValue
+        case .topic(let f): return "t-" + f.id
         }
     }
     var title: String {
@@ -252,7 +259,7 @@ enum SortSource: Identifiable, Hashable {
         case .smart: return "Tri intelligent"
         case .sprint: return "Tri de 60 secondes"
         case .pile(let k): return k.title
-        case .topic(let f): return f.plural
+        case .topic(let f): return f.title
         }
     }
 }
@@ -392,7 +399,7 @@ final class Library {
     func start() async {
         status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard canRead else { return }
-        Task.detached(priority: .userInitiated) { Family.warmUp() }
+        Task.detached(priority: .userInitiated) { [weak self] in Family.warmUp(); await self?.applyAnalysisCache() }
         observeChanges()
         if items.isEmpty { await scan() }
     }
@@ -674,7 +681,14 @@ final class Library {
     }
 
     private func applyAnalysisCache() {
-        var b = Set<String>(), u = Set<String>(), topics: [Family: Set<String>] = [:]
+        var b = Set<String>(), u = Set<String>(), topics: [Family: Set<String>] = [:], piles: [Topic: Set<String>] = [:], guarded = Set<String>()
+        let labels = Senses.shared.all
+        for it in items where !it.isVideo {
+            guard let l = labels[it.id] else { continue }
+            if l.guarded { guarded.insert(it.id) }
+            else if let s = l.screen, it.isScreenshot || l.looksLikeScreen { piles[.screen(s), default: []].insert(it.id) }
+            else if !it.isScreenshot { for s in l.subjects { piles[.subject(s), default: []].insert(it.id) } }
+        }
         for it in items where !it.isVideo {
             guard let r = analysisCache[it.id] else { continue }
             if r.isBlurry, r.family != .identite { b.insert(it.id) }
@@ -723,8 +737,10 @@ final class Library {
         // Une copie n'est proposée que si la bonne version n'est pas proposée elle aussi
         m.copies = Set(better.filter { !s.contains($0.value) && !burstExtras.contains($0.value) && !b.contains($0.value) }.keys)
         m.saved = Set(items.filter { !$0.isScreenshot && !$0.isScreenRecording && !$0.isLive && !compressedIds.contains($0.id) && (savedFrom[$0.id] != nil || Origin.looksSaved($0.filename)) }.map(\.id))
-        topics[.autre] = nil; m.topics = topics
-        m.memes = topics[.image] ?? []; m.notes = (topics[.prix] ?? []).union(topics[.etiquette] ?? []); m.identity = topics[.identite] ?? []
+        topics[.autre] = nil
+        for (f, ids) in topics { piles[.family(f)] = ids }
+        m.topics = piles
+        m.memes = topics[.image] ?? []; m.notes = (topics[.prix] ?? []).union(topics[.etiquette] ?? []); m.identity = guarded.union(topics[.identite] ?? [])
         // Les personnes ne sont jamais proposées, même si tu en jettes beaucoup
         m.disliked = topics.reduce(into: []) { if let t = topic($1.key), t != .gens, (habits.outOfTen(t) ?? 0) >= 8 { $0.formUnion($1.value) } }
         m.voidShots = Set(shots.filter { $0.value.miss == .black || $0.value.miss == .empty }.keys)
@@ -750,6 +766,7 @@ final class Library {
             await before?.value   // l'analyse interrompue enregistre d'abord ce qu'elle a trouvé
             guard !Task.isCancelled, var results = await self?.analysisCache else { return }
             var prints = Prints.load(), sketches = Sketches.load()
+            Senses.shared.load()
             prints.keepOnly(Set(ids)); sketches.keepOnly(Set(ids))   // les photos supprimées n'ont plus d'empreinte
             let far = await self?.away ?? [], left = photos.indices.reversed().filter { results[photos[$0].id]?.isUpToDate != true || !sketches.has(photos[$0].id) }
             let fresh = left.filter { !far.contains(photos[$0].id) }, todo = fresh + left.filter { far.contains(photos[$0].id) }
@@ -842,7 +859,7 @@ final class Library {
     func analyseAgain() {
         analysisTask?.cancel(); shotTask?.cancel(); videoTask?.cancel()
         analysisCache = analysisCache.mapValues { var r = $0; r.seen = nil; return r }
-        shots = shots.mapValues { var s = $0; s.seen = nil; return s }
+        shots = shots.mapValues { var s = $0; s.seen = nil; return s }; Senses.shared.forget()
         looks = [:]; away = []
         analysing = []; reading = []; watching = []
         startAnalysis(); readShots(); watchVideos()
@@ -869,7 +886,7 @@ final class Library {
         applyAnalysisCache()
     }
     private func keep(_ r: [String: AnalysisResult], _ p: Prints, _ k: Sketches) async {
-        await Task.detached(priority: .userInitiated) { Store.save(r, "analysis.json"); p.save(); k.save() }.value
+        await Task.detached(priority: .userInitiated) { Store.save(r, "analysis.json"); p.save(); k.save(); Senses.shared.save() }.value
         publish(r)
     }
 
@@ -887,12 +904,32 @@ final class Library {
             guard !Task.isCancelled, let known = await self?.shots else { return }
             let alive = Set(ids)
             var out = known.filter { alive.contains($0.key) }
-            // 1. D'un coup d'œil, tout de suite. 2. Le rangement précis, en silence, quand plus personne n'attend.
+            // 0. L'IA regarde chaque capture et la range : c'est la seule étape qu'on attend. Une capture vide est vérifiée aussitôt.
+            Senses.shared.load()
+            if let kept = await self?.items { Senses.shared.keepOnly(Set(kept.map(\.id))) }   // les images supprimées sont oubliées
+            let hidden = await self?.away ?? [], unseen = all.filter { !Senses.shared.has($0.id) }, near = unseen.filter { !hidden.contains($0.id) }, look = near + unseen.filter { hidden.contains($0.id) }
+            await self?.stage(.shots, 0, near.count)
+            for start in stride(from: 0, to: look.count, by: 48) {
+                await Compressor.work.giveWay()
+                if Task.isCancelled { break }
+                let part = Array(look[start..<min(start + 48, look.count)]), found = Found<ShotInfo>()
+                await Lanes.run(part.count, width: 4) { i in if let info = Analyzer.shared.see(part[i].asset) { found.set(i, info) } }
+                for (i, info) in found.all { out[part[i].id] = info }
+                let snap = out, end = min(start + part.count, near.count), last = start + part.count == look.count, step = start / 48, seen = part.filter { Senses.shared.has($0.id) }
+                if last || step % 25 == 24 { Senses.shared.save(); Store.save(snap, "shots.json") }
+                await MainActor.run {
+                    guard !Task.isCancelled, let self else { return }
+                    if last || step % 5 == 0 { self.shots = snap; self.applyAnalysisCache() }
+                    self.stage(.shots, end, near.count, seen)
+                }
+            }
+            if Task.isCancelled { Senses.shared.save(); return }
+            await self?.remember(tried: look.map(\.id), missing: look.map(\.id).filter { !Senses.shared.has($0) })
+            // 1. Le texte d'un coup d'œil (codes, billets passés). 2. Le texte avec précision. Les deux en silence.
             for quick in [true, false] {
                 let far = await self?.away ?? [], left = all.filter { quick ? out[$0.id]?.seen != ShotSorter.version : out[$0.id]?.rough == true }, size = quick ? 24 : 8
                 let fresh = left.filter { !far.contains($0.id) }, todo = fresh + left.filter { far.contains($0.id) }
-                if quick { await self?.stage(.shots, 0, fresh.count) }
-                else { while await self?.stages.isEmpty == false, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) } }
+                if !quick { while await self?.stages.isEmpty == false, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) } }
                 for start in stride(from: 0, to: todo.count, by: size) {
                     await Compressor.work.giveWay()
                     if !quick { while Self.tired, !Task.isCancelled { try? await Task.sleep(for: .seconds(10)) } }
@@ -900,12 +937,11 @@ final class Library {
                     let part = Array(todo[start..<min(start + size, todo.count)]), found = Found<ShotInfo>()
                     await Lanes.run(part.count, width: 2) { i in if let info = quick ? ShotSorter.glance(part[i].asset) : ShotSorter.read(part[i].asset) { found.set(i, info) } }
                     for (i, info) in found.all { out[part[i].id] = info }
-                    let snap = out, end = start + part.count, save = start % (size * 20) == 0 || end == todo.count, seen = found.all.keys.sorted().map { part[$0] }
+                    let snap = out, end = start + part.count, save = start % (size * 20) == 0 || end == todo.count
                     if save { Store.save(snap, "shots.json") }
                     await MainActor.run {
                         guard !Task.isCancelled, let self else { return }
                         if save { self.shots = snap; self.applyAnalysisCache() }
-                        if quick { self.stage(.shots, min(end, fresh.count), fresh.count, seen) }
                     }
                 }
                 if quick { await self?.remember(tried: todo.map(\.id), missing: todo.map(\.id).filter { out[$0]?.seen != ShotSorter.version }) }
@@ -963,9 +999,19 @@ final class Library {
     static func saved(_ it: MediaItem, _ r: ClosedRange<Double>) -> Int64 { Int64(Double(it.size) * (1 - (r.upperBound - r.lowerBound))) }
 
     /// Captures à trier, par usage. Celles qui n'ont pas pu être lues restent dans « toutes les captures ».
-    var shotGroups: [(kind: ShotKind, items: [MediaItem])] {
-        let by = Dictionary(grouping: queue(for: Category.screenshots).filter { shots[$0.id] != nil }) { shots[$0.id]!.current() }
-        return ShotKind.allCases.compactMap { k in by[k].map { (k, $0) } }
+    /// D'abord ce que seul le texte peut dire (code, billet passé), puis ce que l'IA voit.
+    var shotGroups: [ShotGroup] {
+        let labels = Senses.shared.all
+        var read: [ShotKind: [MediaItem]] = [:], seen: [Int: [MediaItem]] = [:]
+        for it in queue(for: Category.screenshots) {
+            let k = shots[it.id]?.current()
+            if let k, [.missed, .past, .code, .ticket].contains(k) { read[k, default: []].append(it) }
+            else if let s = labels[it.id]?.screen { seen[s, default: []].append(it) }
+            else if let k { read[k, default: []].append(it) }
+        }
+        let first = [ShotKind.missed, .past, .code, .ticket], groups = seen.map { ShotGroup(title: Topic.screen($0.key).title, detail: nil, items: $0.value) }.sorted { $0.items.count > $1.items.count }
+        func text(_ l: [ShotKind]) -> [ShotGroup] { l.compactMap { k in read[k].map { ShotGroup(title: k.title, detail: k.subtitle, items: $0) } } }
+        return text(first) + groups + text(ShotKind.allCases.filter { !first.contains($0) })
     }
 
     /// Dernière étape de l'analyse : retrouver les mêmes scènes à des jours différents
@@ -1002,9 +1048,24 @@ final class Library {
         }
     }
 
+    /// Le sujet le plus précis d'une image. Vide pour les papiers d'identité et ce que l'IA n'a pas reconnu.
+    func topic(of it: MediaItem) -> Topic? {
+        guard !marks.identity.contains(it.id) else { return nil }
+        if let l = Senses.shared.label(it.id) {
+            if let s = l.screen, it.isScreenshot || l.looksLikeScreen { return .screen(s) }
+            if !it.isScreenshot, let s = l.subjects.first { return .subject(s) }
+        }
+        return family(it).flatMap { $0 == .autre ? nil : .family($0) }
+    }
+    /// Ces images-là, dans cet ordre, sauf ce qui est déjà trié ou protégé
+    func open(_ ids: [String]) -> [MediaItem] { ids.compactMap { byId[$0] }.filter(isPending) }
+    func alike(_ it: MediaItem) async -> [MediaItem] {
+        let id = it.id
+        return open(await Task.detached(priority: .userInitiated) { Senses.shared.alike(id) }.value)
+    }
     func family(_ it: MediaItem) -> Family? { it.isScreenshot ? nil : analysisCache[it.id]?.family }
     /// Les photos pas encore triées qui montrent la même chose, récentes d'abord
-    func kin(_ f: Family) -> [MediaItem] {
+    func kin(_ f: Topic) -> [MediaItem] {
         let ids = marks.topics[f] ?? []
         return items.filter { ids.contains($0.id) && isPending($0) }
     }
@@ -1052,8 +1113,11 @@ final class Library {
 
     /// Ce que l'IA a reconnu sur une photo, en un mot
     func seen(_ it: MediaItem) -> String? {
-        guard let r = analysisCache[it.id] else { return nil }
-        return r.isBlurry ? "Ratée" : r.family == .autre ? nil : r.family?.name
+        if marks.identity.contains(it.id) { return Family.identite.name }
+        if analysisCache[it.id]?.isBlurry == true { return "Ratée" }
+        guard let t = topic(of: it) else { return nil }
+        if case .family(let f) = t { return f.name }
+        return t.title
     }
     /// Pourquoi Tri propose cet élément, en une phrase. Un indice, jamais un verdict.
     func reason(for it: MediaItem) -> String? {
@@ -1118,7 +1182,7 @@ final class Library {
         case .recording: return "Enregistrement d'écran"
         case .screenshot:
             if let m = shots[it.id]?.miss { return m.reason }
-            guard let s = shots[it.id], s.kind != .picture, s.kind != .text else { return "Capture d'écran" }
+            guard let s = shots[it.id], [.code, .ticket, .past].contains(s.kind) else { return topic(of: it).map { "Capture, \($0.title.prefix(1).lowercased() + $0.title.dropFirst())" } ?? "Capture d'écran" }
             if let d = s.last { return "Capture, billet ou rendez-vous. Dernière date lue : \(Fmt.date(d))" }
             return "Capture, rangée dans \(s.kind.title.prefix(1).lowercased() + s.kind.title.dropFirst())"
         case .meme: return "Image avec du texte, sans doute pas une de tes photos"
@@ -1506,7 +1570,7 @@ final class Analyzer: @unchecked Sendable {
     }
 
     /// La meilleure version déjà sur l'iPhone. Avec « Optimiser le stockage », il ne reste parfois qu'une petite image.
-    private func local(_ asset: PHAsset) -> CGImage? {
+    func local(_ asset: PHAsset) -> CGImage? {
         if let g = image(asset) { return g }
         let o = PHImageRequestOptions()
         o.isSynchronous = true; o.deliveryMode = .fastFormat; o.resizeMode = .fast; o.isNetworkAccessAllowed = false
@@ -1523,8 +1587,15 @@ final class Analyzer: @unchecked Sendable {
         if small, kind == .floue { kind = nil }   // une vignette agrandie paraît toujours floue
         if kind?.isMiss == false { kind = nil }   // ce que montre la photo, c'est le Cerveau qui le dit
         // Sur une photo ratée, seule compte la protection des papiers d'identité
-        let family = empty.blank ? nil : Family.of(cg).flatMap { kind == nil || $0 == .identite ? $0 : nil }
+        let saw = empty.blank ? nil : Family.look(cg), family = saw?.family.flatMap { kind == nil || $0 == .identite ? $0 : nil }
+        if let saw, kind == nil { Senses.shared.set(asset.localIdentifier, saw.sense, guarded: saw.family == .identite) }
         return AnalysisOutput(soft: small ? nil : soft, lum: lum, kind: kind, family: family, blank: empty.blank, light: empty.light, sketch: Sketches.draw(cg))
+    }
+    /// Range une capture. Rend quelque chose seulement si elle semble vide : là, son texte est lu tout de suite pour en être sûr.
+    func see(_ asset: PHAsset) -> ShotInfo? {
+        guard let cg = local(asset), let saw = Family.look(cg) else { return nil }
+        Senses.shared.set(asset.localIdentifier, saw.sense, guarded: saw.family == .identite)
+        return Blank.isBlank(cg, trim: 0.08).blank ? ShotSorter.read(asset) : nil
     }
     /// Empreinte de Vision : lente, sert seulement à comparer
     func print(_ asset: PHAsset) -> [Float]? {

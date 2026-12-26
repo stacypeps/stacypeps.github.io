@@ -118,3 +118,6 @@ Défaut corrigé : « Presque identiques » gardait la première photo de la sé
 - Fait : deux photos du même genre jetées, l'app propose les autres d'un coup (« Voir les 17 autres »). Rien n'est choisi d'avance, une fois par genre, jamais les personnes ni les papiers d'identité.
 - Fait : l'analyse ne fait plus attendre. Les gains déjà connus s'affichent tout de suite, les captures sont lues d'un coup d'œil, le rangement précis se fait en silence.
 - Fait : une rue pleine d'enseignes n'est plus prise pour un ticket (photos corrigées à la main, et texte vérifié).
+- Fait : onglet « Chercher ». On tape « chien », « plage », « Snapchat »… l'IA ramène les images, sans internet. Dessous, une pile par sujet, avec son poids.
+- Fait : les captures sont rangées par ce que l'IA voit (Snapchat et stories, messages, achats, jeux…) et plus seulement par leur texte. Banque, billets, cours et messages ne sont jamais barrés d'avance.
+- Fait : « Voir celles du même genre » depuis n'importe quelle photo.

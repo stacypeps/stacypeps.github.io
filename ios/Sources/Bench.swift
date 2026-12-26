@@ -2,6 +2,7 @@
 import Photos
 import AVFoundation
 import Vision
+import UIKit
 
 // MARK: - Mesures sur un vrai iPhone (jamais dans la version donnée)
 // N'enregistre rien dans Photos, n'écrit que des chiffres. TRI_BENCH choisit la mesure.
@@ -24,6 +25,9 @@ enum Bench {
             lib.checkChoice().forEach { say($0) }
         case "analyse": await sources(lib)
         case "captures": await shots(lib)
+        case "sens": await senses(lib); say("fini")
+        case "copie": await copy(lib)
+        case "efface": try? FileManager.default.removeItem(at: copies); say("efface")
         case "icloud": await cloud(lib)
         case "vrai": await real(lib)
         #if targetEnvironment(simulator)
@@ -213,11 +217,50 @@ enum Bench {
             say(String(format: "cerveau seul : %.1f ms par photo", Date().timeIntervalSince(t) * 1000 / Double(max(images.count, 1))))
         }.value
         // Seulement des nombres, jamais une photo
-        func topics() { say("analysees \(photos.filter { lib.analysisCache[$0.id]?.seen == Analyzer.version }.count) sur \(photos.count), sujets : \(lib.home.topics.map { "\($0.family.rawValue) \($0.count)" }.joined(separator: ", "))") }
+        func topics() { say("analysees \(photos.filter { lib.analysisCache[$0.id]?.seen == Analyzer.version }.count) sur \(photos.count), sujets : \(lib.home.topics.map { "\($0.topic.title) \($0.count)" }.joined(separator: ", "))") }
         topics()
         for _ in 0..<14 where lib.workProgress != nil { try? await Task.sleep(for: .seconds(5)); say("avance \(Int((lib.workProgress ?? 1) * 100)) %, \(lib.stages.map { "\($0.key) \($0.value.done)/\($0.value.total)" }.sorted().joined(separator: " "))") }
         try? await Task.sleep(for: .seconds(1)); topics()
         say("conseils : \(lib.home.advice.map { "\($0.title) \($0.items.count), \(Fmt.size($0.gain))" }.joined(separator: " | "))")
+    }
+
+    /// Le temps de recherche avec une galerie de 14 000 images inventées
+    static func senses(_ lib: Library) async {
+        while lib.partial || lib.scanning || lib.workProgress != nil { try? await Task.sleep(for: .milliseconds(200)) }
+        await Task.detached(priority: .userInitiated) {
+            Senses.shared.load()
+            let v = (0..<200).map { _ in (0..<Vocabulary.length).map { _ in Float.random(in: -1...1) } }
+            for i in 0..<14_000 { Senses.shared.set("essai\(i)", v[i % 200], guarded: false) }
+            var t = Date(); _ = Senses.shared.search(Vocabulary.shared.understand("chien").words); say("chercher un mot : \(Int(Date().timeIntervalSince(t) * 1000)) ms")
+            t = Date(); _ = Senses.shared.alike("essai1"); say("meme genre : \(Int(Date().timeIntervalSince(t) * 1000)) ms")
+            t = Date(); _ = Senses.shared.relabel(); say("retrouver les sujets de tout : \(Int(Date().timeIntervalSince(t) * 1000)) ms")
+            for q in ["chiens", "Église", "tour eiffel", "chien plage", "mcdo", "zzzz", "photo de chat"] { let u = Vocabulary.shared.understand(q); say("\(q) -> \(u.words.map { Vocabulary.shared.words[$0].names[0] }), aussi \(u.others.prefix(4).map { Vocabulary.shared.words[$0].names[0] })") }
+        }.value
+    }
+
+    private nonisolated static var copies: URL { FileManager.default.temporaryDirectory.appendingPathComponent("copie") }
+    /// À la demande du propriétaire de l'iPhone : images réduites, récupérées par câble sur son Mac pour entraîner l'IA. Rien ne passe par internet.
+    static func copy(_ lib: Library) async {
+        while lib.partial || lib.scanning { try? await Task.sleep(for: .milliseconds(50)) }
+        Compressor.work.begin(); UIApplication.shared.isIdleTimerDisabled = true
+        let items = lib.items.filter { !$0.isVideo }, dir = copies
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let rows = items.enumerated().map { n, it -> [String: Any] in
+            ["n": n, "shot": it.isScreenshot, "fav": it.asset.isFavorite, "w": it.asset.pixelWidth, "h": it.asset.pixelHeight, "year": Calendar.current.component(.year, from: it.date), "size": it.size,
+             "family": lib.analysisCache[it.id]?.family?.rawValue ?? "", "kind": lib.shots[it.id].map { "\($0.kind)" } ?? ""]
+        }
+        try? JSONSerialization.data(withJSONObject: rows).write(to: dir.appendingPathComponent("liste.json"))
+        await Task.detached(priority: .userInitiated) {
+            for start in stride(from: 0, to: items.count, by: 1000) {
+                let end = min(start + 1000, items.count)
+                await Lanes.run(end - start, width: 4) { i in
+                    let u = dir.appendingPathComponent("\(start + i).jpg")
+                    if FileManager.default.fileExists(atPath: u.path) { return }
+                    if let g = Analyzer.shared.image(items[start + i].asset, side: 448) { try? UIImage(cgImage: g).jpegData(compressionQuality: 0.7)?.write(to: u) }
+                }
+                say("copie \(end) sur \(items.count)")
+            }
+        }.value
     }
 
     /// Vitesse de lecture des captures, et part rangée pareil avec une image plus petite
@@ -294,7 +337,7 @@ enum Bench {
             var worst = 0.0; let end = Date().addingTimeInterval(10)
             while Date() < end { let a = Date(); try? await Task.sleep(for: .milliseconds(10)); worst = max(worst, Date().timeIntervalSince(a) - 0.01) }
             say(String(format: "%d s : %d elements, photos %.1f %%, captures %.1f %%, pire gel %.0f ms, floues %d, similaires %d, scenes %d, captures lues %d, chaleur %d", i * 10, lib.items.count, (lib.analysisProgress ?? 1) * 100, (lib.shotProgress ?? 1) * 100, worst * 1000, lib.blurry.count, lib.similarGroups.count, lib.sceneGroups.count, lib.shots.count, ProcessInfo.processInfo.thermalState.rawValue))
-            if lib.analysisProgress == nil, lib.shotProgress == nil, i > 1, ProcessInfo.processInfo.environment["TRI_TOURS"] == nil { say("rangement \(lib.shotGroups.map { "\($0.kind.rawValue) \($0.items.count)" })"); break }
+            if lib.analysisProgress == nil, lib.shotProgress == nil, i > 1, ProcessInfo.processInfo.environment["TRI_TOURS"] == nil { say("rangement \(lib.shotGroups.map { "\($0.title) \($0.items.count)" })"); break }
         }
     }
 }

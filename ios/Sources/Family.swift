@@ -66,14 +66,22 @@ enum Family: String, Codable, CaseIterable {
         return try? MLModel(contentsOf: u, configuration: c)
     }()
     /// Le premier chargement prend quelques secondes : on le lance pendant la lecture de la galerie
-    static func warmUp() { _ = model }
+    static func warmUp() { _ = model; Senses.shared.load() }
 
     /// Mesuré sur 1 800 photos prises au hasard : une vingtaine rangées en papier, mème ou prix, la plupart à raison.
-    static func of(_ img: CGImage) -> Family? {
+    static func of(_ img: CGImage) -> Family? { look(img)?.family }
+
+    /// Un seul passage donne la famille et le sens de l'image. `family` vide : rien de sûr.
+    static func look(_ img: CGImage) -> (family: Family?, sense: [Float])? {
         guard let model, let px = PhotoAI.pixels(img),
               let input = try? MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(pixelBuffer: px)]),
-              let s = try? model.prediction(from: input).featureValue(for: "familles")?.multiArrayValue, s.count == allCases.count else { return nil }
-        let notes = allCases.indices.map { (family: allCases[$0], note: s[$0].floatValue) }
+              let r = try? model.prediction(from: input), let s = r.featureValue(for: "familles")?.multiArrayValue, s.count == allCases.count,
+              let v = r.featureValue(for: "sens")?.multiArrayValue, v.count == Vocabulary.length else { return nil }
+        let sense = v.withUnsafeBufferPointer(ofType: Float.self) { Array($0) }
+        return (decide(allCases.indices.map { (family: allCases[$0], note: s[$0].floatValue) }, img), sense)
+    }
+
+    private static func decide(_ notes: [(family: Family, note: Float)], _ img: CGImage) -> Family? {
         // Une carte ou un passeport : au moindre doute on protège
         if notes.contains(where: { $0.family == .identite && $0.note > 0.12 }) { return .identite }
         // Hésiter entre « ticket » et « document », c'est être sûr que c'est un papier : ces notes s'additionnent

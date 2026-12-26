@@ -54,6 +54,8 @@ struct ShotInfo: Codable, Equatable {
     }
 }
 
+struct ShotGroup: Identifiable { let title: String; let detail: String?; let items: [MediaItem]; var id: String { title } }
+
 enum ShotMiss: String, Codable { case black, empty, lock, home
     var reason: String {
         switch self {
@@ -232,6 +234,7 @@ struct ShotsView: View {
     @Environment(Library.self) private var lib
     @Environment(\.dismiss) private var dismiss
     @State private var session: SortSource?
+    @State private var pick: Pick?
     var body: some View {
         let groups = lib.shotGroups
         NavigationStack {
@@ -242,13 +245,13 @@ struct ShotsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Rangées par usage").font(.big(52)).lineLimit(1).minimumScaleFactor(0.6)
+                        Text("Rangées par l'IA").font(.big(52)).lineLimit(1).minimumScaleFactor(0.6)
                         Text("Le texte est lu sur ton iPhone, puis oublié. Bazarde range, c'est toi qui choisis.").font(.subheadline).foregroundStyle(.triText2)
                         if let p = lib.shotProgress { Text("Lecture des captures, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2) }
                     }
-                    ForEach(groups, id: \.kind) { g in
-                        StripRow(title: g.kind.title, detail: g.kind.subtitle, count: g.items.count, bytes: g.items.reduce(0) { $0 + $1.size }, covers: Array(g.items.prefix(8))) {
-                            session = .list(title: g.kind.title, items: g.items)
+                    ForEach(groups) { g in
+                        StripRow(title: g.title, detail: g.detail, count: g.items.count, bytes: g.items.reduce(0) { $0 + $1.size }, covers: Array(g.items.prefix(8))) {
+                            pick = Pick(title: g.title, items: g.items)
                         }
                     }
                     TriSecondaryButton(title: "Trier toutes les captures") { session = .category(.screenshots) }
@@ -262,5 +265,6 @@ struct ShotsView: View {
             .toolbar { TriClose { dismiss() } }
         }
         .fullScreenCover(item: $session) { SwipeSession(source: $0) }
+        .sheet(item: $pick) { PickSheet(pick: $0) }
     }
 }

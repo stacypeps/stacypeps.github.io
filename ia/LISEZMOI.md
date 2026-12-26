@@ -15,6 +15,13 @@ Deux IA rangées dans l'app iPhone, sans internet :
 - Code, à lancer dans l'ordre : `entrainement/cerveau/` `conv.py`, `vec.py`, `mots.py`, `tete.py`, puis `hesite.py` et `planche2.py` (planches de photos hésitantes), `main.py` (réponses corrigées à la main), `rue.py` (rues et enseignes), `tete4.py`, `texte.swift` (texte lisible), `id4.py` (papiers d'identité), `final4.py`. `tete4.npz` : les couches entraînées, `tete3.npz` : la version d'avant.
 - Android : export ONNX à faire.
 
+## Les sujets et la recherche (version 5 du Cerveau)
+- Le Cerveau donne en plus 768 nombres (`sens`), gardés sur l'iPhone pour chaque photo et chaque capture (769 octets). `ios/Resources/Sujets.bin` et `Sujets.json` : 573 phrases déjà traduites en nombres, soit 93 sujets de photos, 14 genres de captures et 516 mots à chercher. On peut en ajouter sans tout relire.
+- Règle d'un sujet : note au-dessus de son seuil (-4, ou -3 pour les sujets où l'IA se trompe plus) et nettement plus haute que sur des photos quelconques ; ou un peu en dessous, mais exceptionnellement haute. Les sujets trop souvent faux sur les planches publiques ont été retirés des piles (coiffure, clés, meuble, désert…), ils restent dans la recherche.
+- « Du même genre » : images à plus de 0,75 de ressemblance.
+- Vérifié à l'œil sur des photos publiques seulement. Pas de pourcentage de bonnes réponses : il n'y a pas de vraies captures d'iPhone dans la base publique, donc le rangement des captures n'est pas mesuré.
+- Code : `entrainement/sujets/` (`liste.py`, `plus.py`, `exporte.py`, `strict.py`, `proches.py`) et `entrainement/cerveau/final5.py`.
+
 Une petite IA rangée dans l'app. Elle regarde une photo et dit deux choses : ce qu'elle montre (photo normale, ticket, document, capture d'écran, photo d'un écran) et si elle est ratée (nette, floue, doigt devant l'objectif, noire). Rien ne sort du téléphone. Elle propose, la personne décide.
 
 ## Fichiers
