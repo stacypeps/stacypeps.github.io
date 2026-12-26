@@ -5,7 +5,7 @@ import CoreML
 /// Elle marche sur tous les iPhone, avec ou sans Apple Intelligence. Elle propose, la personne décide.
 enum PhotoAI {
     /// Change quand le modèle change : les photos déjà vues sont relues une fois
-    static let version = 4
+    static let version = 5
     static let side = 256
 
     enum Kind: String, Codable, CaseIterable { case ticket, document, capture, ecran, floue, doigt, noire

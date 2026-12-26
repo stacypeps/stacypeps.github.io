@@ -66,7 +66,11 @@ struct AnalyzeView: View {
         VStack(alignment: .leading, spacing: 18) {
             wall
             VStack(alignment: .leading, spacing: 8) {
-                BigPercent(value: p)
+                // Ce qui est déjà trouvé d'abord : on peut commencer sans attendre la fin
+                if !lib.partial, lib.home.potential > 0 {
+                    BigSize(bytes: lib.home.potential, size: 128)
+                    Text("déjà trouvés. Tu peux commencer.").font(.headline).padding(.bottom, 6)
+                } else { BigPercent(value: p) }
                 TriProgress(value: p)
                 HStack(alignment: .firstTextBaseline) {
                     Text(now)
@@ -132,7 +136,7 @@ struct AnalyzeView: View {
 
     @ViewBuilder private func list(_ advice: [Advice], done: Bool) -> some View {
         if !advice.isEmpty {
-            TriSectionHeader(title: done ? "Commence par là" : "Déjà trouvé", subtitle: done ? "Ce qui libère le plus de place d'abord." : "Ça se remplit pendant que Bazarde regarde.")
+            TriSectionHeader(title: done ? "Commence par là" : "Déjà trouvé", subtitle: done ? "Ce qui libère le plus de place d'abord." : "Touche une ligne pour commencer. Le reste arrive.")
             ForEach(Array(advice.prefix(3).enumerated()), id: \.element.id) { i, a in card(i + 1, a) }
             if advice.count > 3 {
                 TriSectionHeader(title: "Ensuite")

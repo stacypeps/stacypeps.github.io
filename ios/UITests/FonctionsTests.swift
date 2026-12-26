@@ -98,7 +98,7 @@ final class FonctionsTests: XCTestCase {
         tiles.firstMatch.tap(); button(app, "Mettre dans le lot").tap(); sleep(2)
         XCTAssertEqual(lot(), before + n - 1); shot("nettoyer-3")
         let cut = button(app, "Couper les bouts")
-        for _ in 0..<12 where !(cut.exists && cut.isHittable) { app.swipeUp(velocity: 600); sleep(1) }
+        for _ in 0..<12 where !(cut.exists && cut.isHittable && cut.frame.maxY < app.frame.height * 0.8) { app.swipeUp(velocity: 600); sleep(1) }
         shot("nettoyer-4"); XCTAssertTrue(cut.exists, "aucun bout à couper trouvé")
         cut.tap(); sleep(2); shot("coupes")
         app.scrollViews.buttons.firstMatch.tap(); sleep(4); shot("coupe-proposee")

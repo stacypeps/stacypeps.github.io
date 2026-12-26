@@ -45,6 +45,8 @@ struct ShotInfo: Codable, Equatable {
     var miss: ShotMiss? = nil
     /// Version du tri : une capture lue par une ancienne version est relue une fois
     var seen: Int? = nil
+    /// Lue d'un coup d'œil : le rangement sera précisé plus tard, sans faire attendre
+    var rough: Bool? = nil
     /// Un billet daté change de rangement tout seul le lendemain
     func current(_ now: Date = Date()) -> ShotKind {
         guard kind == .ticket, let last, last < Calendar.current.startOfDay(for: now) else { return kind }
@@ -184,8 +186,22 @@ enum ShotSorter {
 
     /// Beaucoup de captures ne sont en grand que sur iCloud : la version gardée sur l'iPhone (600 px) donne presque le même rangement
     static func read(_ asset: PHAsset) -> ShotInfo? { look(asset).map { info($0.img, $0.words) } }
+    /// Huit fois plus rapide. Ce qui peut mener à une suppression (vide, ratée, code, billet passé) est aussitôt relu avec précision.
+    static func glance(_ asset: PHAsset) -> ShotInfo? {
+        guard let cg = picture(asset), let w = words(cg, .fast) else { return nil }
+        var i = info(cg, w)
+        if i.miss != nil || i.kind == .code || i.kind == .ticket || Blank.isBlank(cg, trim: 0.08).blank { return words(cg).map { info(cg, $0) } }
+        i.rough = true
+        return i
+    }
+    /// Deux lectures de texte à la fois se gênent et vont moins vite qu'une seule
+    private static let reader = NSLock()
 
     private static func look(_ asset: PHAsset) -> (img: CGImage, words: [Word])? {
+        guard let cg = picture(asset), let w = words(cg) else { return nil }
+        return (cg, w)
+    }
+    static func picture(_ asset: PHAsset) -> CGImage? {
         let o = PHImageRequestOptions()
         o.isSynchronous = true; o.deliveryMode = .highQualityFormat; o.resizeMode = .fast
         o.isNetworkAccessAllowed = false   // rien n'est téléchargé d'iCloud
@@ -193,15 +209,20 @@ enum ShotSorter {
         for side in [1600, 600, 500] as [CGFloat] where cg == nil {
             PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: side, height: side), contentMode: .aspectFit, options: o) { img, _ in cg = img?.cgImage }
         }
-        guard let cg = cg.map(readable), let w = words(cg) else { return nil }
-        return (cg, w)
+        return cg.map(readable)
     }
-    static func words(_ cg: CGImage) -> [Word]? {
+    static func hasText(_ cg: CGImage) -> Bool {
         let r = VNRecognizeTextRequest()
-        r.recognitionLevel = .accurate
+        r.recognitionLevel = .fast; r.usesLanguageCorrection = false
+        _ = reader.withLock { try? VNImageRequestHandler(cgImage: cg).perform([r]) }
+        return r.results?.isEmpty == false
+    }
+    static func words(_ cg: CGImage, _ level: VNRequestTextRecognitionLevel = .accurate) -> [Word]? {
+        let r = VNRecognizeTextRequest()
+        r.recognitionLevel = level
         r.usesLanguageCorrection = false
         r.recognitionLanguages = ["fr-FR", "en-US"]
-        guard (try? VNImageRequestHandler(cgImage: cg).perform([r])) != nil else { return nil }
+        guard reader.withLock({ try? VNImageRequestHandler(cgImage: cg).perform([r]) }) != nil else { return nil }
         return (r.results ?? []).sorted { $0.boundingBox.maxY > $1.boundingBox.maxY }.compactMap { o in o.topCandidates(1).first.flatMap { $0.confidence > 0.3 ? Word(text: $0.string, box: o.boundingBox) : nil } }
     }
 }

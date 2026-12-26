@@ -287,7 +287,7 @@ final class Library {
     private(set) var unseenPhotos = 0
     enum Stage: CaseIterable { case photos, compare, shots, videos
         /// Temps que prend un élément par rapport à une photo, mesuré à la louche : sert seulement à la barre
-        var weight: Double { switch self { case .photos: return 1; case .compare: return 1.5; case .shots: return 10; case .videos: return 25 } }
+        var weight: Double { switch self { case .photos, .shots, .compare: return 1; case .videos: return 1.5 } }
     }
     private func ratio(_ s: Stage) -> Double? { stages[s].map { Double($0.done) / Double(max(1, $0.total)) } }
     var analysisProgress: Double? { ratio(.photos) ?? ratio(.compare) }
@@ -748,7 +748,7 @@ final class Library {
             func close(_ i: Int) -> Bool { i > 0 && i < photos.count && photos[i].date.timeIntervalSince(photos[i - 1].date) < 120 }
             let missing = photos.indices.reversed().filter { !prints.has(photos[$0].id) }
             let near = missing.filter { close($0) || close($0 + 1) }, alone = missing.filter { !close($0) && !close($0 + 1) }
-            await self?.stage(.compare, 0, missing.count)
+            await self?.stage(.compare, 0, near.count)   // les autres se comparent en silence
             await self?.stage(.photos, 0, todo.count)
 
             // 1. Coup d'œil : notre IA, la netteté et la lumière. C'est ce qui trouve, donc ça passe d'abord.
@@ -795,7 +795,7 @@ final class Library {
                     }
                     compared += part.count
                     let done = compared, seen = part.filter { fresh[$0] != nil }.map { photos[$0] }
-                    await MainActor.run { if !Task.isCancelled { self?.stage(.compare, done, missing.count, seen) } }
+                    await MainActor.run { if !Task.isCancelled { self?.stage(.compare, min(done, near.count), near.count, n == 0 ? seen : []) } }
                     if n == 0, (start / batch) % 5 == 0 { await self?.publish(results) }
                     if (start / batch) % 25 == 24 { await self?.keep(results, prints, sketches) }
                 }
@@ -863,6 +863,8 @@ final class Library {
         publish(r)
     }
 
+    /// Le travail que personne n'attend s'arrête si l'iPhone chauffe ou économise sa batterie
+    nonisolated private static var tired: Bool { let p = ProcessInfo.processInfo; return p.isLowPowerModeEnabled || p.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue }
     /// Lit les nouvelles captures, les plus récentes d'abord. Reprend là où elle en était.
     private func readShots() {
         let all = items.filter(\.isScreenshot), ids = all.map(\.id)
@@ -873,18 +875,28 @@ final class Library {
         shotTask = Task.detached(priority: .utility) { [weak self] in
             await before?.value
             guard !Task.isCancelled, let known = await self?.shots else { return }
-            let alive = Set(ids), todo = all.filter { known[$0.id]?.seen != ShotSorter.version }
+            let alive = Set(ids)
             var out = known.filter { alive.contains($0.key) }
-            await self?.stage(.shots, 0, todo.count)
-            for start in stride(from: 0, to: todo.count, by: 8) {
-                await Compressor.work.giveWay()
-                if Task.isCancelled { let snap = out; Store.save(snap, "shots.json"); await MainActor.run { self?.shots = snap }; return }
-                let part = Array(todo[start..<min(start + 8, todo.count)]), found = Found<ShotInfo>()
-                await Lanes.run(part.count, width: 2) { i in if let info = ShotSorter.read(part[i].asset) { found.set(i, info) } }
-                for (i, info) in found.all { out[part[i].id] = info }
-                let snap = out, end = start + part.count, save = start % 256 == 0 || end == todo.count, seen = found.all.keys.sorted().map { part[$0] }
-                if save { Store.save(snap, "shots.json") }
-                await MainActor.run { if !Task.isCancelled { if save { self?.shots = snap; self?.applyAnalysisCache() }; self?.stage(.shots, end, todo.count, seen) } }
+            // 1. D'un coup d'œil, tout de suite. 2. Le rangement précis, en silence, quand plus personne n'attend.
+            for quick in [true, false] {
+                let todo = all.filter { quick ? out[$0.id]?.seen != ShotSorter.version : out[$0.id]?.rough == true }, size = quick ? 24 : 8
+                if quick { await self?.stage(.shots, 0, todo.count) }
+                else { while await self?.stages.isEmpty == false, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) } }
+                for start in stride(from: 0, to: todo.count, by: size) {
+                    await Compressor.work.giveWay()
+                    if !quick { while Self.tired, !Task.isCancelled { try? await Task.sleep(for: .seconds(10)) } }
+                    if Task.isCancelled { let snap = out; Store.save(snap, "shots.json"); await MainActor.run { self?.shots = snap }; return }
+                    let part = Array(todo[start..<min(start + size, todo.count)]), found = Found<ShotInfo>()
+                    await Lanes.run(part.count, width: 2) { i in if let info = quick ? ShotSorter.glance(part[i].asset) : ShotSorter.read(part[i].asset) { found.set(i, info) } }
+                    for (i, info) in found.all { out[part[i].id] = info }
+                    let snap = out, end = start + part.count, save = start % (size * 20) == 0 || end == todo.count, seen = found.all.keys.sorted().map { part[$0] }
+                    if save { Store.save(snap, "shots.json") }
+                    await MainActor.run {
+                        guard !Task.isCancelled, let self else { return }
+                        if save { self.shots = snap; self.applyAnalysisCache() }
+                        if quick { self.stage(.shots, end, todo.count, seen) }
+                    }
+                }
             }
             await MainActor.run { if !Task.isCancelled { self?.reading = [] } }
         }

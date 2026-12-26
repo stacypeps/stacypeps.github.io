@@ -5,12 +5,16 @@ n='hf-hub:timm/ViT-B-16-SigLIP2-256'; m,pp=open_clip.create_model_from_pretraine
 class V(torch.nn.Module):
     def __init__(s): super().__init__(); s.v=m.visual
     def forward(s,x): return torch.nn.functional.normalize(s.v(x/127.5-1),dim=-1)
-h=np.load('../cerveau/tete3.npz')
-class W(torch.nn.Module):
+h=np.load('../cerveau/tete4.npz')
+class W(torch.nn.Module):   # cinq petites couches votent
     def __init__(s):
-        super().__init__(); s.v=V(); s.a=torch.nn.Linear(768,192); s.t=torch.nn.Linear(192,17)
-        for q,k in ((s.a.weight,'w1'),(s.a.bias,'b1'),(s.t.weight,'w2'),(s.t.bias,'b2')): q.data=torch.tensor(h[k]).float()
-    def forward(s,x): return s.t(torch.nn.functional.gelu(s.a(s.v(x)))).softmax(1)
+        super().__init__(); s.v=V(); s.a=torch.nn.ModuleList(torch.nn.Linear(768,192) for _ in range(5)); s.t=torch.nn.ModuleList(torch.nn.Linear(192,17) for _ in range(5))
+        for i in range(5):
+            for q,k in ((s.a[i].weight,'w1'),(s.a[i].bias,'b1'),(s.t[i].weight,'w2'),(s.t[i].bias,'b2')): q.data=torch.tensor(h[f'{k}_{i}']).float()
+    def forward(s,x):
+        z=s.v(x); r=0
+        for a,t in zip(s.a,s.t): r=r+t(torch.nn.functional.gelu(a(z))).softmax(1)
+        return r/5
 v=W().eval(); x=torch.rand(1,3,256,256)*255
 import timm
 for a in v.modules():
@@ -23,7 +27,7 @@ p.graph_module.recompile()
 c=ct.convert(p,inputs=[ct.ImageType(name='image',shape=(1,3,256,256),color_layout=ct.colorlayout.RGB)],outputs=[ct.TensorType(name='familles',dtype=np.float32)],minimum_deployment_target=ct.target.iOS17,compute_precision=ct.precision.FLOAT16)
 import coremltools.optimize.coreml as o, json
 c=o.palettize_weights(c,o.OptimizationConfig(o.OpPalettizerConfig(mode='kmeans',nbits=6)))
-c.author='Bazarde'; c.short_description='Bazarde 3. Photo entiere 256 x 256 : '+', '.join(h['g']); c.save('../cerveau/Cerveau.mlpackage')
+c.author='Bazarde'; c.short_description='Bazarde 4. Photo entiere 256 x 256 : '+', '.join(h['g']); c.save('../cerveau/Cerveau.mlpackage')
 z=ct.models.MLModel('../cerveau/Cerveau.mlpackage',compute_units=ct.ComputeUnit.CPU_AND_NE); G=list(h['g'])
 A=[np.load(f'../cerveau/v{i}.npz') for i in(0,1)]; f=np.concatenate([a['f'] for a in A]); e=np.concatenate([a['e'] for a in A]).astype('float32')
 idx=[i for i,x in enumerate(f) if '/test/' in x]; P=np.load('../cerveau/neuf.npy')[idx].astype('float32'); F=f[idx]

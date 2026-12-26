@@ -16,3 +16,9 @@ for nom,poids,cach in(('final',15,192),):
     c=np.flatnonzero((i0>.5)&(i1<=.15)); c=c if len(c) else [0]; Z=Image.new('RGB',(1500,150*(1+len(c)//10)))
     for k_,j in enumerate(c): Z.paste(ImageOps.fit(Image.open(f[j]).convert('RGB'),(146,146)),(k_%10*150,k_//10*150))
     Z.save('../cerveau/id2.png')
+
+    # rues, vitrines, enseignes gardées pour l'examen : jamais apprises, ni par l'ancienne ni par la nouvelle
+    ho=np.load('../cerveau/tete3.npz'); zz=F.gelu(torch.tensor(e@ho['w1'].T+ho['b1'])).numpy()@ho['w2'].T+ho['b2']; PO=torch.tensor(zz).softmax(1).numpy()
+    ru={int(np.load('../cerveau/h_rue.npy')[int(i)]):g for g,s_ in M.H['rue'].items() for i in s_.split()}; ex=[j for j in ru if j in garde]; faux=[j for j in ex if ru[j] in('lieu','gens','autre','plat')]; vrais=[j for j in ex if ru[j] in('document','ticket','ecran','tableau')]
+    for q,PP in (('ancienne',PO),('nouvelle',P)):
+        r=regle(PP,G); a=ng(r[E].astype(str)); ia=np.isin(a,list(U)); print(q,'| rues prises pour un papier',int(np.isin(r[faux],P14).sum()),'/',len(faux),'dont ticket/document',int(np.isin(r[faux],['ticket','document']).sum()),'| vrais papiers trouvés',int(np.isin(r[vrais],P14).sum()),'/',len(vrais),'| examen entier justes',int((a==v).sum()),'/',len(v),'à tort',int((ia&~iv).sum()),'utiles',int((ia&iv).sum()),'/',int(iv.sum()),'| hasard',int(np.isin(r[R],list(B)).sum()),{c:int(np.isin(r[test&(brut==c)],list(B)).sum()) for c in('ticket','document','capture','ecran')},'identités',int((r=='identite').sum()))

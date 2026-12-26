@@ -23,6 +23,7 @@ enum Bench {
             while lib.partial || lib.scanning || lib.workProgress != nil { try? await Task.sleep(for: .milliseconds(200)) }
             lib.checkChoice().forEach { say($0) }
         case "analyse": await sources(lib)
+        case "captures": await shots(lib)
         case "icloud": await cloud(lib)
         case "vrai": await real(lib)
         #if targetEnvironment(simulator)
@@ -201,6 +202,43 @@ enum Bench {
             let an = Analyzer()
             for a in sample { autoreleasepool { if an.analyze(a) != nil { n += 1 } } }
             say(String(format: "analyse complete : %d sur %d, %.0f ms chacune", n, sample.count, Date().timeIntervalSince(t) * 1000 / Double(sample.count)))
+            let images = sample.prefix(100).compactMap { get($0, .highQualityFormat, 320) }; t = Date()
+            for g in images { autoreleasepool { _ = Family.of(g) } }
+            t = Date(); for g in images { autoreleasepool { _ = Sharpness.measure(g) } }
+            say(String(format: "nettete seule : %.1f ms", Date().timeIntervalSince(t) * 1000 / Double(max(images.count, 1))))
+            t = Date(); for g in images { autoreleasepool { _ = PhotoAI.look(g) } }
+            say(String(format: "petite IA seule : %.1f ms", Date().timeIntervalSince(t) * 1000 / Double(max(images.count, 1))))
+            t = Date()
+            Compressor.work.end()   // l'analyse normale reprend
+            say(String(format: "cerveau seul : %.1f ms par photo", Date().timeIntervalSince(t) * 1000 / Double(max(images.count, 1))))
+        }.value
+        // Seulement des nombres, jamais une photo
+        func topics() { say("analysees \(photos.filter { lib.analysisCache[$0.id]?.seen == Analyzer.version }.count) sur \(photos.count), sujets : \(lib.home.topics.map { "\($0.family.rawValue) \($0.count)" }.joined(separator: ", "))") }
+        topics()
+        for _ in 0..<14 where lib.workProgress != nil { try? await Task.sleep(for: .seconds(5)); say("avance \(Int((lib.workProgress ?? 1) * 100)) %, \(lib.stages.map { "\($0.key) \($0.value.done)/\($0.value.total)" }.sorted().joined(separator: " "))") }
+        try? await Task.sleep(for: .seconds(1)); topics()
+        say("conseils : \(lib.home.advice.map { "\($0.title) \($0.items.count), \(Fmt.size($0.gain))" }.joined(separator: " | "))")
+    }
+
+    /// Vitesse de lecture des captures, et part rangée pareil avec une image plus petite
+    static func shots(_ lib: Library) async {
+        while lib.partial || lib.scanning { try? await Task.sleep(for: .milliseconds(50)) }
+        Compressor.work.begin(); try? await Task.sleep(for: .seconds(3))
+        let all = lib.items.filter(\.isScreenshot), list = stride(from: 0, to: all.count, by: max(1, all.count / 48)).map { all[$0].asset }.prefix(48)
+        let photos = lib.items.filter { !$0.isVideo && !$0.isScreenshot }, some = stride(from: 0, to: photos.count, by: max(1, photos.count / 96)).map { photos[$0].asset }.prefix(96)
+        await Task.detached(priority: .userInitiated) {
+            for a in list { _ = ShotSorter.picture(a) }; for a in some { _ = Analyzer.shared.analyze(a) }   // tout le monde part à chaud
+            for w in [1, 2, 1, 2] { let t = Date(); await Lanes.run(list.count, width: w) { i in _ = ShotSorter.glance(list[i]) }
+                say(String(format: "cote captures, %d a la fois : %.1f par seconde", w, Double(list.count) / Date().timeIntervalSince(t))) }
+            for w in [1, 2, 4, 6, 1, 2, 4, 6] { let t = Date(); await Lanes.run(some.count, width: w) { i in _ = Analyzer.shared.analyze(some[i]) }
+                say(String(format: "cote photos, %d a la fois : %.0f par seconde", w, Double(some.count) / Date().timeIntervalSince(t))) }
+            for w in [1, 2] {   // les deux ensemble, comme dans l'app
+                let t = Date()
+                async let p: Void = Lanes.run(some.count * 2, width: 4) { i in _ = Analyzer.shared.analyze(some[i % some.count]) }
+                async let c: Void = Lanes.run(list.count, width: w) { i in _ = ShotSorter.glance(list[i]) }
+                await p; let tp = Date().timeIntervalSince(t); await c; let tc = Date().timeIntervalSince(t)
+                say(String(format: "cote ensemble, captures %d a la fois : %d photos en %.1f s, %d captures en %.1f s", w, some.count * 2, tp, list.count, tc))
+            }
         }.value
     }
 

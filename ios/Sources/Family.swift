@@ -75,12 +75,18 @@ enum Family: String, Codable, CaseIterable {
               let s = try? model.prediction(from: input).featureValue(for: "familles")?.multiArrayValue, s.count == allCases.count else { return nil }
         let notes = allCases.indices.map { (family: allCases[$0], note: s[$0].floatValue) }
         // Une carte ou un passeport : au moindre doute on protège
-        if notes.contains(where: { $0.family == .identite && $0.note > 0.15 }) { return .identite }
+        if notes.contains(where: { $0.family == .identite && $0.note > 0.12 }) { return .identite }
         // Hésiter entre « ticket » et « document », c'est être sûr que c'est un papier : ces notes s'additionnent
         let info = notes.filter { $0.family.isPaper || $0.family.isNote }
         // Un prix ou une étiquette ressemble moins à du papier : à 0,6 on en trouve trois fois plus, avec 5 cas sur 1 800 photos au hasard
         let label = info.filter(\.family.isNote).reduce(0) { $0 + $1.note }
-        if label > 0.6 || info.reduce(0, { $0 + $1.note }) > 0.8 { return info.max { $0.note < $1.note }?.family }
+        let paper = info.reduce(0) { $0 + $1.note }
+        if label > 0.6 || paper > 0.8 {
+            let best = info.max { $0.note < $1.note }?.family
+            // Une rue pleine d'enseignes ressemble à un papier : sans certitude, il faut du vrai texte dessus
+            if best == .ticket || best == .document, paper < 0.95, !ShotSorter.hasText(img) { return nil }
+            return best
+        }
         return notes.first { $0.note > 0.7 && !info.map(\.family).contains($0.family) }?.family
     }
 }
