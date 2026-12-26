@@ -31,12 +31,37 @@ enum Bench {
         case "icloud": await cloud(lib)
         case "vrai": await real(lib)
         #if targetEnvironment(simulator)
+        case "sujets": subjects()
         case "notes": await notes(lib)
         case "tri": await sorting(lib)
         #endif
         default: return
         }
         say("FIN")
+    }
+
+    /// Baz répond-il comme pendant son entraînement ? (Documents/vecteurs.bin et attendu.json, écrits par ia/entrainement/sujets/parite.py)
+    static func subjects() {
+        let d = URL.documentsDirectory, v = Vocabulary.shared, len = Vocabulary.length
+        guard let raw = try? Data(contentsOf: d.appending(path: "vecteurs.bin")), let j = try? Data(contentsOf: d.appending(path: "attendu.json")), let want = try? JSONDecoder().decode([[String]].self, from: j) else { return say("fichiers absents") }
+        let all = raw.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        for packed in [false, true] {
+            var same = 0, first = 0
+            for s in stride(from: 0, to: want.count, by: 500) {
+                let n = min(500, want.count - s)
+                let part = (0..<n).flatMap { i -> [Float] in
+                    let f = Array(all[((s + i) * len)..<((s + i + 1) * len)])
+                    guard packed, let top = f.map(abs).max() else { return f }
+                    return Senses.floats(Data(f.map { UInt8(bitPattern: Int8(($0 / top * 127).rounded())) } + [0]))
+                }
+                for (i, r) in v.notes(part).enumerated() {
+                    let got = v.label(r).subjects.map { v.photos[$0].name }
+                    if got == want[s + i] { same += 1 }
+                    if got.first == want[s + i].first { first += 1 }
+                }
+            }
+            say("\(packed ? "comme dans l'app" : "sans arrondi") : \(same) réponses identiques et \(first) premiers mots identiques sur \(want.count)")
+        }
     }
 
     nonisolated static func local(_ a: PHAsset) async -> AVAsset? {

@@ -29,7 +29,7 @@ final class FonctionsTests: XCTestCase {
     }
 
     /// La première fois, l'analyse s'ouvre toute seule ; elle finit par un bilan dont chaque conseil mène quelque part
-    /// L'IA pose sa question, la réponse agit et se change dans les réglages
+    /// Baz pose sa question, la réponse agit et se change dans les réglages
     func testQuestion() {
         let app = XCUIApplication()
         app.launchArguments = ["-swipeHintSeen", "3", "-analysisSeen", "0"]
@@ -56,6 +56,7 @@ final class FonctionsTests: XCTestCase {
     func testAnalyse() {
         let app = XCUIApplication()
         app.launchArguments = ["-swipeHintSeen", "3", "-analysisSeen", "0"]
+        app.launchEnvironment["TRI_ASK"] = "12"   // repart sans réponse déjà donnée
         app.launch()
         let live = app.navigationBars["Analyse"], end = app.navigationBars["Ton bilan"]
         XCTAssertTrue(live.waitForExistence(timeout: 10) || end.exists, "l'analyse ne s'ouvre pas au premier lancement"); shot("analyse-1")
@@ -74,7 +75,7 @@ final class FonctionsTests: XCTestCase {
         let known = app.staticTexts["Trie par sujet"]
         for _ in 0..<6 where !(known.exists && known.frame.maxY < app.frame.height * 0.45) { app.swipeUp(velocity: 600); sleep(1) }
         shot("analyse-reconnu"); XCTAssertTrue(known.exists)
-        button(app, "Trier : Animaux").tap(); XCTAssertTrue(app.staticTexts["Animaux"].waitForExistence(timeout: 5)); sleep(1); shot("sujet-animaux")
+        button(app, "Trier : Montagne").tap(); XCTAssertTrue(app.staticTexts["Montagne"].waitForExistence(timeout: 5)); sleep(1); shot("sujet-montagne")
         button(app, "Fermer").tap(); sleep(1)
         let redo = app.buttons["Tout relire depuis le début"]
         for _ in 0..<4 where !(redo.exists && redo.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: 600); sleep(1) }
@@ -102,6 +103,24 @@ final class FonctionsTests: XCTestCase {
         app.buttons["Tout"].firstMatch.tap(); sleep(1); shot("genre-tout")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mettre à la corbeille")).firstMatch.tap(); sleep(1); shot("genre-fini")
         XCTAssertFalse(more.exists)
+    }
+
+    /// On montre à Baz une photo mal rangée : elle quitte la pile, rien n'est supprimé, et il s'en souvient après un redémarrage
+    func testCorrigerBaz() {
+        var app = open("chercher"); XCTAssertTrue(app.tabBars.buttons["Baz"].exists); sleep(4)
+        func pile() -> XCUIElement {
+            let t = button(app, "Sujet : Fleurs")
+            for _ in 0..<10 where !(t.exists && t.frame.maxY < app.frame.height * 0.8) { app.swipeUp(velocity: 600); sleep(1) }
+            t.tap(); sleep(2); return button(app, "Photo du ")
+        }
+        let first = pile(), all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo du ")), n = all.count
+        button(app, "Baz s'est trompé").tap(); sleep(1); shot("baz-aide"); XCTAssertTrue(app.alerts["Baz"].exists); app.alerts.buttons["OK"].tap(); sleep(1)
+        let who = first.label; first.tap(); button(app, "Baz s'est trompé").tap(); sleep(1); shot("baz-corrige")
+        app.buttons["Corriger Baz"].firstMatch.tap(); sleep(2); shot("baz-retenu"); XCTAssertTrue(app.alerts["Baz"].exists); app.alerts.buttons["OK"].tap(); sleep(1); shot("baz-apres")
+        XCTAssertLessThan(all.count, n, "la photo est restée dans la pile")
+        app.terminate(); app = open("chercher"); sleep(4); shot("baz-appris")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Appris de toi")).firstMatch.exists)
+        _ = pile(); XCTAssertFalse(app.buttons[who].exists, "la correction est oubliée")
     }
 
     /// Un mot tapé ramène les bonnes photos ; un mot inconnu le dit ; une photo ramène celles du même genre

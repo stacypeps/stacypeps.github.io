@@ -18,6 +18,10 @@ struct AnalyzeView: View {
     @State private var asked = 0
     /// Le bilan attend que les totaux soient calculés : jamais de « propre » affiché avant d'avoir regardé
     @State private var settled = false
+    /// Les couleurs des dernières photos lues
+    @State private var light = BazLight.rest
+    /// On a regardé Baz travailler : la fin mérite son effet
+    @State private var watched = false
 
     var body: some View {
         let work = settled ? nil : lib.workProgress ?? (lib.home.advice.isEmpty ? 0 : 0.99), advice = lib.home.advice
@@ -25,7 +29,7 @@ struct AnalyzeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     if let work { live(work) } else { verdict(advice) }
-                    if work == nil, asked < 3, let q = lib.question { ask(q) }
+                    if work == nil, asked < 3, let q = lib.question { BazQuestion(pile: q) { reply(q, $0) }.id(q.id).transition(.opacity) }
                     if !lib.partial { list(advice, done: work == nil) }
                     if work == nil { census; foot }
                     Color.clear.frame(height: 90)
@@ -38,14 +42,15 @@ struct AnalyzeView: View {
             .toolbar { TriClose { dismiss() } }
             .animation(reduceMotion ? nil : .snappy, value: work == nil)
         }
+        .overlay { if work != nil { BazLight(colors: light).transition(.opacity.animation(.easeOut(duration: 0.9))) } }
         .task(id: lib.workProgress == nil) {
             guard lib.workProgress == nil else { settled = false; return }
             try? await Task.sleep(for: .milliseconds(700))
             if !Task.isCancelled { settled = true }
         }
-        .onAppear { awake(work != nil) }
+        .onAppear { awake(work != nil); watched = lib.workProgress != nil }
         .onChange(of: work == nil) { _, done in
-            awake(!done)
+            awake(!done); if !done { watched = true }
             if done { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         }
         .onDisappear { awake(false) }
@@ -67,7 +72,7 @@ struct AnalyzeView: View {
 
     private func live(_ p: Double) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            wall
+            BazStage(light: $light)
             VStack(alignment: .leading, spacing: 8) {
                 // Ce qui est déjà trouvé d'abord : on peut commencer sans attendre la fin
                 if !lib.partial, lib.home.potential > 0 {
@@ -85,34 +90,9 @@ struct AnalyzeView: View {
         }
     }
 
-    /// Les vraies photos en train d'être regardées
-    private var wall: some View {
-        let seen = lib.watched.isEmpty ? Array(lib.items.prefix(8)) : lib.watched
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
-            ForEach(0..<8, id: \.self) { i in
-                Color.clear.aspectRatio(1, contentMode: .fit)
-                    .overlay {
-                        if seen.indices.contains(i) {
-                            AssetImage(asset: seen[i].asset, target: CGSize(width: 90, height: 90), spinner: false).id(seen[i].id).transition(.opacity)
-                        } else { TriTheme.surface2 }
-                    }
-                    .overlay(alignment: .bottomLeading) {
-                        if seen.indices.contains(i), let word = lib.seen(seen[i]) {
-                            Text(word).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.white)
-                                .padding(.horizontal, 6).padding(.vertical, 3).background(.black.opacity(0.65), in: Capsule()).padding(4)
-                                .transition(.scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity))
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-        }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: seen.map(\.id))
-        .accessibilityHidden(true)
-    }
-
     private var now: String {
         if lib.partial { return "Lecture de ta galerie" }
-        if lib.stages[.photos]?.done == 0 { return "L'IA se prépare" }   // son premier chargement prend quelques secondes
+        if lib.stages[.photos]?.done == 0 { return "Baz se prépare" }   // son premier chargement prend quelques secondes
         func n(_ s: Library.Stage, _ one: String, _ many: String) -> String? { lib.stages[s].map { "\(Fmt.count($0.done)) sur \(Fmt.items($0.total, one, many))" } }
         return n(.photos, "photo", "photos") ?? n(.shots, "capture", "captures") ?? n(.videos, "vidéo", "vidéos")
             ?? (lib.stages[.compare] != nil ? "Comparaison des photos qui se ressemblent" : lib.hashing ? "Vérification des doublons" : "Calcul du bilan")
@@ -122,29 +102,6 @@ struct AnalyzeView: View {
     }
 
     // MARK: Après
-
-    /// L'IA hésite sur tout un genre d'images : une réponse, et elle sait quoi en faire
-    private func ask(_ q: TopicPile) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(q.topic.isScreen ? "Tes captures « \(q.topic.title) », tu les jettes d'habitude ?" : "Tes photos « \(q.topic.title) », tu les jettes d'habitude ?")
-                    .font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
-                Text("\(Fmt.items(q.count)), \(Fmt.size(q.bytes)). Rien n'est supprimé en répondant.").font(.footnote).foregroundStyle(.triText2)
-            }
-            HStack(spacing: 4) {
-                ForEach(q.covers) { c in
-                    Color.clear.aspectRatio(1, contentMode: .fit).overlay { AssetImage(asset: c.asset, target: CGSize(width: 120, height: 120)) }
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-            }
-            .accessibilityHidden(true)
-            HStack(spacing: 10) {
-                TriSecondaryButton(title: "Non, je garde") { reply(q, false) }
-                TriSecondaryButton(title: "Oui, montre-les") { reply(q, true) }
-            }
-        }
-        .id(q.id).transition(.opacity)
-    }
 
     private func reply(_ q: TopicPile, _ bins: Bool) {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -160,8 +117,8 @@ struct AnalyzeView: View {
                 Text("Ta galerie est propre").font(.largeTitle.bold())
                 Text("Rien d'inutile trouvé pour l'instant.").foregroundStyle(.triText2)
             } else {
-                BigSize(bytes: lib.home.potential, size: 128)
-                Text("à récupérer au maximum, si tu suis tout.").font(.headline)
+                CountUp(bytes: lib.home.potential, run: watched)
+                HStack(spacing: 8) { BazMark(size: 26); Text("trouvés par Baz, si tu suis tout.").font(.headline) }
                 Text("Sur \(Fmt.size(lib.home.photoBytes + lib.home.videoBytes)). Rien n'est supprimé sans toi.").font(.footnote).foregroundStyle(.triText2)
             }
         }
@@ -220,7 +177,7 @@ struct AnalyzeView: View {
         let known = lib.home.topics.filter { !$0.topic.isAlike }
         if !known.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                TriSectionHeader(title: "Trie par sujet", subtitle: "Ce que l'IA a reconnu, sur ton iPhone, sans internet.").padding(.bottom, 6)
+                TriSectionHeader(title: "Trie par sujet", subtitle: "Ce que Baz a reconnu, sur ton iPhone, sans internet.").padding(.bottom, 6)
                 ForEach(all ? known : Array(known.prefix(8))) { k in
                     Button { topic = .topic(k.topic) } label: {
                         HStack(spacing: 12) {
@@ -269,8 +226,9 @@ struct WorkStrip: View {
     var body: some View {
         if let p = lib.workProgress, !lib.items.isEmpty {
             Button(action: open) {
-                    HStack {
-                        Text("L'IA regarde ta galerie, \(Int(p * 100)) %").contentTransition(.numericText())
+                    HStack(spacing: 8) {
+                        BazMark(size: 22, busy: true)
+                        Text("Baz regarde ta galerie, \(Int(p * 100)) %").contentTransition(.numericText())
                         Spacer(minLength: 8)
                         if !lib.partial, lib.home.potential > 0 { Text("\(Fmt.size(lib.home.potential)) trouvés").foregroundStyle(TriTheme.text).contentTransition(.numericText()) }
                         Image(systemName: "chevron.right").font(.caption2.weight(.bold))

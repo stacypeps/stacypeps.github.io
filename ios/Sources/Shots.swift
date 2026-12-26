@@ -245,7 +245,7 @@ struct ShotsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Rangées par l'IA").font(.big(52)).lineLimit(1).minimumScaleFactor(0.6)
+                        Text("Rangées par Baz").font(.big(52)).lineLimit(1).minimumScaleFactor(0.6)
                         Text("Le texte est lu sur ton iPhone, puis oublié. Bazarde range, c'est toi qui choisis.").font(.subheadline).foregroundStyle(.triText2)
                         if let p = lib.shotProgress { Text("Lecture des captures, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2) }
                     }

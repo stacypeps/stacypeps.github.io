@@ -39,7 +39,7 @@ struct Splash: View {
     private static func part(_ t: Double, _ a: Double, _ b: Double) -> Double { min(1, max(0, (t - a) / (b - a))) }
 
     /// Le logo du film, repère 1024 : une photo a deux petits coins à gauche et un grand arrondi à droite
-    private static func sheet(_ w: CGFloat, _ h: CGFloat) -> Path {
+    static func sheet(_ w: CGFloat, _ h: CGFloat) -> Path {
         UnevenRoundedRectangle(topLeadingRadius: 30, bottomLeadingRadius: 30, bottomTrailingRadius: h / 2, topTrailingRadius: h / 2, style: .circular).path(in: CGRect(x: 0, y: 0, width: w, height: h))
     }
 

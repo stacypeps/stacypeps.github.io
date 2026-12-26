@@ -706,7 +706,7 @@ final class Library {
         for it in items where !it.isVideo {
             guard let r = analysisCache[it.id] else { continue }
             if r.isBlurry, r.family != .identite { b.insert(it.id) }
-            guard let f = r.family, !it.isScreenshot || f == .identite else { continue }
+            guard let f = r.family, !it.isScreenshot || f == .identite, f == .identite || !Senses.shared.isRefused(it.id, f.plural) else { continue }
             topics[f, default: []].insert(it.id)
             if f.isPaper { u.insert(it.id) }
         }
@@ -752,6 +752,7 @@ final class Library {
         m.copies = Set(better.filter { !s.contains($0.value) && !burstExtras.contains($0.value) && !b.contains($0.value) }.keys)
         m.saved = Set(items.filter { !$0.isScreenshot && !$0.isScreenRecording && !$0.isLive && !compressedIds.contains($0.id) && (savedFrom[$0.id] != nil || Origin.looksSaved($0.filename)) }.map(\.id))
         topics[.autre] = nil
+        recognised = topics.values.reduce(piles.reduce(into: Set<String>()) { if !$1.key.isAlike { $0.formUnion($1.value) } }) { $0.union($1) }.union(guarded).count
         for (f, ids) in topics { piles[.family(f)] = ids }
         m.topics = piles
         m.memes = topics[.image] ?? []; m.notes = (topics[.prix] ?? []).union(topics[.etiquette] ?? []); m.identity = guarded.union(topics[.identite] ?? [])
@@ -1123,7 +1124,7 @@ final class Library {
         let id = it.id
         return open(await Task.detached(priority: .userInitiated) { Senses.shared.alike(id) }.value)
     }
-    func family(_ it: MediaItem) -> Family? { it.isScreenshot ? nil : analysisCache[it.id]?.family }
+    func family(_ it: MediaItem) -> Family? { it.isScreenshot ? nil : analysisCache[it.id]?.family.flatMap { $0 != .identite && Senses.shared.isRefused(it.id, $0.plural) ? nil : $0 } }
     /// Les photos pas encore triées qui montrent la même chose, récentes d'abord
     func kin(_ f: Topic) -> [MediaItem] {
         let ids = marks.topics[f] ?? []
@@ -1342,7 +1343,16 @@ final class Library {
     #else
     nonisolated static let askFrom = 12
     #endif
-    /// `nil` : l'IA redemandera
+    /// Ce que Baz a su nommer dans ta galerie
+    private(set) var recognised = 0
+    /// « Baz s'est trompé » : rend le nombre d'images corrigées
+    func correct(_ ids: [String], _ t: Topic) -> Int {
+        let n = Senses.shared.refuse(ids, t.title)
+        kindred.names = kindred.names.filter { !Senses.shared.isRefused($0.key, Vocabulary.shared.photos[$0.value].name) }
+        applyAnalysisCache()
+        return n
+    }
+    /// `nil` : Baz redemandera
     func answer(_ genre: String, bins: Bool?) {
         var a = habits.answers ?? [:]; a[genre] = bins
         habits.answers = a.isEmpty ? nil : a

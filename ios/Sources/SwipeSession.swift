@@ -299,6 +299,9 @@ struct SwipeSession: View {
                         Button("Revoir plus tard", systemImage: "questionmark") { putOff() }
                     }
                     if let current, !finished, Senses.shared.has(current.id) {
+                        if let t = lib.topic(of: current) {
+                            Button("Ce n'est pas « \(t.title) »", systemImage: "hand.thumbsdown") { let n = lib.correct([current.id], t); note = n > 1 ? "Retenu, avec \(Fmt.items(n - 1, "photo pareille", "photos pareilles"))" : "Retenu, Baz s'est corrigé" }
+                        }
                         Button("Voir celles du même genre", systemImage: "square.stack.3d.up") { Task { let l = await lib.alike(current); if l.isEmpty { note = "Aucune autre du même genre" } else { kin = Pick(title: "Du même genre", items: l) } } }
                     }
                     if !finished { Button("Choisir dans la grille", systemImage: "square.grid.3x3") { showGrid = true } }
@@ -362,13 +365,15 @@ struct SwipeSession: View {
     /// Tout ce qui se lit est sous la photo, jamais dessus
     private func caption(_ it: MediaItem) -> some View {
         let left = min(index, sheetEnd - 1) - sheetStart + 1, size = sheetEnd - sheetStart
-        let why = it.id == found ? "retrouvée, \(Self.age(it.date))" : lib.reason(for: it) ?? lib.seen(it)
+        let baz = it.id == found ? "retrouvée, \(Self.age(it.date))" : lib.reason(for: it) ?? lib.seen(it) ?? (lib.workProgress == nil ? "Rien à signaler" : "Pas encore regardée")
         let hint = !showHint ? nil : index == 0 ? "À gauche : jeter. À droite : garder." : "En haut : favori. En bas : plus tard."
         return HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Fmt.date(it.date)).font(.headline)
-                Text(note ?? hint ?? [it.isVideo ? Fmt.duration(it.duration) : nil, Fmt.size(it.size), why].compactMap { $0 }.joined(separator: " · "))
+                Text(note ?? hint ?? [it.isVideo ? Fmt.duration(it.duration) : nil, Fmt.size(it.size)].compactMap { $0 }.joined(separator: " · "))
                     .font(.subheadline).foregroundStyle(.triText2).lineLimit(1).minimumScaleFactor(0.8)
+                HStack(spacing: 5) { BazMark(size: 18); Text(baz.prefix(1).uppercased() + baz.dropFirst()).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75) }
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Baz : \(baz)")
             }
             Spacer(minLength: 12)
             Text("\(left) sur \(size)").font(.subheadline).monospacedDigit().foregroundStyle(.triText2)
@@ -380,7 +385,7 @@ struct SwipeSession: View {
     private var buttons: some View {
         VStack(spacing: 8) {
             if let o = offer {
-                Button("Voir les \(Fmt.count(o.items.filter(lib.isOpen).count)) autres : \(o.topic.title.prefix(1).lowercased() + o.topic.title.dropFirst())") { kin = Pick(title: o.topic.title, items: lib.kin(o.topic)); withAnimation(.snappy) { offer = nil } }
+                Button("Voir les \(Fmt.count(o.items.filter(lib.isOpen).count)) autres : \(o.topic.title.prefix(1).lowercased() + o.topic.title.dropFirst())") { kin = Pick(title: o.topic.title, items: lib.kin(o.topic), topic: o.topic); withAnimation(.snappy) { offer = nil } }
                     .font(.subheadline.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule)
                     .transition(.opacity)
             } else if deck == nil, !showHint, let c = current, secondsLeft == nil, Compressor.worthIt(c) {

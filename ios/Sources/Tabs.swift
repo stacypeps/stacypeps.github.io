@@ -4,7 +4,7 @@ import Photos
 // MARK: - Trois envies : trier, faire de la place, revoir
 
 enum TriTab: String, CaseIterable, Identifiable {
-    case sort = "Trier", search = "Chercher", space = "Place", memories = "Souvenirs"
+    case sort = "Trier", search = "Baz", space = "Place", memories = "Souvenirs"
     var symbol: String { self == .sort ? "photo.stack" : self == .search ? "magnifyingglass" : self == .space ? "internaldrive" : "calendar" }
     var id: String { rawValue }
 }
@@ -117,17 +117,17 @@ struct SpaceTab: View {
                 Text(h.potential > 0 ? "à examiner" : "de photos et de vidéos").font(.headline)
                 Text("Sur \(Fmt.size(h.photoBytes + h.videoBytes)). Rien n'est supprimé sans toi.")
                     .font(.footnote).foregroundStyle(.triText2)
-                if let p = lib.workProgress { Text("L'IA regarde encore, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2) }
+                if let p = lib.workProgress { Text("Baz regarde encore, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2) }
             }
             VStack(alignment: .leading, spacing: 16) {
                 VStack(spacing: 8) {
-                    TriPrimaryButton(title: lib.workProgress == nil ? "Voir mon bilan" : "Suivre l'analyse", action: analyze)
+                    TriPrimaryButton(title: lib.workProgress == nil ? "Voir mon bilan" : "Voir Baz travailler", action: analyze)
                     Text("Ce qui libère le plus de place, dans l'ordre.").font(.footnote).foregroundStyle(.triText2)
                 }
                 VStack(spacing: 0) {
-                    mode("Nettoyer pour moi", "Bazarde prépare le lot, tu valides", "wand.and.stars", express)
+                    mode("Nettoyer pour moi", "Baz prépare le lot, tu valides", "wand.and.stars", express)
                     Divider().padding(.leading, 44)
-                    mode("Il me faut de la place", "Dis combien, Bazarde prépare le plan", "target", goal)
+                    mode("Il me faut de la place", "Dis combien, Baz prépare le plan", "target", goal)
                     Divider().padding(.leading, 44)
                     mode("Alléger les vidéos", h.compressGain > 0 ? "Environ \(Fmt.size(h.compressGain)) à gagner en les gardant" : "Coupe et compresse", "video", studio)
                 }

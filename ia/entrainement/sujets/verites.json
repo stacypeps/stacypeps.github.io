@@ -1,0 +1,5924 @@
+{
+"data/img/train/normale/0006ad82ef822a7b.jpg": {
+"bon": [],
+"mal": [
+"Train et métro"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/00139581a96ce670.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0016a56a921d03f4.jpg": {
+"bon": [
+"Graffiti"
+],
+"mal": [
+"Enseignes"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/003a8670481579a0.jpg": {
+"bon": [
+"Football et rugby"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0087d56381c26ecb.jpg": {
+"bon": [
+"Vêtements"
+],
+"mal": [
+"Portrait"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/00bc1cad009ca1b0.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/013755b53e1d811a.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0144a32e6775e9d9.jpg": {
+"bon": [
+"Café"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/01ae3b1659f98666.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/01afa394e9591a98.jpg": {
+"bon": [
+"Militaires"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/021054cdb6d8648e.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/02b0818482da525d.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/02d3bb309693cb45.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/037832b592b63ab0.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/038e072e694ed91a.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/03de4ea8e062bad7.jpg": {
+"bon": [
+"Dessert"
+],
+"mal": [
+"Boisson"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/044e0c0ada4e245b.jpg": {
+"bon": [
+"Poisson et aquarium"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/046fceee2942e8c2.jpg": {
+"bon": [
+"Vêtements"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/061aac25b545def9.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/06fa84731f4f9cbd.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/079ef4a9840eddf8.jpg": {
+"bon": [
+"Livre"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/079fad8ee03e4e7a.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/081aa28cb0f99ef9.jpg": {
+"bon": [
+"Vêtements"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/088542384f3f4d6a.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/08b717d68d71fc01.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0a866aa23de6574e.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0a9b1182a03582fd.jpg": {
+"bon": [],
+"mal": [
+"Moto et scooter"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/0b653fd4037feead.jpg": {
+"bon": [
+"Animal sauvage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0bc2d409680900fa.jpg": {
+"bon": [
+"Football et rugby"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0c7454a78ae8f785.jpg": {
+"bon": [
+"Train et métro"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0d5dd4237544f42a.jpg": {
+"bon": [
+"Fête et soirée"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0dbd97337e48e36c.jpg": {
+"bon": [],
+"mal": [
+"Salon"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/0de0c265877c13b2.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/104fc08560abc1fe.jpg": {
+"bon": [
+"Train et métro"
+],
+"mal": [
+"Avion"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/10b15347e12c5146.jpg": {
+"bon": [],
+"mal": [
+"Jouet"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/1102a8ef796f6f31.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [
+"Fruits"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/113c5c73b441604b.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/122545c73bcb3c2c.jpg": {
+"bon": [],
+"mal": [
+"Selfie"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/125d5ba429647465.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/14c29762e7c090f8.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/14d87b8456986fca.jpg": {
+"bon": [
+"Neige"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/14d9df3c32baa85a.jpg": {
+"bon": [],
+"mal": [
+"Lac et rivière"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/15b11394408ad5e4.jpg": {
+"bon": [
+"Bateau"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/15f6882891ee3c9d.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1604eb7cb39ca097.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/166feab18ae3cca0.jpg": {
+"bon": [
+"Classe et école"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1690a64b052cb745.jpg": {
+"bon": [
+"Animaux de la ferme"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/16ac8824ce049e8c.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/17f069e386181c30.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/17fd284259b06d61.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/180fb91d28f5d3c0.jpg": {
+"bon": [
+"Intérieur de voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/188dc4c7f47eea8e.jpg": {
+"bon": [
+"Ordinateur"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/18d0c72abd3f3330.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [
+"Fruits"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/193a70692c6c3231.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/19f0605b667e8f34.jpg": {
+"bon": [
+"Salle de bain"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1aa7caf65f344c74.jpg": {
+"bon": [
+"Bateau"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1ab2237b0a342aac.jpg": {
+"bon": [
+"Produits et emballages"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1ae7cbc9de95e0d6.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1af76d64b2b4db2c.jpg": {
+"bon": [
+"Animal sauvage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1b5e64b4914e6874.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1c94aad255c78cb1.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1df971f4174b3a3b.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1e58783fe53d8ce7.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1e6c79419f2464a9.jpg": {
+"bon": [
+"Bateau"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1f0e7a551dab9e2a.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2089eb826e09d633.jpg": {
+"bon": [
+"Bateau"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/21442786826b233f.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/21a674343bb7e9c5.jpg": {
+"bon": [
+"Maquillage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/223061f73f010f06.jpg": {
+"bon": [],
+"mal": [
+"Fruits"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/22c8ee4415def8a9.jpg": {
+"bon": [
+"Animal sauvage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/230a0d1914172390.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2477bf1bacabf9a5.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/25255358a9ab54d0.jpg": {
+"bon": [
+"Chaussures"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/258d176ac210f5fa.jpg": {
+"bon": [],
+"mal": [
+"Lac et rivière"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/26027e577f0e3b94.jpg": {
+"bon": [
+"Salon"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/262b5e836c914c44.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/264e7ca01b643d62.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/265677d8d8d90ad6.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/277f5876e4138caa.jpg": {
+"bon": [
+"Bateau"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/29fa7c5f3321a68a.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2a946bec24b75adc.jpg": {
+"bon": [
+"Burger"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2abf833df735caf4.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2ae59d87a2670397.jpg": {
+"bon": [],
+"mal": [
+"Avion"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/2b0b40aa7685a014.jpg": {
+"bon": [
+"Lac et rivière"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2be2d8bede14a74a.jpg": {
+"bon": [],
+"mal": [
+"Animaux de la ferme"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/2d0e98acd38c6910.jpg": {
+"bon": [
+"Chien"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2d18c62c34d2e892.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2d232d3220a4c82b.jpg": {
+"bon": [
+"Nuit en ville"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2d6a8534d827a8d9.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2dc40f0f5d5fec0e.jpg": {
+"bon": [
+"Animal sauvage"
+],
+"mal": [
+"Animaux de la ferme"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/2ddbca4bc9eef446.jpg": {
+"bon": [
+"Avion"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2effaa56adfa76bf.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2f35c37e9176aad1.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [
+"Pâtes"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/300c12a3eac02c78.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/301793100b673786.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/30abde647032501e.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/31a576e409a13810.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/32812715bc409f70.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/334c4677c15fad30.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/3402eccee0643038.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/3434fec6d0ac1487.jpg": {
+"bon": [
+"Camion et engins"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/3675dea267e8d6ab.jpg": {
+"bon": [],
+"mal": [
+"Football et rugby"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/37b371b3c8a31892.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/37eba81be6539304.jpg": {
+"bon": [
+"Téléphone"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/398ba88fd7737b26.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/39a45b0511a29012.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [
+"Portrait"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/3bc4bfd4a24bc145.jpg": {
+"bon": [],
+"mal": [
+"Bouteilles et canettes"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/3d06e977d6d09eee.jpg": {
+"bon": [
+"Montagne"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/3d75b509ca811f03.jpg": {
+"bon": [
+"Football et rugby"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/3e4b9b911f270e0c.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/3eddb1461aea33e8.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/3f97d520e2474d25.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/41c1ef939e704e43.jpg": {
+"bon": [
+"Animal sauvage"
+],
+"mal": [
+"Poisson et aquarium"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/41ca81222c6b6e8a.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4224ff9248b4ca0b.jpg": {
+"bon": [],
+"mal": [
+"Intérieur de voiture"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/424e6f898ae9cf5f.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [
+"Mariage"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/42a10b5d9306522f.jpg": {
+"bon": [
+"Mer"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/42b33a63d2ff4057.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/42f4be38d4023258.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/432a2d0a4b4d5489.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/43762267612f73ed.jpg": {
+"bon": [
+"Insecte"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/44014ec541a88e39.jpg": {
+"bon": [
+"Chien"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/44084af87a81fe22.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/44a8cc79d3d4c695.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/44c6426780ac0de0.jpg": {
+"bon": [
+"Musique et instruments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4503fa6b96e175e5.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/462c1f418cc20d30.jpg": {
+"bon": [],
+"mal": [
+"Reptile et grenouille"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/465e2e0e681f9ddc.jpg": {
+"bon": [],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/46d0f5dc7369c498.jpg": {
+"bon": [],
+"mal": [
+"Selfie"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/479801383ab43e36.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/47dd329d94203123.jpg": {
+"bon": [
+"Monument"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/485fe93bc936282e.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/48687814afda230f.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/48cc38761c53a1cf.jpg": {
+"bon": [],
+"mal": [
+"Cosmétiques et soins"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/4a82b22e866c6a94.jpg": {
+"bon": [
+"Fête et soirée"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4a9da184cda3dd73.jpg": {
+"bon": [
+"Boisson"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4b60f3220a86e836.jpg": {
+"bon": [
+"Chien"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4c4385594c2c391f.jpg": {
+"bon": [
+"Concert"
+],
+"mal": [
+"Musique et instruments"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/4ca35431e683c633.jpg": {
+"bon": [
+"Poisson et aquarium"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4ca679bcbde50144.jpg": {
+"bon": [
+"Bouteilles et canettes"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4ca7f3fd55e7f42e.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4cf32a670e6a5d9b.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [
+"Fruits"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/4d2d00fbf1dab61e.jpg": {
+"bon": [
+"Plage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4d6303c7cbfd2aea.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4daaabd6fcaaf27f.jpg": {
+"bon": [
+"Insecte"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4efb149b7d6d22ee.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4fa4331c63859c1f.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/516eb28c632b9d5f.jpg": {
+"bon": [
+"Boisson"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/5387e4e1f2792f4c.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/54732ac0772446f0.jpg": {
+"bon": [
+"Oiseau"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/5596d3ce03ffe74e.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Selfie"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/565af3ba2b00ea5d.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/5683dee0318757c1.jpg": {
+"bon": [
+"Moto et scooter"
+],
+"mal": [
+"Intérieur de voiture"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/56b167037cf8fdaf.jpg": {
+"bon": [
+"Restaurant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/58e7994c012fedd5.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/5a5626c75acbeafc.jpg": {
+"bon": [
+"Ongles et mains"
+],
+"mal": [
+"Selfie miroir"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/5c098439ea23dbbd.jpg": {
+"bon": [
+"Affiche"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/5c0b493154fe838d.jpg": {
+"bon": [
+"Animal sauvage"
+],
+"mal": [
+"Neige"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/5c1d533e4b8358b5.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/5d8bb62832345a48.jpg": {
+"bon": [],
+"mal": [
+"Danse"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/5d9a7b28b88a3113.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/5e0aac0388704622.jpg": {
+"bon": [
+"Fête et soirée"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/60d51757fa8ec4c3.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/60e32fe12489b54d.jpg": {
+"bon": [
+"Danse"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/61b2075433351a43.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/6201c70607ce3977.jpg": {
+"bon": [],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/64158ffa296f06aa.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/6421d0b5a2192cb1.jpg": {
+"bon": [
+"Dessert"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/645782394672f6c1.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/649a163fffc86485.jpg": {
+"bon": [
+"Animal sauvage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/656e08da323e3b5e.jpg": {
+"bon": [
+"Moto et scooter"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/69258a3bde2d21fc.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/693f01e738102bc2.jpg": {
+"bon": [
+"Montagne"
+],
+"mal": [
+"Lac et rivière"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/69612cb845398f25.jpg": {
+"bon": [
+"Musique et instruments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/698821c900bdf159.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/6a461cea0a2f5c20.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/6a8c2d94f7f7a24b.jpg": {
+"bon": [],
+"mal": [
+"Danse"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/6baa1195df25c235.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/6c7083b221eb2ccb.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/6ddf4abaaca2a229.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/6f858f93f8e54207.jpg": {
+"bon": [
+"Tableau d'art"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/6f93829b18646ac4.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/6fe7aac24bdca272.jpg": {
+"bon": [
+"Noël"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/7157a303207b99dc.jpg": {
+"bon": [
+"Lac et rivière"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/7185d9c867f68645.jpg": {
+"bon": [
+"Chat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/71ead339df70a700.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/73998aa47a51523a.jpg": {
+"bon": [],
+"mal": [
+"Rue"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/741f5bae0221af66.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/75284c79236710d9.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/760f7c6bb5e8ad8b.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/7692c0d3454b2f2c.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/7710e7247662eb55.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/78fa42efbf700fe7.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/79011a24a5cbc2c1.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/7907e799528df94e.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/7b896419e5a9fcfb.jpg": {
+"bon": [],
+"mal": [
+"Camion et engins"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/7ebbe0ad07aa06c2.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [
+"Reptile et grenouille"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/7fcaacd14c6664e6.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/7fde72642a676251.jpg": {
+"bon": [],
+"mal": [
+"Enfant"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/801559be7d853ad0.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/81d0d68b699139fd.jpg": {
+"bon": [
+"Ongles et mains"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/824cb1690af670c9.jpg": {
+"bon": [
+"Ciel et nuages"
+],
+"mal": [
+"Avion"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/82e22ca820b934e9.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/83493f7032317f71.jpg": {
+"bon": [
+"Plage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/834f6beea8c0cebf.jpg": {
+"bon": [
+"Bijoux et montre"
+],
+"mal": [
+"Téléphone"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/83572ff42acc5198.jpg": {
+"bon": [],
+"mal": [
+"Produits et emballages"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/83767c5162a3f977.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8596098edca68843.jpg": {
+"bon": [
+"Vêtements"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/85a027c8b174d13a.jpg": {
+"bon": [
+"Cuisine"
+],
+"mal": [
+"Électroménager"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/862eeadcaa6f9a87.jpg": {
+"bon": [
+"Sac"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8678480d66ff9724.jpg": {
+"bon": [
+"Football et rugby"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/86c807c1a0802bf4.jpg": {
+"bon": [
+"Enseignes"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/86d8bbc83b6442cf.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/88c5b599f436b774.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8af5c0d1780b8a72.jpg": {
+"bon": [
+"Insecte"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8afa8ca4d9c5adb2.jpg": {
+"bon": [
+"Ordinateur"
+],
+"mal": [
+"Jouet"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/8b45d729e6bebb8b.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [
+"Oiseau"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/8b5bca87106a1617.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8b665ab89d269473.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8b8ae3bebb2a9101.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8b9eedd69e008ba4.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8c30829dba196e02.jpg": {
+"bon": [
+"Lac et rivière"
+],
+"mal": [
+"Neige"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/8cd2d4ac1169523c.jpg": {
+"bon": [
+"Lac et rivière"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8e554d142a5dfa08.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/91b715419ad5d80b.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/929f2e5275eb8607.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/92ac64cc20ee8200.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/92b25195fd579ddc.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/9304238d36132b27.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9380b6c831360b8c.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Conférence"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/93b8031d8459d23c.jpg": {
+"bon": [],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/93b95aacd24238ee.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/94a763c2de672aef.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/94d91b86c7444170.jpg": {
+"bon": [
+"Téléphone"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/951a52cb4b593e11.jpg": {
+"bon": [
+"Forêt"
+],
+"mal": [
+"Course à pied"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/95b60a157d9313c1.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/95ec8604d433732c.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9746a5ee712f0602.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9782c45380045b4f.jpg": {
+"bon": [
+"Nuit en ville"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/97a4b85e3568cedf.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [
+"Enseignes"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/97ac826b253b9967.jpg": {
+"bon": [
+"Militaires"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/98f05d7cb3eee8c8.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/9943a287936f5f24.jpg": {
+"bon": [],
+"mal": [
+"Football et rugby"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/99b8ecfb4347135a.jpg": {
+"bon": [
+"Mariage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/99d02dee9d080a48.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [
+"Parc et jardin"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/99e9c24fa35fc63f.jpg": {
+"bon": [
+"Travaux"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/99fd12472066847b.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9a85841884875acd.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9c09c6da647eed7f.jpg": {
+"bon": [],
+"mal": [
+"Bâtiments"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/9c0b1c3eb454bbac.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9c11c746f647b8e9.jpg": {
+"bon": [
+"Course à pied"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9cebf9780e7eb1f0.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9d1871df0898429b.jpg": {
+"bon": [],
+"mal": [
+"Basket et volley"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/9d6768716931306e.jpg": {
+"bon": [
+"Boisson"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9d88a9c31babe7cd.jpg": {
+"bon": [
+"Salle de bain"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a22bc56596bb2670.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a279ea9fb8c42f74.jpg": {
+"bon": [
+"Monument"
+],
+"mal": [
+"Neige"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/a3126a25138b8d8f.jpg": {
+"bon": [
+"Meubles"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/a375f4fa87f6546a.jpg": {
+"bon": [
+"Vêtements"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a6af3c45f5b5a0e6.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a75640997d807109.jpg": {
+"bon": [
+"Classe et école"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a8176110409f9bc5.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a83cbc558a885d3c.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a96297810366db3d.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a9c42bca519cfd0c.jpg": {
+"bon": [],
+"mal": [
+"Football et rugby"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/aa2ed8885b47d15e.jpg": {
+"bon": [],
+"mal": [
+"Oiseau"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/aadd20b0a9b75deb.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ab669acf2a0469a8.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Militaires"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/ac0cbd3c0791fa70.jpg": {
+"bon": [],
+"mal": [
+"Danse"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/aca5d1a092e64be3.jpg": {
+"bon": [
+"Pont"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ad2bcf1e72c5f551.jpg": {
+"bon": [],
+"mal": [
+"Livre"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/ae6b364ba57cfd1c.jpg": {
+"bon": [
+"Livre"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/af4b400d64b6aa2c.jpg": {
+"bon": [
+"Bébé"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b01a44c64e252a17.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b22467455ff1b149.jpg": {
+"bon": [
+"Ongles et mains"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b23cf4183e1a13e7.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b240fe04c935de90.jpg": {
+"bon": [
+"Ciel et nuages"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b2b4d962bd3a36f0.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b2c31d5bba56c43b.jpg": {
+"bon": [
+"Monument"
+],
+"mal": [
+"Église, mosquée, temple"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/b305d9aaac005994.jpg": {
+"bon": [
+"Bijoux et montre"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b321ba513002dd55.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [
+"Animaux de la ferme"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/b3302bcc94536650.jpg": {
+"bon": [
+"Militaires"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/b35912c18cc0f7e6.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b41fdfb232fc9243.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b476fb666dfbd679.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b7badefc20974b2f.jpg": {
+"bon": [
+"Animal sauvage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b7cd4d229d6206f3.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b81248f84e8e4a56.jpg": {
+"bon": [
+"Montagne"
+],
+"mal": [
+"Neige"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/b8516048fecd87a0.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ba9dc6eec427c107.jpg": {
+"bon": [],
+"mal": [
+"Meubles"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/bb2c217bef71c89e.jpg": {
+"bon": [
+"Affiche"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/bc4cc28893740381.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/bc87ea1fa745d00a.jpg": {
+"bon": [
+"Bus"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/bcb2aea1c821599c.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/bcbd137d293c541e.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/bd019049d64cd828.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/bdba81da94badc47.jpg": {
+"bon": [
+"Militaires"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/be6358541e29f1b8.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Salle de sport"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/bf754d4895dbee40.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c086f8f9d1b886c3.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c0f301d065027564.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c3dcded746680af0.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c3fc09b0d6297b1b.jpg": {
+"bon": [
+"Forêt"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c56efb270ca18c3e.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c6773886290e3c35.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c6be7f31d1f94d6c.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c6d05fcb6858d7db.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c89d70907210797b.jpg": {
+"bon": [
+"Bateau"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c8d746d64f51e48a.jpg": {
+"bon": [
+"Camion et engins"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/cd4637999b03e98b.jpg": {
+"bon": [
+"Camion et engins"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/cdf626f16eb79403.jpg": {
+"bon": [
+"Musique et instruments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ced25dafd147cadc.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/cfbea946f12ea765.jpg": {
+"bon": [],
+"mal": [
+"Bateau"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/d05f8224ba5550f4.jpg": {
+"bon": [
+"Tatouage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d088bea53fa7db39.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d08b83bcfa15be88.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d1ec18dd84087805.jpg": {
+"bon": [
+"Mer"
+],
+"mal": [
+"Plage"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/d2093a096edc7461.jpg": {
+"bon": [],
+"mal": [
+"Avion"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/d2a97f416af47b1f.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d2bd11bed964f3e4.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d38da327e3982ffe.jpg": {
+"bon": [
+"Montagne"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d3bebd59cc22b094.jpg": {
+"bon": [
+"Oiseau"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d61d8cd6d738b71d.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d6ca646e4a810395.jpg": {
+"bon": [
+"Lac et rivière"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d745d6352e2e15f8.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d7e99b249a7db149.jpg": {
+"bon": [],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/d8ccf0c0c66825a2.jpg": {
+"bon": [
+"Combat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d92399dd1f5f321d.jpg": {
+"bon": [
+"Moto et scooter"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d9247635dbbc6004.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d937128d0940be61.jpg": {
+"bon": [],
+"mal": [
+"Valise et bagages"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/db509e9bd259258d.jpg": {
+"bon": [
+"Forêt"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/dc76829ccb6d5ff0.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/de2c1250a20bee98.jpg": {
+"bon": [
+"Pont"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/de526fe5c2a53226.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/dec62700fbd73893.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/dfde5b578d33b2c3.jpg": {
+"bon": [],
+"mal": [
+"Football et rugby"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/e06a7d8eb751e1ed.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Enfant"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/e19727954521a410.jpg": {
+"bon": [
+"Forêt"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e33091b735a5c218.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e37ff1403066852e.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e3a145d63fe1ad94.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e40e381d60d067b4.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e46a2ca11697f223.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e559cd88e86b05e3.jpg": {
+"bon": [
+"Animaux de la ferme"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e5658bf8660fd8c6.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [
+"Conférence"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/e59f2bc9f4a10625.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e5de361bc21e071d.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Jouet"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/e7546ff8c77023e2.jpg": {
+"bon": [
+"Vélo"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e7cc714ec1a8a132.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e7e24c8d2966782a.jpg": {
+"bon": [
+"Livre"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e81218218a90a097.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e890ddca46fcd8f1.jpg": {
+"bon": [],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/e93c46b22763f37e.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e9c58613c2752696.jpg": {
+"bon": [],
+"mal": [
+"Plage"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/ea6b1e1e0554047e.jpg": {
+"bon": [
+"Musique et instruments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ec270f595396dbd9.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/ec8266019a2d956a.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ee3b02c65d4e525b.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ee6edf07607caa5b.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Football et rugby"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/eebc8e2eabbe6bce.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/eec0440c3b4dae51.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/eec98fb73be654c6.jpg": {
+"bon": [
+"Fruits"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/efde7f7444021958.jpg": {
+"bon": [
+"Magasin"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/f0a28af397b68f87.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Selfie"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/f0a9632d4caa2d73.jpg": {
+"bon": [
+"Ciel et nuages"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f0d699cf1a5b869d.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f12bf2eb72dc4c7e.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f2914343cece2f24.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f3bab2eb4a4efb40.jpg": {
+"bon": [],
+"mal": [
+"Animaux de la ferme"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/f3ea67d1e5e89588.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f3feab2f3ae509e3.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f787266bd6a26466.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f8948d82491716d5.jpg": {
+"bon": [
+"Vélo"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f974f05f3a4b07de.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f9956082fbd2c93e.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/fa8496536a6155f7.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/fb4adc5e0a54a6b7.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/fe7ea1bef8260dbf.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/fea3ccef500fa1be.jpg": {
+"bon": [
+"Forêt"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/feddc48133fa60db.jpg": {
+"bon": [
+"Oiseau"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ff2f6645123d5fd4.jpg": {
+"bon": [
+"Maquillage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ff7281975c3b53c3.jpg": {
+"bon": [
+"Forêt"
+],
+"mal": [
+"Fruits"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/ffbc7d1376c991e5.jpg": {
+"bon": [
+"Chaussures"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/78ffd2a4640e5226.jpg": {
+"bon": [
+"Salon"
+],
+"mal": [
+"Conférence"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/8aa6e5d2ab9a0703.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b313a10265110477.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [
+"Plante"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/40c49256b8b7f9e9.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ced66da6a70a1676.jpg": {
+"bon": [
+"Poisson et aquarium"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4602ae0b0affa463.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Conférence"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/71ebbc98e96cb309.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2355bb3755ae661e.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9c139ad2f83d9d40.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d851cabeb3038787.jpg": {
+"bon": [
+"Place de parking"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/6cf016bcf334fafd.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/91bd4acc8feaf8be.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [
+"Animal sauvage"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/301035db34ad4087.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/a4a6208982cf1606.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a1e90ae8c333b6cc.jpg": {
+"bon": [],
+"mal": [
+"Football et rugby"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/1ce6f41f5620a99f.jpg": {
+"bon": [],
+"mal": [
+"Moto et scooter"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/a123a52a7e8e633f.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a4f70db80f632820.jpg": {
+"bon": [
+"Coucher de soleil"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/878aa8b77b22ccb6.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/cfc34959ac004c9d.jpg": {
+"bon": [
+"Produits et emballages"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0404fd2a5a2bc1ea.jpg": {
+"bon": [
+"Concert"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/2466c0d111b35a8b.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9d04a7113607a133.jpg": {
+"bon": [
+"Tableau d'art"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/be87f4ff9d5300bb.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9ee0f95bf3f7e997.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/131569e4ce3eff64.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/521db4e32a0dbf25.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/96ad54f882a0c3b9.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [
+"Danse"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/3b5cd53528a1a5ae.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8b5beb84c69a5251.jpg": {
+"bon": [],
+"mal": [
+"Enfant"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/2affbb390160e0d7.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a5a86efcbd0b937c.jpg": {
+"bon": [],
+"mal": [
+"Enseignes"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/e7d620e55ff1abbe.jpg": {
+"bon": [
+"Monument"
+],
+"mal": [
+"Parc et jardin"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/be2da4976d9d7095.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Danse"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/4e2e7086f9a0b8da.jpg": {
+"bon": [
+"Affiche"
+],
+"mal": [
+"Livre"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/fb64cdea2c69819a.jpg": {
+"bon": [],
+"mal": [
+"Chien"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/25001e6a4f63fdda.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/54bf6d78d24fdf45.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [
+"Voiture"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/6c1496ab070d371d.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/34ee50292d1be80e.jpg": {
+"bon": [
+"Salon"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/11df93e0eb72ff98.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/5088713807869141.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9cb6f7b113655618.jpg": {
+"bon": [],
+"mal": [
+"Classe et école"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/bcbdd31d64745a0e.jpg": {
+"bon": [],
+"mal": [
+"Militaires"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/716ab38de1366ab4.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/dfa9a30b81ba2bb9.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/61e16c7eff422762.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [
+"Ciel et nuages"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/194cf805c4c5704d.jpg": {
+"bon": [
+"Militaires"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/00ec39e389d104e5.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/eab275cd680f54c4.jpg": {
+"bon": [],
+"mal": [
+"Combat"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/1cc01920d4bf1db6.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e587e3e2639c052b.jpg": {
+"bon": [],
+"mal": [
+"Fruits"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/dc45d367a3c0aed3.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e29cc794a14e920f.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/7e2b97813a05be54.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Meubles"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/cbabeb564a42807c.jpg": {
+"bon": [],
+"mal": [
+"Noël"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/1fe11936e21dfff2.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/267777ea8706a8c0.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Danse"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/f9d5a8a1083c78ca.jpg": {
+"bon": [
+"Meubles"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/56ef9d1c596cf399.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/016c26e728ec5181.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2fdddfa9c5c71088.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/033bc472302242d9.jpg": {
+"bon": [
+"Montagne"
+],
+"mal": [
+"Bâtiments"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/c2db7d9da71bb6ad.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2b47590bfb90be4c.jpg": {
+"bon": [
+"Danse"
+],
+"mal": [
+"Mariage"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/f75b973be2be3ea9.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/dbc54dddf342ef46.jpg": {
+"bon": [
+"Train et métro"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/c4a51b566566c159.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/af3516ec92cef247.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e6a8c00585b6a9a8.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/761d1a5809464782.jpg": {
+"bon": [
+"Camion et engins"
+],
+"mal": [
+"Moto et scooter"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/8082fe7e22ad1eed.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/dc9a70425c25c7c2.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/85fe2f358c785618.jpg": {
+"bon": [
+"Danse"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b37da077ad27d4be.jpg": {
+"bon": [
+"Viande et grillade"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/414e5a6a6fc66c7e.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/6555f6064c029e6b.jpg": {
+"bon": [
+"Chat"
+],
+"mal": [
+"Animal sauvage"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/72abf3d65a8bb282.jpg": {
+"bon": [],
+"mal": [
+"Église, mosquée, temple"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/3069b24196649243.jpg": {
+"bon": [],
+"mal": [
+"Portrait"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/6ea624b8bc27de3b.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e4df63279e7deea1.jpg": {
+"bon": [
+"Produits et emballages"
+],
+"mal": [
+"Voiture"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/96ecdce866cd1018.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [
+"Fleurs"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/0eb3009735312af1.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a78958cfb3c4c7dc.jpg": {
+"bon": [],
+"mal": [
+"Portrait"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/bb184896327343c8.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1ab9a6b52cdae4e8.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0fb82849a36aed82.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/9d2abdd1f392e6e5.jpg": {
+"bon": [],
+"mal": [
+"Bâtiments"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/b4e743dbf1568697.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/698379fd6c95eb73.jpg": {
+"bon": [
+"Lac et rivière"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b1849462d9c89a09.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/33aee894452648ec.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Jouet"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/7eb8d62e3b14fee3.jpg": {
+"bon": [],
+"mal": [
+"Aéroport"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/773090d524705546.jpg": {
+"bon": [
+"Montagne"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/42019fbb61b072fa.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [
+"Groupe d'amis"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/80961f0392e13d65.jpg": {
+"bon": [
+"Graffiti"
+],
+"mal": [
+"Bateau"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/d813143c5dce21ba.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/497f507c623d2c66.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2668776699b13221.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/579c4adfe4c5ded2.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/be259a5fbc5fc7e8.jpg": {
+"bon": [],
+"mal": [
+"Camion et engins"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/5498f4d41514fc98.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/095e7f5c6fab5fd3.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/7c3db070ca545135.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d77ab8d1e93d4f45.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Bouteilles et canettes"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/a5aac1f82fa46ec8.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d463794ba3f17794.jpg": {
+"bon": [
+"Salon"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2b3d885df19f9bbe.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8331deac7d8a6d04.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/7f9f70067e672186.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/75b7f26ea2730db4.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f2f89165c6f01077.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Enfant"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/9e308401b6a608cc.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [
+"Salle de bain"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/e7311b32889a3ead.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/52557894983c15d4.jpg": {
+"bon": [],
+"mal": [
+"Travaux"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/55918595d116c484.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/10698f6afeaa5ecc.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Groupe d'amis"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/2596d9184c3feeb8.jpg": {
+"bon": [
+"Ordinateur"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/992662519c73b04d.jpg": {
+"bon": [
+"Oiseau"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/87d5412273de5fd0.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/7ee31e32ecbfaf93.jpg": {
+"bon": [
+"Insecte"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f549dc54b19e95a7.jpg": {
+"bon": [
+"Militaires"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/86e5e47fee12cc9a.jpg": {
+"bon": [],
+"mal": [
+"Parc et jardin"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/e00ba151250ca12c.jpg": {
+"bon": [
+"Dessert"
+],
+"mal": [
+"Plat"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/0eee0c084911664d.jpg": {
+"bon": [
+"Outils et réparation"
+],
+"mal": [
+"Meubles"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/d5f4d0fb8db25310.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/51dbd01d872a5bfa.jpg": {
+"bon": [
+"Plage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/cd29562c9beb1edb.jpg": {
+"bon": [
+"Lac et rivière"
+],
+"mal": [
+"Bâtiments"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/94a26f0d37e5ae7d.jpg": {
+"bon": [
+"Noël"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d49eb0d1b49081fe.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c420eb5328c1d47f.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a1a34824dff8836a.jpg": {
+"bon": [
+"Montagne"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/90dc7937fc926c2c.jpg": {
+"bon": [
+"Ciel et nuages"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0a1dbc7de6cc3fdd.jpg": {
+"bon": [
+"Lac et rivière"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f0a2b171f6436d08.jpg": {
+"bon": [],
+"mal": [
+"Classe et école"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/a3930273798f075e.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ce52fdd5b9b5b668.jpg": {
+"bon": [
+"Vue d'avion"
+],
+"mal": [
+"Avion"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/63461a1b640d3895.jpg": {
+"bon": [
+"Restaurant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/3bc191951e60873c.jpg": {
+"bon": [
+"Tableau d'art"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/07d72f123a0f9411.jpg": {
+"bon": [
+"Selfie miroir"
+],
+"mal": [
+"Portrait"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/0389129d21618bb8.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/e100917137f2637e.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/08cc414fae3558d6.jpg": {
+"bon": [
+"Monument"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/d8415738482d8c3b.jpg": {
+"bon": [
+"Avion"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/66aaf00f0001b7a9.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [
+"Bateau"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/89341b4a2feb3661.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/4563fce9d74fd55c.jpg": {
+"bon": [
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/14e74ac1d747cefa.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/276e09ccd6a71e13.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8d56c8734099b3ae.jpg": {
+"bon": [
+"Dessert"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a59366546ef9a572.jpg": {
+"bon": [
+"Lac et rivière"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/2aba4835122909c4.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [
+"Église, mosquée, temple"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/f4d9e6bba57b081e.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/98ecd02983f89502.jpg": {
+"bon": [
+"Livre"
+],
+"mal": [
+"Musique et instruments"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/6a8e0e0d207110d1.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/308999562934aaaa.jpg": {
+"bon": [
+"Fruits"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a8b81e84929fac6a.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [
+"Église, mosquée, temple"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/0d12d4dd11ff24c2.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/096d18385c65e70d.jpg": {
+"bon": [],
+"mal": [
+"Chaussures"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/4d83b38c25e3ad9e.jpg": {
+"bon": [
+"Danse"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/302fe5da7329a82f.jpg": {
+"bon": [
+"Forêt"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f77b4ca6e5dc028a.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f8404eaff6a06477.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [
+"Dessert"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/bbf584977fd59f45.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [
+"Lac et rivière"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/3786fe4c43148444.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/025e9c9069d42c5d.jpg": {
+"bon": [
+"Camion et engins"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/82615729abbe6c36.jpg": {
+"bon": [
+"Affiche"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/873c02e9cd120ff4.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/603038a984d27821.jpg": {
+"bon": [
+"Câbles et électronique"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/17ebfe4317f56869.jpg": {
+"bon": [
+"Magasin"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/a802290229b8ce54.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/14e3a2c956b5dc4f.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/01336b5e85268028.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/430fda49e5c93ca4.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/306178811fed6b54.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [
+"Cheval"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/963ec50903210aad.jpg": {
+"bon": [
+"Électroménager"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/bbbca617416c6d00.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/684a0b4a1d33ea4f.jpg": {
+"bon": [
+"Reptile et grenouille"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/ffce3fdccf798707.jpg": {
+"bon": [],
+"mal": [
+"Foule"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/c4ad453ef1485fe7.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/4ccd63d33864d351.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/d2f6e6a1b2bca2a0.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/69cc9b1b49e4c6c3.jpg": {
+"bon": [],
+"mal": [
+"Foule"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/7dcd6fbd03a6f159.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/3b34885eb9037245.jpg": {
+"bon": [
+"Dessin et peinture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/c0b0133682bf5fb2.jpg": {
+"bon": [],
+"mal": [
+"Plage"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/794cf9966fd9f9a3.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/8d7d98ee9e08e741.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/b681c8c1d67fe105.jpg": {
+"bon": [],
+"mal": [
+"Fruits"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/bc86943aa8f5dc20.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/7a065c6b8405427b.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/479c894da7cb8439.jpg": {
+"bon": [
+"Neige"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/6674f5d65472d606.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/2783715049498b68.jpg": {
+"bon": [
+"Église, mosquée, temple"
+],
+"mal": [
+"Jouet"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/3ec0a9653a5ced34.jpg": {
+"bon": [
+"Bijoux et montre"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/9158122036a2a8bb.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/658d38ba58712610.jpg": {
+"bon": [
+"Monument",
+"Statue"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/217512510866cdda.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/f61c0f4c71be0d9e.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [
+"Burger"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/14dd431fdce0d11a.jpg": {
+"bon": [
+"Médicament"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/84328981fe1739fb.jpg": {
+"bon": [],
+"mal": [
+"Fleurs"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/585851699a9e4d51.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/dafa6b9c84a4ec68.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/d21534a1cca6ec2d.jpg": {
+"bon": [
+"Oiseau"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/fe27ce461d0c2f2c.jpg": {
+"bon": [
+"Vêtements"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/509f8b65f57b64f4.jpg": {
+"bon": [
+"Oiseau"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/a192aacb9785dd13.jpg": {
+"bon": [],
+"mal": [
+"Bijoux et montre"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/4de80a7b0792d7bc.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/7e42b3edfffa61f9.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/93775352973e80d4.jpg": {
+"bon": [
+"Bateau"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/862179706c51ef8d.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/848a1b1d22c72c43.jpg": {
+"bon": [
+"Avion"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/0dc72dd7085a7eab.jpg": {
+"bon": [
+"Mariage"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/623f67acc4a9e5c6.jpg": {
+"bon": [],
+"mal": [
+"Monument"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/9a18f1f319f9d79a.jpg": {
+"bon": [
+"Chien"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/30df72cc38492a3e.jpg": {
+"bon": [
+"Chien"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/9f66947fe3705a67.jpg": {
+"bon": [
+"Chien"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/148102552ec87de9.jpg": {
+"bon": [
+"Basket et volley"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/6502e8470642c3b6.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/51d49accf9bdd7c9.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/2ce52610d5e6935f.jpg": {
+"bon": [
+"Fruits"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/2da00ef39b8823ee.jpg": {
+"bon": [
+"Oiseau"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/18958cb6f8523c8c.jpg": {
+"bon": [
+"Monument",
+"Statue"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/d9cc7aa68fc07c3f.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/ab097bcf997e4a44.jpg": {
+"bon": [
+"Dessert"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/99591e3c7bed456e.jpg": {
+"bon": [],
+"mal": [
+"Piscine"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/27f6112d6d25196d.jpg": {
+"bon": [
+"Animaux de la ferme"
+],
+"mal": [
+"Cheval"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/a874dddaab55c5f1.jpg": {
+"bon": [
+"Chaussures"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/a0604f18c1f05f22.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/5d6f6b9c77f2de36.jpg": {
+"bon": [
+"Militaires"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/2dce645baa52bfe8.jpg": {
+"bon": [
+"Cosmétiques et soins"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/a5b39d8d08c3c3f9.jpg": {
+"bon": [
+"Insecte"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/7b123574adcb5318.jpg": {
+"bon": [],
+"mal": [
+"Bijoux et montre"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/e4001ec52daa1e10.jpg": {
+"bon": [
+"Chien"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/fff23a84a63a1acd.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/4a2ac6e0c85727c7.jpg": {
+"bon": [
+"Animaux de la ferme"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/208b5dac144c51b6.jpg": {
+"bon": [
+"Feu d'artifice"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/a9039b19147c8cb3.jpg": {
+"bon": [
+"Moto et scooter"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/8ffc6b58f397dc4d.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/8d8b3404db99c145.jpg": {
+"bon": [],
+"mal": [
+"Fruits"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/199b6648baec3b79.jpg": {
+"bon": [
+"Produits et emballages"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/a2f5e5f15d9cf52b.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/a57531b664148786.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/dabb71370ad3e067.jpg": {
+"bon": [
+"Livre"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/7a641d1966bb5d90.jpg": {
+"bon": [
+"Dessert"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/cd32913669d30269.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/e6d4980da456578a.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [
+"Parc et jardin"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/8a61c1186b5d9015.jpg": {
+"bon": [
+"Bateau"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/032827813ff3b2b6.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Maquillage"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/99ee5b3b2e5d3abc.jpg": {
+"bon": [],
+"mal": [
+"Musique et instruments"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/9d2d590e2edc3a79.jpg": {
+"bon": [
+"Intérieur de voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/9f0ec3b23f75acdc.jpg": {
+"bon": [
+"Vêtements"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/b6b5393aaf94c0e7.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/4b9a3d8b98aa46ec.jpg": {
+"bon": [
+"Cheval"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/f184be8f74c3a7f2.jpg": {
+"bon": [
+"Bébé"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/080e65075c6ff5d8.jpg": {
+"bon": [
+"Fruits"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/7cd3addcb0f2d2cf.jpg": {
+"bon": [
+"Animaux de la ferme",
+"Animal sauvage"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/be0eddd107c6497d.jpg": {
+"bon": [
+"Football et rugby"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/2e9c24b2005b3adf.jpg": {
+"bon": [
+"Piscine"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/deae29aafe858efe.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/e0ee278864042bc1.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/b05c738c595a0f28.jpg": {
+"bon": [
+"Fruits"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/cfe36a6c4c82836d.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/60a40024afdca1f4.jpg": {
+"bon": [
+"Avion"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/cba0766d1e6a8b48.jpg": {
+"bon": [
+"Tableau d'art"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/7165ae2970bb8701.jpg": {
+"bon": [
+"Dessert",
+"Plat"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/21b829570dcc46b3.jpg": {
+"bon": [
+"Poisson et aquarium"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/737c48f2111f8dc5.jpg": {
+"bon": [
+"Pâtes"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/608d4614c243ed42.jpg": {
+"bon": [],
+"mal": [
+"Avion",
+"Portrait"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/3905ec57010825ac.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/ecac71e327437642.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/be5c4741c6c2bbbf.jpg": {
+"bon": [
+"Boisson"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/5fddda05dc17527f.jpg": {
+"bon": [
+"Lac et rivière"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/5ee08090de9f606a.jpg": {
+"bon": [],
+"mal": [
+"Livre"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/156a326e8e32f770.jpg": {
+"bon": [],
+"mal": [
+"Produits et emballages",
+"Bouteilles et canettes"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/a974c5a16a11371c.jpg": {
+"bon": [],
+"mal": [
+"Église, mosquée, temple"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/e4b9ff055422e0cd.jpg": {
+"bon": [
+"Reptile et grenouille"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/769aa6b124b77003.jpg": {
+"bon": [
+"Bateau"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/29c17576656506f6.jpg": {
+"bon": [
+"Bouteilles et canettes"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/0f73560e13c44f2f.jpg": {
+"bon": [
+"Tableau d'art",
+"Dessin et peinture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/4ded81f9585e65d0.jpg": {
+"bon": [
+"Football et rugby"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/b2e1dd1d73692a1d.jpg": {
+"bon": [
+"Bijoux et montre"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/8db629f7f3da6836.jpg": {
+"bon": [
+"Camion et engins"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/704b18b38d5e80da.jpg": {
+"bon": [],
+"mal": [
+"Basket et volley"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/d7aa1ef0ee3a95dd.jpg": {
+"bon": [
+"Restaurant"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/6dc83f7671c6c596.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/ccc1057a1160aba1.jpg": {
+"bon": [
+"Noël"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/fc3d56cf0e5aa724.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Selfie"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/7f6a4a6215be2cda.jpg": {
+"bon": [],
+"mal": [
+"Meubles"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/9c4768c22932ff7f.jpg": {
+"bon": [
+"Boisson"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/b51eac01406d30db.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/15b4dfa4241f6f4d.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/9651baf11e0ca52e.jpg": {
+"bon": [],
+"mal": [
+"Fruits"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/3788915eee288ce7.jpg": {
+"bon": [],
+"mal": [
+"Bâtiments"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/ca244ecf10588b30.jpg": {
+"bon": [
+"Chambre"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/ddebe5a86b2713c4.jpg": {
+"bon": [
+"Café"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/678e97efa0dcb55d.jpg": {
+"bon": [
+"Neige"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/41e14023cab82220.jpg": {
+"bon": [
+"Neige"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/4f70f01c205b5b9e.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/839d27daec442b1f.jpg": {
+"bon": [],
+"mal": [
+"Poisson et aquarium",
+"Insecte"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/fe5727e6f50649e6.jpg": {
+"bon": [
+"Pont"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/003dc1064e200ca2.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [
+"Burger"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/23dfbe651a9b3a46.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/41557e6c68cf4566.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [
+"Burger"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/a27f498f2ac83aa5.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/1ec7344919b81dee.jpg": {
+"bon": [
+"Chien"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/c536dc9455894658.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/5314058b185908c6.jpg": {
+"bon": [],
+"mal": [
+"Cosmétiques et soins",
+"Bouteilles et canettes"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/955aac66436b8965.jpg": {
+"bon": [
+"Fleurs"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/d9eec9a9e13bf38b.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/5f53692a6c3493c1.jpg": {
+"bon": [],
+"mal": [
+"Combat"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/2b942bdbc72adfec.jpg": {
+"bon": [
+"Chien"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/4eb8b08be5e253c3.jpg": {
+"bon": [],
+"mal": [
+"Travaux"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/76bbf286b07b5424.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/abc22feaef1c9858.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [
+"Sushi"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/b309a92f7d56c4ee.jpg": {
+"bon": [
+"Chaussures"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/7a8cc830a73d22ea.jpg": {
+"bon": [
+"Musique et instruments"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/17dd5f39320d8768.jpg": {
+"bon": [],
+"mal": [
+"Meubles"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/7b535c075723b810.jpg": {
+"bon": [
+"Chat"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/ba4883f754a55c92.jpg": {
+"bon": [
+"Parc et jardin"
+],
+"mal": [
+"Football et rugby"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/218c9c33832d68ff.jpg": {
+"bon": [
+"Poisson et aquarium"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/fb8cfd2f79ac1e9e.jpg": {
+"bon": [
+"Neige",
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/f849930463715d05.jpg": {
+"bon": [],
+"mal": [
+"Chaussures"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/c8d8bae401128699.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/2179db1861a5057d.jpg": {
+"bon": [
+"Avion"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/bbab6e8df247c83f.jpg": {
+"bon": [
+"Ciel et nuages"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/f236d9aa8356dca6.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/ae0c13f18d393c82.jpg": {
+"bon": [
+"Neige"
+],
+"mal": [
+"Électroménager"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/662bf0ac81e57758.jpg": {
+"bon": [
+"Cheval"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/c95ce86e4f3819d3.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/393d053b9d567930.jpg": {
+"bon": [
+"Insecte"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/e8ee3ce5ac1bc159.jpg": {
+"bon": [
+"Burger"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/2fc529c550b9fe8c.jpg": {
+"bon": [],
+"mal": [
+"Cours et exercices"
+],
+"jeu": "examen"
+},
+"data/img/test/normale/419318f7e201df10.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/fb6a63a324617413.jpg": {
+"bon": [
+"Reptile et grenouille"
+],
+"mal": [],
+"jeu": "examen"
+},
+"data/img/test/normale/d7275f60470aee0f.jpg": {
+"bon": [
+"Outils et réparation"
+],
+"mal": [
+"Bijoux et montre"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/46db70b4d99f376b.jpg": {
+"bon": [
+"Vêtements",
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/8dce731f03f50326.jpg": {
+"bon": [
+"Oiseau",
+"Animaux de la ferme"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/358110a8e82721d9.jpg": {
+"bon": [
+"Selfie",
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/ca4d3f14a337ddc6.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [
+"Militaires"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/75db3cc2e63b4337.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Enfant"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/35872bd9a1215f80.jpg": {
+"bon": [
+"Enfant"
+],
+"mal": [
+"Noël"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/cbec8fce9205edca.jpg": {
+"bon": [
+"Plage",
+"Lac et rivière"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0f41af5f6f6e0e7c.jpg": {
+"bon": [
+"Classe et école",
+"Foule"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/73fdc20af2d2fd28.jpg": {
+"bon": [],
+"mal": [
+"Plage",
+"Oiseau"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/d8ff34910efad011.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Enfant"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/56b6ad8727ec94ae.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Portrait"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/2e2d82183218f797.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [
+"Bouteilles et canettes"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/778a7d9d229383ac.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Dessin et peinture"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/cc1f236d7398fa1d.jpg": {
+"bon": [
+"Selfie",
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c68918fe95c53ba8.jpg": {
+"bon": [
+"Plante"
+],
+"mal": [
+"Fleurs"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/08aa142f47a36b62.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Fête et soirée"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/714fa19c1921cc24.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/f5beaae6001aeede.jpg": {
+"bon": [
+"Vêtements"
+],
+"mal": [
+"Meubles"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/0b0231a871c8bf92.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Danse"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/45df9d0fe4cd8d6a.jpg": {
+"bon": [
+"Conférence",
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/38752e4348e0780f.jpg": {
+"bon": [
+"Place de parking"
+],
+"mal": [
+"Rue"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/2bdb52e90156fdfe.jpg": {
+"bon": [
+"Nuit en ville",
+"Rue"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0803922b25f712ca.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Selfie"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/f45f32d224aba2ea.jpg": {
+"bon": [],
+"mal": [
+"Dessert",
+"Burger"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/aa856424fd7a0de3.jpg": {
+"bon": [
+"Portrait"
+],
+"mal": [
+"Enfant"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/640baf0d9ffbd32a.jpg": {
+"bon": [
+"Viande et grillade",
+"Plat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c62a6877117c29bd.jpg": {
+"bon": [
+"Moto et scooter",
+"Jouet"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/b6de925e7cadff6a.jpg": {
+"bon": [
+"Danse"
+],
+"mal": [
+"Maquillage"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/83f38db7e7687d42.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [
+"Pâtes"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/cf0b82987a7a3225.jpg": {
+"bon": [],
+"mal": [
+"Produits et emballages",
+"Meubles"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/db7970ffb7a0f15b.jpg": {
+"bon": [
+"Vêtements"
+],
+"mal": [
+"Meubles"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/5527346f9806674e.jpg": {
+"bon": [
+"Animal sauvage"
+],
+"mal": [
+"Animaux de la ferme"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/f4562c2e7fac41cb.jpg": {
+"bon": [
+"Enfant",
+"Bébé"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c71a99e4964000bc.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Jouet"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/b37193ddcc1e67d5.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Mariage"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/d4419e0c1a5015d3.jpg": {
+"bon": [
+"Jouet"
+],
+"mal": [
+"Militaires"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/33f905ca316aadd4.jpg": {
+"bon": [
+"Neige",
+"Lac et rivière"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/53f79ef5e4b02562.jpg": {
+"bon": [
+"Salon"
+],
+"mal": [
+"Bâtiments"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/8a479d7f1d3f5b38.jpg": {
+"bon": [
+"Voiture"
+],
+"mal": [
+"Camion et engins"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/fc75985a132069ee.jpg": {
+"bon": [
+"Enseignes"
+],
+"mal": [
+"Produits et emballages"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/c2d2eb836aebab5a.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [
+"Groupe d'amis"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/d1ef6883bcc57f2a.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Bus"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/dcdcd03638b17224.jpg": {
+"bon": [
+"Église, mosquée, temple",
+"Bâtiments"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/204635fff8ed1434.jpg": {
+"bon": [
+"Tableau d'art",
+"Église, mosquée, temple"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0049e60fb06d7b57.jpg": {
+"bon": [],
+"mal": [
+"Animaux de la ferme",
+"Fleurs"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/1da31a1767c92b9a.jpg": {
+"bon": [
+"Bébé",
+"Enfant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f1905207759db5a2.jpg": {
+"bon": [],
+"mal": [
+"Valise et bagages",
+"Train et métro"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/e9a866595c637c9b.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Danse"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/cfc12dccb99c7780.jpg": {
+"bon": [
+"Poisson et aquarium",
+"Animal sauvage"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/1ea7bff33493a747.jpg": {
+"bon": [],
+"mal": [
+"Portrait",
+"Lac et rivière"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/f0d0531a7e7693ae.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Camion et engins"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/7df71900836d196d.jpg": {
+"bon": [
+"Statue"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/a76403bdedd2c6c2.jpg": {
+"bon": [
+"Produits et emballages"
+],
+"mal": [
+"Avion"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/5c82a17abead8f0f.jpg": {
+"bon": [
+"Foule",
+"Groupe d'amis"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/7c5a2d4b3a132d93.jpg": {
+"bon": [
+"Montagne"
+],
+"mal": [
+"Lac et rivière"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/a0485809f35bea71.jpg": {
+"bon": [
+"Bouteilles et canettes"
+],
+"mal": [
+"Cosmétiques et soins"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/c96e127cbc16a5c4.jpg": {
+"bon": [
+"Animaux de la ferme"
+],
+"mal": [
+"Animal sauvage"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/03c8229943f624fc.jpg": {
+"bon": [
+"Foule"
+],
+"mal": [
+"Enseignes"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/d54515a00c67e66f.jpg": {
+"bon": [
+"Montagne"
+],
+"mal": [
+"Lac et rivière"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/480531258d849518.jpg": {
+"bon": [],
+"mal": [
+"Bus",
+"Camion et engins"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/336ce7657ad4f1b0.jpg": {
+"bon": [
+"Mer"
+],
+"mal": [
+"Plage"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/df45abf48cd7cdd8.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Café"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/0d68f5133355b30a.jpg": {
+"bon": [
+"Animaux de la ferme"
+],
+"mal": [
+"Combat"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/8615fa385a909610.jpg": {
+"bon": [
+"Bâtiments"
+],
+"mal": [
+"Rue"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/0882b63ec749e5ac.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Portrait"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/059a26bfcab7a039.jpg": {
+"bon": [
+"Chaussures",
+"Portrait"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/257a124145440286.jpg": {
+"bon": [
+"Neige",
+"Montagne"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/0c4bedd834a42ea0.jpg": {
+"bon": [
+"Fête et soirée",
+"Conférence"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/test/normale/eb1cb8f37bc352f7.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [
+"Fruits"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/6c357db5a1b631a4.jpg": {
+"bon": [
+"Conférence"
+],
+"mal": [
+"Classe et école"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/45903846f0c89475.jpg": {
+"bon": [
+"Musique et instruments",
+"Concert"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/c240f8cb77ff8a09.jpg": {
+"bon": [
+"Église, mosquée, temple",
+"Lac et rivière"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/f339d8016bbb780b.jpg": {
+"bon": [
+"Bébé",
+"Enfant"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/02bb612bda40e4a7.jpg": {
+"bon": [
+"Groupe d'amis"
+],
+"mal": [
+"Foule"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/f33c3e0e8715eef5.jpg": {
+"bon": [],
+"mal": [
+"Produits et emballages",
+"Fruits"
+],
+"jeu": "lecon"
+},
+"data/img/train/normale/c3701bd3a6c50338.jpg": {
+"bon": [
+"Viande et grillade",
+"Plat"
+],
+"mal": [],
+"jeu": "lecon"
+},
+"data/img/train/normale/07e656ef643563a9.jpg": {
+"bon": [],
+"mal": [
+"Bouteilles et canettes",
+"Meubles"
+],
+"jeu": "lecon"
+},
+"data/img/test/normale/f4f3b022e65a121f.jpg": {
+"bon": [
+"Plat"
+],
+"mal": [
+"Pâtes"
+],
+"jeu": "lecon"
+}
+}

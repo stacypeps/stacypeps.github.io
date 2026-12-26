@@ -64,24 +64,26 @@ final class Vocabulary: Sendable {
     struct Subject: Decodable, Sendable { let name: String; let rows: [Int]; let floor: Float; let people: Bool; let mean: Float; let sd: Float; let learned: Learned? }
     struct Group: Decodable, Sendable { let name: String; let rows: [Int] }
     struct Word: Decodable, Sendable { let names: [String]; let rows: [Int]; let screen: Bool; let mean: Float; let sd: Float; let subject: Int? }
-    private struct File: Decodable { let scale: Float; let bias: Float; let photos: [Subject]; let groups: [Group]; let words: [Word] }
+    /// Quand croire son premier mot : appris sur 780 photos publiques vérifiées à l'œil
+    struct Certain: Decodable, Sendable { let weights: [Float]; let shift: Float; let floor: Float }
+    private struct File: Decodable { let certain: Certain; let scale: Float; let bias: Float; let photos: [Subject]; let groups: [Group]; let words: [Word] }
 
     static let shared = Vocabulary()
     static let length = 768
     let photos: [Subject], groups: [Group], words: [Word]
-    private let scale: Float, bias: Float, count: Int
+    private let scale: Float, bias: Float, count: Int, certain: Certain
     /// Une colonne par phrase
     private let table: [Float]
 
     private init() {
         guard let j = Bundle.main.url(forResource: "Sujets", withExtension: "json"), let b = Bundle.main.url(forResource: "Sujets", withExtension: "bin"),
               let d = try? Data(contentsOf: j), let f = try? JSONDecoder().decode(File.self, from: d), let raw = try? Data(contentsOf: b) else {
-            assertionFailure("Sujets manquants"); photos = []; groups = []; words = []; scale = 0; bias = 0; count = 0; table = []; names = []; return
+            assertionFailure("Sujets manquants"); photos = []; groups = []; words = []; scale = 0; bias = 0; count = 0; certain = Certain(weights: [], shift: 0, floor: 0); table = []; names = []; return
         }
         let v = raw.withUnsafeBytes { $0.bindMemory(to: Float16.self).map(Float.init) }, n = v.count / Self.length
         var t = [Float](repeating: 0, count: v.count)
         vDSP_mtrans(v, 1, &t, 1, vDSP_Length(Self.length), vDSP_Length(n))
-        (photos, groups, words, scale, bias, count, table) = (f.photos, f.groups, f.words, f.scale, f.bias, n, t)
+        (photos, groups, words, scale, bias, count, certain, table) = (f.photos, f.groups, f.words, f.scale, f.bias, n, f.certain, t)
         names = f.words.enumerated().flatMap { i, w in w.names.map { (Self.plain($0), i) } }
     }
 
@@ -100,19 +102,30 @@ final class Vocabulary: Sendable {
     /// Note du modèle appris. Au-dessus de 1 : on peut le dire.
     private func learned(_ i: Int, _ r: ArraySlice<Float>) -> Float? { photos[i].learned.map { r[r.startIndex + $0.row] + $0.shift } }
 
-    /// Réglé sur 22 000 photos publiques : une photo au hasard sur 10 000 est prise pour une image d'écran
+    /// Images d'écran : réglé sur 22 000 photos publiques, une photo au hasard sur 10 000 est prise pour une image d'écran
     func label(_ r: ArraySlice<Float>) -> Label {
         func top(_ rows: [Int]) -> Float { rows.reduce(-99) { max($0, r[r.startIndex + $1]) } }
         func odds(_ x: Float) -> Float { 1 / (1 + exp(-x)) }
         let tops = photos.map { top($0.rows) }, best = tops.max() ?? -99
-        // Jugé avec les titres de 832 photos publiques jamais vues : 41 % retrouvées, contre 13 % avec les phrases seules
-        let sure = photos.indices.compactMap { i -> (Int, Float)? in
-            let p = photos[i], x = tops[i], z = (x - p.mean) / p.sd
-            let told = x >= best - 4 && (x > p.floor && z > 2.5 || x > p.floor - 2 && z > 5) ? 1 + x - p.floor : -99
-            let known = z > 2 ? learned(i, r).flatMap { $0 > 1 ? $0 : nil } ?? -99 : -99
-            return max(told, known) > -99 ? (i, max(told, known)) : nil
-        }, high0 = sure.map(\.1).max() ?? 0
-        let subjects = sure.filter { $0.1 >= high0 - 4 }.sorted { $0.1 > $1.1 }.map(\.0)
+        let zs = photos.indices.map { (tops[$0] - photos[$0].mean) / photos[$0].sd }, own = photos.indices.map { learned($0, r) }
+        let notes = photos.indices.map { i -> Float in
+            let known = zs[i] > 1 ? own[i] ?? -99 : -99, told = tops[i] > photos[i].floor - 3 && zs[i] > 1.5 ? 1 + tops[i] - photos[i].floor : -99
+            return max(known, told)
+        }
+        var subjects: [Int] = []
+        let rank = photos.indices.filter { notes[$0] > -50 }.sorted { notes[$0] > notes[$1] }
+        // Le premier mot, si Baz est assez sûr de lui. Sur 149 photos publiques tirées au hasard, il parle 83 fois sur 100 et il a raison 96 fois sur 100.
+        if let a = rank.first, certain.weights.count == 6 {
+            let q = notes[a], next = rank.count > 1 ? max(notes[rank[1]], -9) : -9
+            let signs = [q, min(q - next, 6), min(max(tops[a] - photos[a].floor, -8), 6), min(zs[a], 8), photos[a].people ? q : 0, min(max(own[a] ?? -6, -6), 8)]
+            if zip(signs, certain.weights).reduce(certain.shift, { $0 + $1.0 * $1.1 }) > certain.floor {
+                // Puis les autres sujets, seulement s'ils sont clairs
+                subjects = [a] + rank.dropFirst().filter { i in
+                    let p = photos[i], x = tops[i], told = x >= best - 4 && (x > p.floor && zs[i] > 2.5 || x > p.floor - 2 && zs[i] > 5), known = zs[i] > 2 && (own[i] ?? -99) > 1
+                    return notes[i] >= q - 4 && (told || known)
+                }
+            }
+        }
         // Hésiter entre « Snapchat » et « story », c'est être sûr du genre : les notes d'un genre s'additionnent
         let sums = groups.map { $0.rows.reduce(Float(0)) { $0 + odds(r[r.startIndex + $1]) } }, high = sums.max() ?? 0
         return Label(subjects: subjects, screen: high >= 0.005 ? sums.firstIndex(of: high) : nil, looksLikeScreen: high > 0.12 && high > 1.5 * odds(best))
@@ -176,6 +189,30 @@ final class Senses: @unchecked Sendable {
     private var data: [String: Data] = [:]
     private var labels: [String: Vocabulary.Label] = [:]
     private var loaded = false
+    /// Tes corrections : pour chaque image, les sujets qui ne sont pas les bons. Gardées même si on relit tout.
+    private var refused: [String: Set<String>] = Store.load([String: Set<String>].self, "corrections.json") ?? [:]
+    var corrections: Int { lock.withLock { refused.count } }
+    func isRefused(_ id: String, _ title: String) -> Bool { lock.withLock { refused[id]?.contains(title) == true } }
+    private static func fix(_ l: Vocabulary.Label, _ no: Set<String>?) -> Vocabulary.Label {
+        guard let no else { return l }
+        var l = l
+        l.subjects.removeAll { no.contains(Vocabulary.shared.photos[$0].name) }
+        if let s = l.screen, no.contains(Vocabulary.shared.groups[s].name) { l.screen = nil }
+        return l
+    }
+    /// « Ce n'est pas un chien » : vaut pour ces images, et pour celles rangées pareil qui leur ressemblent presque trait pour trait
+    func refuse(_ ids: [String], _ title: String) -> Int {
+        let (d, l) = lock.withLock { (data, labels) }, v = Vocabulary.shared, asked = Set(ids), wrong = ids.compactMap { d[$0].map(Self.floats) }
+        let near = l.filter { id, x in !asked.contains(id) && (x.subjects.contains { v.photos[$0].name == title } || x.screen.map { v.groups[$0].name } == title) }.keys
+            .filter { id in d[id].map(Self.floats).map { f in wrong.contains { vDSP.dot($0, f) > 0.92 } } ?? false }
+        let all = asked.union(near)
+        let kept = lock.withLock { () -> [String: Set<String>] in
+            for id in all { refused[id, default: []].insert(title); if let x = labels[id] { labels[id] = Self.fix(x, refused[id]) } }
+            return refused
+        }
+        Store.save(kept, "corrections.json")
+        return all.count
+    }
 
     private let loading = NSLock()
     /// À appeler hors du fil principal : relit tout et retrouve les sujets. L'écran n'attend jamais : pendant ce temps, `all` est seulement vide.
@@ -183,7 +220,7 @@ final class Senses: @unchecked Sendable {
         loading.withLock {
             guard !loaded else { return }
             let d = ((try? Data(contentsOf: Self.url)).flatMap { try? PropertyListDecoder().decode([String: Data].self, from: $0) } ?? [:]).filter { $0.value.count == Self.size }
-            let l = Self.labels(d)
+            let no = lock.withLock { refused }, l = Dictionary(uniqueKeysWithValues: Self.labels(d).map { ($0.key, Self.fix($0.value, no[$0.key])) })
             lock.withLock { data = d.merging(data) { $1 }; labels = l.merging(labels) { $1 } }
             loaded = true
         }
@@ -212,7 +249,7 @@ final class Senses: @unchecked Sendable {
         guard v.count == Vocabulary.length, let top = v.map(abs).max(), top > 0 else { return }
         var d = Data(v.map { UInt8(bitPattern: Int8(($0 / top * 127).rounded())) }); d.append(guarded ? 1 : 0)
         var l = Vocabulary.shared.notes(Self.floats(d)).first.map(Vocabulary.shared.label) ?? .init(); l.guarded = guarded
-        lock.withLock { data[id] = d; labels[id] = l }
+        lock.withLock { data[id] = d; labels[id] = Self.fix(l, refused[id]) }
     }
     /// Le résumé d'une image, sauf papier d'identité
     func sense(_ id: String) -> Data? { lock.withLock { data[id].flatMap { $0.last == 1 ? nil : $0 } } }
@@ -257,7 +294,7 @@ final class Senses: @unchecked Sendable {
         var out = Kindred(), given: [Int: Int] = [:]
         guard near(unknown, Array(ids.indices), 0.77, { k, found in
             let close = found.sorted { $0.s > $1.s }.prefix(15), votes = Dictionary(grouping: close.compactMap { names[$0.at] }) { $0 }
-            guard votes.values.reduce(0, { $0 + $1.count }) >= 4, let best = votes.max(by: { ($0.value.count, $1.key) < ($1.value.count, $0.key) }), Double(best.value.count) >= 0.6 * Double(close.count) else { return }
+            guard votes.values.reduce(0, { $0 + $1.count }) >= 4, let best = votes.max(by: { ($0.value.count, $1.key) < ($1.value.count, $0.key) }), Double(best.value.count) >= 0.6 * Double(close.count), !isRefused(ids[unknown[k]], Vocabulary.shared.photos[best.key].name) else { return }
             given[unknown[k]] = best.key
         }) else { return out }
         for (i, s) in given { names[i] = s; out.names[ids[i]] = s }
@@ -272,7 +309,7 @@ final class Senses: @unchecked Sendable {
             for i in pile { free[i] = false; count[i] = -1 }
             for i in pile { for j in links[i] where free[Int(j)] { count[Int(j)] -= 1 } }
             let own = pile.map { ids[rest[$0]] }
-            if let s = Vocabulary.shared.name(Vocabulary.shared.notes(pile.flatMap { table[(rest[$0] * len)..<((rest[$0] + 1) * len)] })) { for id in own { out.names[id] = s } }
+            if let s = Vocabulary.shared.name(Vocabulary.shared.notes(pile.flatMap { table[(rest[$0] * len)..<((rest[$0] + 1) * len)] })) { for id in own where !isRefused(id, Vocabulary.shared.photos[s].name) { out.names[id] = s } }
             else { out.piles.append(own) }
         }
         return out

@@ -12,6 +12,7 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     Text("Bienvenue dans Bazarde").font(.largeTitle.bold()).frame(maxWidth: .infinity).multilineTextAlignment(.center)
                         .padding(.top, 72).padding(.bottom, 20).accessibilityAddTraits(.isHeader)
+                    line(nil, "Baz trie avec toi", "C'est l'IA de Bazarde. Elle reconnaît tes photos, trouve ce qui prend de la place et apprend de tes choix.")
                     line("hand.draw", "Glisse, c'est trié", "À gauche tu jettes, à droite tu gardes, vers le haut c'est un favori.")
                     line("arrow.uturn.backward", "Rien n'est supprimé sans toi", "Les photos jetées attendent dans une corbeille. C'est toi qui la vides.")
                     line("lock", "Tout reste sur ton iPhone", "Tes photos ne sont jamais envoyées.")
@@ -29,9 +30,9 @@ struct OnboardingView: View {
         .background(TableBackground())
     }
 
-    private func line(_ symbol: String, _ title: String, _ text: String) -> some View {
+    private func line(_ symbol: String?, _ title: String, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 18) {
-            Image(systemName: symbol).font(.title).foregroundStyle(.triAccent).frame(width: 40).accessibilityHidden(true)
+            Group { if let symbol { Image(systemName: symbol).font(.title).foregroundStyle(.triAccent) } else { BazMark(size: 38) } }.frame(width: 40).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.headline)
                 Text(text).font(.subheadline).foregroundStyle(.triText2).fixedSize(horizontal: false, vertical: true)
@@ -87,7 +88,7 @@ struct MainView: View {
                 SortTab(active: tab == .sort && !covered, session: { session = $0 }, twins: { compare = .similar }, express: { showExpress = true }, analyze: { showAnalyze = true })
                     .navigationBarTitleDisplayMode(.inline)
             }
-            page(.search) { SearchTab().navigationTitle("Chercher") }
+            page(.search) { SearchTab(analyze: { showAnalyze = true }).navigationTitle("Baz") }
             page(.space) {
                 scroll { SpaceTab(analyze: { showAnalyze = true }, goal: { showGoal = true }, express: { showExpress = true }, studio: { showCompress = true }, open: open) }.navigationTitle("Place")
             }
@@ -128,6 +129,7 @@ struct MainView: View {
             case "chercher": tab = .search
             case "express": showExpress = true
             case "analyse": showAnalyze = true
+            case "relire": lib.analyseAgain(); showAnalyze = true
             case "swipe", "viewer": session = .category(.heaviest)
             case "sprint": session = .sprint
             case "tout": session = .category(.all)
@@ -155,7 +157,7 @@ struct MainView: View {
             content().background(TableBackground())
                 .toolbar { TabTools(bin: { showBin = true }, settings: { showSettings = true }) }
         }
-        .tabItem { Label(t.rawValue, systemImage: t.symbol) }.tag(t)
+        .tabItem { if t == .search { Label { Text(t.rawValue) } icon: { Image(uiImage: BazMark.icon) } } else { Label(t.rawValue, systemImage: t.symbol) } }.tag(t)
     }
 
     private func scroll<V: View>(@ViewBuilder _ content: () -> V) -> some View {
@@ -372,15 +374,15 @@ struct SettingsView: View {
                 Section("Tes habitudes") {
                     let known = Trait.allCases.filter { lib.habits.outOfTen($0) != nil }
                     if known.isEmpty {
-                        Text("Bazarde apprend de tes choix pour te montrer d'abord ce que tu jettes d'habitude. Encore quelques tris et tu verras tes tendances ici.").font(.footnote).foregroundStyle(.triText2)
+                        Text("Baz apprend de tes choix pour te montrer d'abord ce que tu jettes d'habitude. Encore quelques tris et tu verras tes tendances ici.").font(.footnote).foregroundStyle(.triText2)
                     }
                     ForEach(known, id: \.self) { t in
                         LabeledContent(t.plural.prefix(1).uppercased() + t.plural.dropFirst(), value: "\(lib.habits.outOfTen(t) ?? 0) sur 10 à la corbeille")
                     }
                     if let n = lib.guess.outOfTen {
-                        LabeledContent("Quand l'IA dit « à jeter »", value: "juste \(n) fois sur 10")
+                        LabeledContent("Quand Baz dit « à jeter »", value: "juste \(n) fois sur 10")
                     }
-                    if Taste.shared.count > 0 { LabeledContent("Choix dont elle apprend", value: Fmt.count(Taste.shared.count)) }
+                    if Taste.shared.count > 0 { LabeledContent("Choix dont Baz apprend", value: Fmt.count(Taste.shared.count)) }
                     let said = (lib.habits.answers ?? [:]).keys.sorted()
                     ForEach(said, id: \.self) { g in
                         Picker(g, selection: Binding(get: { lib.habits.answers?[g] }, set: { lib.answer(g, bins: $0) })) {
@@ -390,7 +392,7 @@ struct SettingsView: View {
                     if !known.isEmpty || !said.isEmpty || Taste.shared.count > 0 { Button("Oublier mes habitudes", role: .destructive) { lib.forgetHabits() }.foregroundStyle(.triDanger) }
                 }
                 Section("Confidentialité") {
-                    Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. L'IA rangée dans l'app repère les photos ratées, les tickets, les mèmes, les prix ou les documents. Quand une photo semble floue, l'IA d'Apple installée dans ton iPhone, s'il en a une, la regarde une deuxième fois, sans internet. Bazarde garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions, un résumé en chiffres de tes derniers choix) dans son propre espace.")
+                    Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. Baz, l'IA rangée dans l'app, repère les photos ratées, les tickets, les mèmes, les prix ou les documents. Quand une photo semble floue, l'IA d'Apple installée dans ton iPhone, s'il en a une, la regarde une deuxième fois, sans internet. Bazarde garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions, un résumé en chiffres de tes derniers choix) dans son propre espace.")
                         .font(.footnote).foregroundStyle(.triText2)
                 }
                 Section("Bon à savoir") {
@@ -399,7 +401,7 @@ struct SettingsView: View {
                 }
                 Section {
                     HStack { Text("Version"); Spacer(); Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—").foregroundStyle(.triText2) }
-                    Text("L'IA est construite sur SigLIP 2 de Google (licence Apache 2.0), modifiée et entraînée pour Bazarde.").font(.footnote).foregroundStyle(.triText2)
+                    Text("Baz est construit sur SigLIP 2 de Google (licence Apache 2.0), modifié et entraîné pour Bazarde.").font(.footnote).foregroundStyle(.triText2)
                 }
                 }
                 

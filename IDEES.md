@@ -133,3 +133,11 @@ Premier test, 120 photos publiques nommées et 40 sans mot. Il en jugeait 10 fau
 - Écarté : regrouper les captures presque identiques. Mesuré : 43 sur 6 077.
 - Écarté : une confirmation « Appliquer aux 80 photos » (rien n'est supprimé en répondant), nommer soi-même les piles, note esthétique sur toutes les photos, assistant qui discute, descriptions longues.
 - À suivre : Go libérés par minute, sans regret. C'est la mesure qui compte, plus que le nombre de sujets reconnus.
+
+## L'IA s'appelle Baz (26 décembre 2026)
+- Fait : un nom et un visage, la bouche du logo. Baz a son onglet (à la place de « Chercher »), se présente à l'ouverture, pose ses questions, et dit ce qu'il voit sous chaque photo à trier.
+- Fait : « Baz s'est trompé ». On lui montre la photo mal rangée, elle quitte la pile, et les presque pareilles aussi. Gardé sur l'iPhone, rien n'est supprimé.
+- Fait : l'analyse se regarde. Les vraies photos défilent, Baz les scanne, dit le mot et les avale. La lumière autour de l'écran prend la couleur de la photo avalée. Les nombres montent en direct, le total monte à la fin.
+- Règle : on ne montre que des photos vraiment lues. Pas de fausse attente ajoutée à l'analyse.
+- Respecte « Réduire les animations ». Vibration légère sur les douze premières bouchées seulement.
+- Écarté : « Fouine » (fait curieux), un assistant qui discute, le halo d'Apple recopié.
