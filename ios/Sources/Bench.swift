@@ -228,6 +228,14 @@ enum Bench {
         let photos = lib.items.filter { !$0.isVideo && !$0.isScreenshot }, some = stride(from: 0, to: photos.count, by: max(1, photos.count / 96)).map { photos[$0].asset }.prefix(96)
         await Task.detached(priority: .userInitiated) {
             for a in list { _ = ShotSorter.picture(a) }; for a in some { _ = Analyzer.shared.analyze(a) }   // tout le monde part à chaud
+            let pi = ProcessInfo.processInfo; say("cote economie \(pi.isLowPowerModeEnabled), chaleur \(pi.thermalState.rawValue)")
+            var t = Date(); func ms(_ n: Int) -> String { defer { t = Date() }; return String(format: "%.1f ms", Date().timeIntervalSince(t) * 1000 / Double(max(n, 1))) }
+            let img = list.compactMap { ShotSorter.picture($0) }; say("cote image \(ms(img.count))")
+            let w = img.map { ShotSorter.words($0, .fast) ?? [] }; say("cote texte rapide \(ms(img.count))")
+            let k = img.indices.map { ShotSorter.sort(w[$0].map(\.text)) }; say("cote rangement \(ms(img.count)), \(Dictionary(grouping: k) { "\($0.kind)" }.mapValues(\.count))")
+            let m = img.indices.map { ShotSorter.missed(img[$0], w[$0]) }; say("cote ratees \(ms(img.count)), \(m.compactMap { $0 }.count)")
+            let b = img.filter { Blank.isBlank($0, trim: 0.08).blank }.count; say("cote vides \(ms(img.count)), \(b)")
+            _ = img.prefix(20).map { ShotSorter.words($0) }; say("cote texte precis \(ms(20))")
             for w in [1, 2, 1, 2] { let t = Date(); await Lanes.run(list.count, width: w) { i in _ = ShotSorter.glance(list[i]) }
                 say(String(format: "cote captures, %d a la fois : %.1f par seconde", w, Double(list.count) / Date().timeIntervalSince(t))) }
             for w in [1, 2, 4, 6, 1, 2, 4, 6] { let t = Date(); await Lanes.run(some.count, width: w) { i in _ = Analyzer.shared.analyze(some[i]) }

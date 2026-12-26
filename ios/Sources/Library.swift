@@ -732,6 +732,13 @@ final class Library {
         marks = m
     }
 
+    /// Restées sur iCloud à la dernière lecture : revérifiées à chaque lancement, mais après le reste et sans barre d'attente
+    @ObservationIgnored private lazy var away: Set<String> = Store.load(Set<String>.self, "away.json") ?? []
+    private func remember(tried: [String], missing: [String]) {
+        away.subtract(tried); away.formUnion(missing)
+        Store.save(away, "away.json")
+    }
+
     /// Photos récentes d'abord, par paquets. Rien de ce qui est déjà fait n'est refait.
     private func startAnalysis() {
         let photos = items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }, ids = photos.map(\.id)
@@ -744,16 +751,17 @@ final class Library {
             guard !Task.isCancelled, var results = await self?.analysisCache else { return }
             var prints = Prints.load(), sketches = Sketches.load()
             prints.keepOnly(Set(ids)); sketches.keepOnly(Set(ids))   // les photos supprimées n'ont plus d'empreinte
-            let todo = photos.indices.reversed().filter { results[photos[$0].id]?.isUpToDate != true || !sketches.has(photos[$0].id) }
+            let far = await self?.away ?? [], left = photos.indices.reversed().filter { results[photos[$0].id]?.isUpToDate != true || !sketches.has(photos[$0].id) }
+            let fresh = left.filter { !far.contains(photos[$0].id) }, todo = fresh + left.filter { far.contains(photos[$0].id) }
             func close(_ i: Int) -> Bool { i > 0 && i < photos.count && photos[i].date.timeIntervalSince(photos[i - 1].date) < 120 }
             let missing = photos.indices.reversed().filter { !prints.has(photos[$0].id) }
             let near = missing.filter { close($0) || close($0 + 1) }, alone = missing.filter { !close($0) && !close($0 + 1) }
             await self?.stage(.compare, 0, near.count)   // les autres se comparent en silence
-            await self?.stage(.photos, 0, todo.count)
+            await self?.stage(.photos, 0, fresh.count)
 
             // 1. Coup d'œil : notre IA, la netteté et la lumière. C'est ce qui trouve, donc ça passe d'abord.
             let batch = 48
-            var unseen = 0
+            var unseen = 0, gone: [String] = []
             for start in stride(from: 0, to: todo.count, by: batch) {
                 await Compressor.work.giveWay()
                 if Task.isCancelled { break }
@@ -766,13 +774,15 @@ final class Library {
                                                  aiBlurry: old?.soft == a.soft ? old?.aiBlurry : nil, kind: a.kind, family: a.family, seen: Analyzer.version, blank: a.blank, light: a.light)
                 }
                 unseen += part.count - found.all.count
-                let end = start + part.count, seen = part.filter { found.all[$0] != nil }.map { photos[$0] }, away = unseen
-                await MainActor.run { if !Task.isCancelled { self?.unseenPhotos = away; self?.stage(.photos, end, todo.count, seen) } }
+                gone += part.filter { found.all[$0] == nil }.map { photos[$0].id }
+                let end = min(start + part.count, fresh.count), seen = part.filter { found.all[$0] != nil }.map { photos[$0] }, away = unseen
+                await MainActor.run { if !Task.isCancelled { self?.unseenPhotos = away; self?.stage(.photos, end, fresh.count, seen) } }
                 if (start / batch) % 5 == 0 { await self?.publish(results) }
                 if (start / batch) % 25 == 24 { await self?.keep(results, prints, sketches) }
             }
             if !todo.isEmpty { await self?.keep(results, prints, sketches) }   // interrompue : on reprendra d'ici
             if Task.isCancelled { return }
+            await self?.remember(tried: todo.map { photos[$0].id }, missing: gone)
 
             // 2. La même photo renvoyée en plus petit
             let sizes = photos.map { (id: $0.id, w: $0.asset.pixelWidth, h: $0.asset.pixelHeight) }, all = sketches
@@ -833,7 +843,7 @@ final class Library {
         analysisTask?.cancel(); shotTask?.cancel(); videoTask?.cancel()
         analysisCache = analysisCache.mapValues { var r = $0; r.seen = nil; return r }
         shots = shots.mapValues { var s = $0; s.seen = nil; return s }
-        looks = [:]
+        looks = [:]; away = []
         analysing = []; reading = []; watching = []
         startAnalysis(); readShots(); watchVideos()
     }
@@ -879,8 +889,9 @@ final class Library {
             var out = known.filter { alive.contains($0.key) }
             // 1. D'un coup d'œil, tout de suite. 2. Le rangement précis, en silence, quand plus personne n'attend.
             for quick in [true, false] {
-                let todo = all.filter { quick ? out[$0.id]?.seen != ShotSorter.version : out[$0.id]?.rough == true }, size = quick ? 24 : 8
-                if quick { await self?.stage(.shots, 0, todo.count) }
+                let far = await self?.away ?? [], left = all.filter { quick ? out[$0.id]?.seen != ShotSorter.version : out[$0.id]?.rough == true }, size = quick ? 24 : 8
+                let fresh = left.filter { !far.contains($0.id) }, todo = fresh + left.filter { far.contains($0.id) }
+                if quick { await self?.stage(.shots, 0, fresh.count) }
                 else { while await self?.stages.isEmpty == false, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) } }
                 for start in stride(from: 0, to: todo.count, by: size) {
                     await Compressor.work.giveWay()
@@ -894,9 +905,10 @@ final class Library {
                     await MainActor.run {
                         guard !Task.isCancelled, let self else { return }
                         if save { self.shots = snap; self.applyAnalysisCache() }
-                        if quick { self.stage(.shots, end, todo.count, seen) }
+                        if quick { self.stage(.shots, min(end, fresh.count), fresh.count, seen) }
                     }
                 }
+                if quick { await self?.remember(tried: todo.map(\.id), missing: todo.map(\.id).filter { out[$0]?.seen != ShotSorter.version }) }
             }
             await MainActor.run { if !Task.isCancelled { self?.reading = [] } }
         }
@@ -913,9 +925,10 @@ final class Library {
             await before?.value
             guard !Task.isCancelled, let known = await self?.looks else { return }
             func mod(_ it: MediaItem) -> Double { it.asset.modificationDate?.timeIntervalSince1970 ?? 0 }
-            let alive = Set(ids), todo = all.filter { known[$0.id]?.version != VideoEye.version || known[$0.id]?.mod != mod($0) }
+            let far = await self?.away ?? [], alive = Set(ids), left = all.filter { known[$0.id]?.version != VideoEye.version || known[$0.id]?.mod != mod($0) }
+            let fresh = left.filter { !far.contains($0.id) }, todo = fresh + left.filter { far.contains($0.id) }
             var out = known.filter { alive.contains($0.key) }, unseen = 0
-            await self?.stage(.videos, 0, todo.count)
+            await self?.stage(.videos, 0, fresh.count)
             for start in stride(from: 0, to: todo.count, by: 2) {
                 await Compressor.work.giveWay()
                 if Task.isCancelled { break }
@@ -930,10 +943,11 @@ final class Library {
                 await MainActor.run {
                     guard !Task.isCancelled, let self else { return }
                     if show { self.looks = snap; self.applyAnalysisCache() }
-                    self.unseenVideos = missing; self.stage(.videos, end, todo.count, seen)
+                    self.unseenVideos = missing; self.stage(.videos, min(end, fresh.count), fresh.count, seen)
                 }
             }
             if Task.isCancelled { let snap = out; Store.save(snap, "videos.json"); await MainActor.run { self?.looks = snap }; return }
+            await self?.remember(tried: todo.map(\.id), missing: todo.map(\.id).filter { out[$0] == nil })
             await MainActor.run { self?.watching = [] }
         }
     }
@@ -1449,9 +1463,10 @@ enum Lanes {
         guard n > 0 else { return }
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
             let q = OperationQueue()
-            // L'app est ouverte et quelqu'un attend ; mais si l'iPhone chauffe, on ralentit
-            let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
-            q.maxConcurrentOperationCount = hot ? min(2, width) : width; q.qualityOfService = hot ? .utility : .userInitiated
+            // Quelqu'un attend, et iOS ralentit déjà la puce tout seul. Se brider en plus triple l'attente : seulement si l'iPhone est brûlant.
+            let heat = ProcessInfo.processInfo.thermalState
+            q.maxConcurrentOperationCount = heat == .critical ? 1 : heat == .serious ? min(2, width) : width
+            q.qualityOfService = heat == .critical ? .utility : .userInitiated
             for i in 0..<n { q.addOperation { autoreleasepool { work(i) } } }
             q.addBarrierBlock { c.resume() }
         }
