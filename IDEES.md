@@ -154,3 +154,7 @@ Défaut corrigé : « Tout relire » lancé pendant une comparaison silencieuse 
 À regarder : premiers paquets de 8 puis 16 (première photo en 3 s environ au lieu de 10), une photo sur quatre regardée en détail et les autres avalées vite, une onde de la couleur de chaque photo, son sujet qui s'allume, « + 14 Mo » quand Baz trouve de la place, une vague de lumière à la fin. Seulement des photos vraiment lues et de vrais gains, aucune attente ajoutée. Rien de tout ça ne bouge avec « Réduire les animations ».
 
 Mesure : `TRI_BENCH=relecture` (relit tout, n'écrit que des nombres).
+
+**Mesuré sur un vrai iPhone 16 Pro** (26 décembre 2026, version optimisée, iPhone déjà chaud) : tout relire, soit 8 772 photos, 6 443 captures
+et 759 vidéos, prend 4 min 14. Captures finies en 3 min 05, vidéos en 1 min 04. Sur 30 vidéos, s'arrêter dès que c'est sûr : 20,7 s → 7,2 s,
+aucun verdict différent. Pas de mesure « avant » sur le même iPhone. La fluidité et les vibrations restent à juger en main.

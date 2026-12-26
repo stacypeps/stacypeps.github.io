@@ -253,7 +253,9 @@ enum Bench {
     /// Tout relire et chronométrer chaque partie. Seulement des nombres.
     static func reread(_ lib: Library) async {
         while lib.partial || lib.scanning || lib.workProgress != nil { try? await Task.sleep(for: .milliseconds(200)) }
-        let videos = lib.items.filter { $0.isVideo && !$0.isScreenRecording && $0.duration > 0 }
+        UIApplication.shared.isIdleTimerDisabled = true
+        let videos = lib.items.filter { $0.isVideo && !$0.isScreenRecording && $0.duration > 0 }.prefix(30)
+        say("galerie : photos \(lib.items.filter { !$0.isVideo && !$0.isScreenshot }.count), captures \(lib.items.filter { !$0.isVideo && $0.isScreenshot }.count), videos \(lib.items.filter(\.isVideo).count), chaleur \(ProcessInfo.processInfo.thermalState.rawValue), economie \(ProcessInfo.processInfo.isLowPowerModeEnabled)")
         await Task.detached(priority: .userInitiated) {
             var gap = 0, a = 0.0, b = 0.0
             for it in videos { autoreleasepool {
@@ -265,8 +267,9 @@ enum Bench {
             say(String(format: "videos : tout lire %.1f s, s'arreter des que c'est sur %.1f s, verdicts differents %d sur %d", a, b, gap, videos.count))
         }.value
         lib.analyseAgain()
-        let t = Date(); var alive: [String: Double] = [:], quiet = 0, near = 0
-        while quiet < 20, Date().timeIntervalSince(t) < 300 {
+        let t = Date(); var alive: [String: Double] = [:], quiet = 0, near = 0, told = 0.0
+        while quiet < 20, Date().timeIntervalSince(t) < 1500 {
+            if Date().timeIntervalSince(t) > told { say(String(format: "%.0f s : ", told) + lib.stages.map { "\($0.key) \(Int($0.value.done))/\(Int($0.value.total))" }.sorted().joined(separator: ", ") + ", chaleur \(ProcessInfo.processInfo.thermalState.rawValue)"); told += 10 }
             for (s, v) in lib.stages { alive["\(s)"] = Date().timeIntervalSince(t); if s == .compare { near = max(near, v.total) } }
             quiet = lib.workProgress == nil ? quiet + 1 : 0
             try? await Task.sleep(for: .milliseconds(50))
