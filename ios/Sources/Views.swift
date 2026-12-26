@@ -31,14 +31,20 @@ struct TriApp: App {
 struct RootView: View {
     @Environment(Library.self) private var lib
     @Environment(\.scenePhase) private var phase
+    private static let direct = ProcessInfo.processInfo.environment["TRI_SCREEN"] != nil || ProcessInfo.processInfo.environment["TRI_BENCH"] != nil
+    @State private var opening = !direct
+    @State private var built = direct
     var body: some View {
         Group {
-            switch lib.status {
-            case .authorized, .limited: MainView()
-            case .notDetermined: OnboardingView()
-            default: DeniedView()
-            }
+            if built {
+                switch lib.status {
+                case .authorized, .limited: MainView(opening: opening)
+                case .notDetermined: OnboardingView()
+                default: DeniedView()
+                }
+            } else { TriTheme.background.ignoresSafeArea() }
         }
+        .overlay { if opening { Splash(rest: { built = true }, done: { opening = false }) } }
         .task {
             await lib.start()
             if lib.status == .notDetermined, ProcessInfo.processInfo.environment["TRI_SCREEN"] != nil { await lib.requestAccess() }

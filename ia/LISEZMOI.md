@@ -1,5 +1,20 @@
 # L'IA de Bazarde
 
+Deux IA rangées dans l'app iPhone, sans internet :
+- **Bazarde** (4,2 Mo, la nôtre, décrite plus bas) dit si une photo est ratée. Ce qu'elle dit du sujet ne sert plus sur iPhone, seulement pour les vidéos et Android.
+- **Cerveau** (66 Mo) dit ce que montre la photo.
+
+## Cerveau
+- `ios/Resources/Cerveau.mlpackage`, utilisé par `ios/Sources/Family.swift`.
+- Base : SigLIP 2 ViT-B/16-256 de Google, licence Apache 2.0 (citée dans les réglages de l'app). Nous avons entraîné les deux dernières couches sur 23 860 photos publiques, des mèmes fabriqués et 665 photos difficiles corrigées à la main, puis réduit les poids à 6 bits.
+- Entrée : photo entière étirée en 256 × 256, RVB. Sortie : 17 notes qui font 1, dans l'ordre de `Family` (`image … autre, vehicule, plante, dessin`).
+- Règle : papiers + prix > 0,8 (ou prix + étiquette > 0,6), alors la plus forte ; sinon la famille dont la note dépasse 0,7 ; sinon rien.
+- Examen sur 224 photos pièges, jamais apprises : 154 justes (128 avant les corrections), 12 rangées à tort en papier, prix ou mème (34 avant). Photos au hasard rangées là : 17/1 800. Tickets 154/159, documents 272/413, captures 294/368, mèmes fabriqués 197/200. 10 ms par photo sur la puce IA d'un Mac ; iPhone à mesurer.
+- À savoir : le réglage final a été choisi sur ces mêmes 224 photos, donc le vrai score est sans doute un peu plus bas. Les mèmes d'essai sont fabriqués. Les prix et étiquettes restent la famille la plus faible.
+- Papiers d'identité : dès 0,15 la photo est protégée, même floue ou en capture. Jamais proposée, sauf une copie exacte en trop.
+- Code, à lancer dans l'ordre : `entrainement/cerveau/` `conv.py`, `vec.py`, `mots.py`, `tete.py`, puis `hesite.py` et `planche2.py` (planches de photos hésitantes), `main.py` (réponses corrigées à la main), `tete3.py`, `final3.py`. `tete3.npz` : les couches entraînées.
+- Android : export ONNX à faire.
+
 Une petite IA rangée dans l'app. Elle regarde une photo et dit deux choses : ce qu'elle montre (photo normale, ticket, document, capture d'écran, photo d'un écran) et si elle est ratée (nette, floue, doigt devant l'objectif, noire). Rien ne sort du téléphone. Elle propose, la personne décide.
 
 ## Fichiers

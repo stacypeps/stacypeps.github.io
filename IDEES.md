@@ -108,3 +108,11 @@ Défaut corrigé : « Presque identiques » gardait la première photo de la sé
 - Widget « Ce jour-là », compression des photos, version anglaise.
 - Bilan mensuel et « rouleau silencieux ».
 - Annoncer « Original sur iCloud » quand le réseau manque.
+
+## Grosse IA et ouverture (26 décembre 2026)
+- Fait : une IA bien plus forte dans l'app (17 familles : mèmes, prix, étiquettes, tableaux, tickets, plats, animaux…), le mot affiché sur chaque photo pendant l'analyse, « Trie par sujet » dans le bilan et dans l'onglet Trier.
+- Fait : papiers d'identité protégés, jamais proposés.
+- Fait : « Ce que tu jettes d'habitude », dès 8 choix et 8 sur 10 jetés. Jamais coché d'avance, jamais les photos de personnes.
+- Fait : ouverture animée, le logo avale quatre photos et claque.
+- Écarté : deviner les goûts photo par photo (1 proposition juste sur 3), famille « accident » (n'importe quoi).
+- Fait : deux photos du même genre jetées, l'app propose les autres d'un coup (« Voir les 17 autres »). Rien n'est choisi d'avance, une fois par genre, jamais les personnes ni les papiers d'identité.

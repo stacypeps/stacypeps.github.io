@@ -8,7 +8,7 @@ extension ExpressGroup {
     static func all(_ open: [MediaItem], _ m: Marks) -> [ExpressGroup] {
         func ago(_ days: Int) -> Date { Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? .distantPast }
         let month = ago(30), season = ago(90)
-        var left = open, out: [ExpressGroup] = []
+        var left = open.filter { !m.identity.contains($0.id) || m.duplicateExtras.contains($0.id) }, out: [ExpressGroup] = []
         func g(_ id: String, _ t: String, _ sub: String, sure: Bool = false, _ f: (MediaItem) -> Bool) {
             let l = left.filter(f)
             guard !l.isEmpty else { return }
@@ -26,8 +26,11 @@ extension ExpressGroup {
         g("short", "Vidéos très courtes", "Moins de 3 secondes") { $0.isShortVideo }
         g("rec", "Enregistrements d'écran", "Souvent très lourds") { $0.isScreenRecording }
         g("shots", "Vieilles captures d'écran", "Plus d'un mois") { $0.isScreenshot && $0.date < month }
-        g("paper", "Vieux papiers et photos d'écran", "Tickets et documents de plus de 3 mois") { m.utility.contains($0.id) && $0.date < season }
+        g("meme", "Mèmes et images avec texte", "Blagues, citations, affiches, plus d'un mois") { m.memes.contains($0.id) && $0.date < month }
+        g("note", "Vieux prix et étiquettes", "Rayons, codes-barres, numéros, plus d'un mois") { m.notes.contains($0.id) && $0.date < month }
+        g("paper", "Vieux papiers et photos d'écran", "Tickets, documents, tableaux de plus de 3 mois") { m.utility.contains($0.id) && $0.date < season }
         g("saved", "Images et vidéos enregistrées", "Reçues ou téléchargées, plus d'un mois") { m.saved.contains($0.id) && $0.date < month }
+        g("taste", "Ce que tu jettes d'habitude", "Le même genre de photos que celles que tu jettes 8 fois sur 10") { m.disliked.contains($0.id) }
         return out.filter(\.preselected) + out.filter { !$0.preselected }.sorted { $0.bytes > $1.bytes }
     }
 }

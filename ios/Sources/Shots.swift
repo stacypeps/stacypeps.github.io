@@ -122,12 +122,6 @@ enum ShotSorter {
     }
     private static let price = #"\d+[.,]\d{2} ?(€|\$|£|eur\b|chf\b)|(€|\$|£) ?\d+([.,]\d{2})?"#
 
-    /// Un ticket de caisse a plusieurs montants et un total. Un texte ou une lettre n'a pas les deux.
-    static func isReceipt(_ lines: [String]) -> Bool {
-        let t = plain(lines)
-        return count(t, #"(?<![\d.,/])\d{1,5}([.,]\d{3})*[.,]\d{2,3}(?![\d.,/])"#) >= 2 && count(t, #"(?<![a-z])(sub|sous-)? ?(total|totaal|totale|tota1|ttc|t\.?v\.?a|tax|vat|montant|amount|summe|importe|a payer|especes|cash|change|rendu|carte bancaire|jumlah|tunai|kembali)(?![a-z])"#) >= 1
-    }
-
     /// `lines` : le texte lu, de haut en bas. Un nom n'est donné qu'avec plusieurs preuves ; sinon c'est « Autres textes ».
     static func sort(_ lines: [String]) -> ShotInfo {
         let text = plain(lines)
@@ -190,8 +184,6 @@ enum ShotSorter {
 
     /// Beaucoup de captures ne sont en grand que sur iCloud : la version gardée sur l'iPhone (600 px) donne presque le même rangement
     static func read(_ asset: PHAsset) -> ShotInfo? { look(asset).map { info($0.img, $0.words) } }
-    /// Les lignes lues sur une photo de papier, aussitôt oubliées
-    static func text(_ asset: PHAsset) -> [String] { look(asset)?.words.map(\.text) ?? [] }
 
     private static func look(_ asset: PHAsset) -> (img: CGImage, words: [Word])? {
         let o = PHImageRequestOptions()

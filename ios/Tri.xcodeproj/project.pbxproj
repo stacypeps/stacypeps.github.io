@@ -11,6 +11,7 @@
 		08CF0B18C5E222BF3699E683 /* SwipeSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D250D36590E6B9FB3307F4BF /* SwipeSession.swift */; };
 		0BD4D4CD7292A5B4C41D52C1 /* Bench.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A6CE175C05F366459ECB22 /* Bench.swift */; };
 		13D65603784C205DF3EE51ED /* Advice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AAD68C612EFEF80792E6DCA /* Advice.swift */; };
+		141F6A7CFA7000158A27F83C /* Family.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA7D62312A7BA70B4521B11 /* Family.swift */; };
 		14F97EE8FCD11F6A7A5F41E4 /* Analyze.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0338B0FED5F119449E584569 /* Analyze.swift */; };
 		16DFC33BEB59AFEBED61EEFB /* Albums.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62AF72FA70400FB5D95DC584 /* Albums.swift */; };
 		1B3682106CB3FA4954A67242 /* Scenes.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB9B4F89998442B8FA222950 /* Scenes.swift */; };
@@ -25,8 +26,10 @@
 		6BEF08312719264CDF1A57AD /* Habits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44A366949DB853D91F322642 /* Habits.swift */; };
 		6DE2947103F7747BF646A7DD /* Plan.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEB75CD9295B7F43A463C6B9 /* Plan.swift */; };
 		7246BFF31303AA56B824E241 /* Stills.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77886C39150D5FA74EFC2C46 /* Stills.swift */; };
+		771712846A36AEB4E947A95C /* Cerveau.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = AE7FFBE06AFFD318279EE3AF /* Cerveau.mlpackage */; };
 		7AFBA2D234D6843F6BEA07D3 /* Trimmer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42F69FCCC951ACD77ED9C84E /* Trimmer.swift */; };
 		843CA80EDFC26D1A675E6E78 /* VideoEye.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78365196B0D15D935A220DD5 /* VideoEye.swift */; };
+		85025DC8545B9650A4183060 /* Splash.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6D437C89A4A530791C75BB6 /* Splash.swift */; };
 		8908E21060ABAF1EB5E9E10D /* Table.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B88BCFFD120E0381BAD5466 /* Table.swift */; };
 		90A37507261B375B4F296A36 /* GestesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA84358B0CE15FCABEE5B2C2 /* GestesTests.swift */; };
 		99F87058C7D65B7AF7E1B0FF /* FonctionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D50E88B94835D6CB56978CE7 /* FonctionsTests.swift */; };
@@ -91,9 +94,12 @@
 		81D569878B4DB00C6D15A8FA /* Viewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Viewer.swift; sourceTree = "<group>"; };
 		83B8D9C93C1F9A3E04AC926E /* GrantTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrantTests.swift; sourceTree = "<group>"; };
 		8EDBEB5757C3508E8B127698 /* BinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BinView.swift; sourceTree = "<group>"; };
+		AE7FFBE06AFFD318279EE3AF /* Cerveau.mlpackage */ = {isa = PBXFileReference; path = Cerveau.mlpackage; sourceTree = "<group>"; };
 		AEB75CD9295B7F43A463C6B9 /* Plan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Plan.swift; sourceTree = "<group>"; };
 		B26403DB7E89BEA43F09D0ED /* Shots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shots.swift; sourceTree = "<group>"; };
+		B6D437C89A4A530791C75BB6 /* Splash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Splash.swift; sourceTree = "<group>"; };
 		C5A6CE175C05F366459ECB22 /* Bench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bench.swift; sourceTree = "<group>"; };
+		CEA7D62312A7BA70B4521B11 /* Family.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Family.swift; sourceTree = "<group>"; };
 		D250D36590E6B9FB3307F4BF /* SwipeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeSession.swift; sourceTree = "<group>"; };
 		D50E88B94835D6CB56978CE7 /* FonctionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FonctionsTests.swift; sourceTree = "<group>"; };
 		DB9B4F89998442B8FA222950 /* Scenes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scenes.swift; sourceTree = "<group>"; };
@@ -133,6 +139,7 @@
 				4DF930796669752461A45F1A /* Encoder.swift */,
 				7FD2B284BCA389C6F22D675F /* Express.swift */,
 				F7286FEC8FB5222788449E5B /* Faces.swift */,
+				CEA7D62312A7BA70B4521B11 /* Family.swift */,
 				44A366949DB853D91F322642 /* Habits.swift */,
 				56E67829C1A855483FB0898E /* Home.swift */,
 				6835ED20FB6AF7DCB303C61B /* Info.plist */,
@@ -148,6 +155,7 @@
 				E4D6349BCF8E961AD574956D /* Sharpness.swift */,
 				3369FA5BF3B6E05189FD85A0 /* Shortcuts.swift */,
 				B26403DB7E89BEA43F09D0ED /* Shots.swift */,
+				B6D437C89A4A530791C75BB6 /* Splash.swift */,
 				77886C39150D5FA74EFC2C46 /* Stills.swift */,
 				D250D36590E6B9FB3307F4BF /* SwipeSession.swift */,
 				3B88BCFFD120E0381BAD5466 /* Table.swift */,
@@ -176,6 +184,7 @@
 			children = (
 				0C00D0AA6191AA3F310547C7 /* Assets.xcassets */,
 				E79254E6F2208C8F2972C98F /* Bazarde.mlpackage */,
+				AE7FFBE06AFFD318279EE3AF /* Cerveau.mlpackage */,
 				2595A0BC86C3500C2A82C1C1 /* PrivacyInfo.xcprivacy */,
 			);
 			path = Resources;
@@ -290,11 +299,13 @@
 				0BD4D4CD7292A5B4C41D52C1 /* Bench.swift in Sources */,
 				C5F9152956C386BF1FFD906F /* BinView.swift in Sources */,
 				410A5CADD58D62592F7636A5 /* Care.swift in Sources */,
+				771712846A36AEB4E947A95C /* Cerveau.mlpackage in Sources */,
 				540F8795F6661E6FBA9BB7A2 /* Compare.swift in Sources */,
 				4645BD1B3C73A2845ABDDDD7 /* Compress.swift in Sources */,
 				E1C57A6498865B3251DE3804 /* Encoder.swift in Sources */,
 				FC0B125EEBFDA31E1C15948C /* Express.swift in Sources */,
 				E15036C46D0CB49573ECEE1C /* Faces.swift in Sources */,
+				141F6A7CFA7000158A27F83C /* Family.swift in Sources */,
 				6BEF08312719264CDF1A57AD /* Habits.swift in Sources */,
 				A8B0F97E8A3D1914B47A00CE /* Home.swift in Sources */,
 				017F4BFC868CE7203C109BB9 /* Library.swift in Sources */,
@@ -309,6 +320,7 @@
 				ACF67C71BC05C4D018D0AFB5 /* Sharpness.swift in Sources */,
 				E7E7D98AED5B7DA76CF8D496 /* Shortcuts.swift in Sources */,
 				A5E03330AD2DF1DAD7EA0028 /* Shots.swift in Sources */,
+				85025DC8545B9650A4183060 /* Splash.swift in Sources */,
 				7246BFF31303AA56B824E241 /* Stills.swift in Sources */,
 				08CF0B18C5E222BF3699E683 /* SwipeSession.swift in Sources */,
 				8908E21060ABAF1EB5E9E10D /* Table.swift in Sources */,

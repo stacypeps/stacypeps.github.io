@@ -4,7 +4,7 @@ import Foundation
 
 /// La raison principale de proposer un élément (une seule par élément : on n'additionne pas les indices)
 enum Trait: String, Codable, CaseIterable {
-    case duplicate, copy, burst, blurry, failedVideo, similar, recording, screenshot, short, saved, document
+    case duplicate, copy, burst, blurry, failedVideo, similar, recording, screenshot, short, saved, document, meme, note, plat, animal, lieu, gens, vehicule, plante, dessin
 
     /// « Tu jettes 8 … sur 10 »
     var plural: String {
@@ -19,9 +19,23 @@ enum Trait: String, Codable, CaseIterable {
         case .recording: return "enregistrements d'écran"
         case .screenshot: return "captures d'écran"
         case .short: return "vidéos très courtes"
-        case .document: return "documents"
+        case .document: return "papiers et photos d'écran"
+        case .meme: return "images avec du texte"
+        case .note: return "photos de prix et d'étiquettes"
+        case .plat: return "photos de plats"
+        case .animal: return "photos d'animaux"
+        case .lieu: return "photos de lieux"
+        case .gens: return "photos de personnes"
+        case .vehicule: return "photos de véhicules"
+        case .plante: return "photos de plantes"
+        case .dessin: return "dessins"
         }
     }
+}
+
+extension Trait {
+    /// Un simple sujet : rien à redire à ces photos, sauf si tu les jettes presque toujours
+    var isTopic: Bool { [.plat, .animal, .lieu, .gens, .vehicule, .plante, .dessin].contains(self) }
 }
 
 struct Habits: Codable, Equatable {

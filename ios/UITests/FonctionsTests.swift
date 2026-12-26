@@ -35,19 +35,51 @@ final class FonctionsTests: XCTestCase {
         app.launch()
         let live = app.navigationBars["Analyse"], end = app.navigationBars["Ton bilan"]
         XCTAssertTrue(live.waitForExistence(timeout: 10) || end.exists, "l'analyse ne s'ouvre pas au premier lancement"); shot("analyse-1")
-        XCTAssertTrue(end.waitForExistence(timeout: 90), "l'analyse ne finit pas"); sleep(1); shot("analyse-bilan")
+        XCTAssertTrue(end.waitForExistence(timeout: 180), "l'analyse ne finit pas"); sleep(1); shot("analyse-bilan")
         let first = button(app, "Conseil 1"); XCTAssertTrue(first.exists)
         first.tap(); sleep(3); shot("analyse-conseil"); button(app, "Fermer").tap(); sleep(1)
         let copies = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Copies en plus petit")).firstMatch
         for _ in 0..<8 where !(copies.exists && copies.frame.maxY < app.frame.height * 0.8) { app.swipeUp(velocity: 600); sleep(1) }
+        for t in ["Mèmes et images avec texte", "Vieux prix et étiquettes"] {
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch.exists, "\(t) : rien trouvé")
+        }
         shot("analyse-suite"); XCTAssertTrue(copies.exists, "la photo renvoyée en plus petit n'est pas trouvée")
         copies.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         XCTAssertTrue(app.navigationBars["Copies en plus petit"].waitForExistence(timeout: 5)); sleep(1); shot("analyse-copies")
         XCTAssertTrue(button(app, "Supprimer").exists); button(app, "Fermer").tap(); sleep(1)
+        let known = app.staticTexts["Trie par sujet"]
+        for _ in 0..<6 where !(known.exists && known.frame.maxY < app.frame.height * 0.45) { app.swipeUp(velocity: 600); sleep(1) }
+        shot("analyse-reconnu"); XCTAssertTrue(known.exists)
+        button(app, "Trier : Animaux").tap(); XCTAssertTrue(app.staticTexts["Animaux"].waitForExistence(timeout: 5)); sleep(1); shot("sujet-animaux")
+        button(app, "Fermer").tap(); sleep(1)
+        let redo = app.buttons["Tout relire depuis le début"]
+        for _ in 0..<4 where !(redo.exists && redo.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: 600); sleep(1) }
+        redo.tap(); app.buttons["Tout relire"].firstMatch.tap()
+        XCTAssertTrue(live.waitForExistence(timeout: 10)); app.swipeDown(velocity: 2500); sleep(3); shot("analyse-relit")
+        XCTAssertTrue(end.waitForExistence(timeout: 180)); sleep(1)
         button(app, "Nettoyer pour moi").tap(); XCTAssertTrue(app.navigationBars["Nettoyer pour moi"].waitForExistence(timeout: 5))
     }
 
     /// Le lot se remplit seulement par un vrai choix, et chaque photo libérée n'y entre pas
+    func testSujets() {
+        // Depuis l'onglet Trier
+        var app = open(); sleep(3)
+        button(app, "Pile : ").tap(); sleep(1); shot("sujets-menu"); button(app, "Par sujet").tap(); sleep(1); shot("sujets-liste")
+        button(app, "Animaux").tap(); XCTAssertTrue(app.staticTexts["Animaux"].waitForExistence(timeout: 5))
+        // Deux photos du même genre jetées : les autres sont proposées, rien n'est choisi d'avance
+        app = open("tout"); sleep(5)
+        let bin = button(app, "Mettre dans la corbeille"), more = button(app, "Voir les ")
+        for _ in 0..<70 where !more.exists {
+            let next = button(app, "Planche suivante")
+            if next.exists { next.tap(); sleep(1) } else { bin.tap() }
+        }
+        XCTAssertTrue(more.exists, "aucune photo du même genre proposée"); sleep(1); shot("genre-propose"); print("GESTES genre \(more.label)")
+        more.tap(); sleep(2); shot("genre-grille")
+        app.buttons["Tout"].firstMatch.tap(); sleep(1); shot("genre-tout")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mettre à la corbeille")).firstMatch.tap(); sleep(1); shot("genre-fini")
+        XCTAssertFalse(more.exists)
+    }
+
     func testNettoyer() {
         let app = open("express")
         XCTAssertTrue(app.staticTexts["Nettoyer pour moi"].waitForExistence(timeout: 12))

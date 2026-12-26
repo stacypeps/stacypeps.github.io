@@ -11,6 +11,7 @@ struct AnalyzeView: View {
     @State private var studio: Advice?
     @State private var lives: Advice?
     @State private var express = false
+    @State private var topic: SortSource?
     @State private var heavy = false
     @State private var again = false
     /// Le bilan attend que les totaux soient calculés : jamais de « propre » affiché avant d'avoir regardé
@@ -23,7 +24,7 @@ struct AnalyzeView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     if let work { live(work) } else { verdict(advice) }
                     if !lib.partial { list(advice, done: work == nil) }
-                    if work == nil { foot }
+                    if work == nil { census; foot }
                     Color.clear.frame(height: 90)
                 }
                 .padding(.horizontal, TriTheme.margin).padding(.top, 8)
@@ -49,6 +50,7 @@ struct AnalyzeView: View {
         .fullScreenCover(item: $studio) { a in CompressAllView(preselected: Set(a.items.map(\.id))) }
         .fullScreenCover(item: $lives) { a in LiveView(preselected: Set(a.items.map(\.id))) }
         .fullScreenCover(isPresented: $express) { ExpressView() }
+        .fullScreenCover(item: $topic) { SwipeSession(source: $0) }
         .fullScreenCover(isPresented: $heavy) { SwipeSession(source: .category(.heaviest)) }
         .confirmationDialog("Tout relire depuis le début ?", isPresented: $again, titleVisibility: .visible) {
             Button("Tout relire") { lib.analyseAgain() }
@@ -87,6 +89,13 @@ struct AnalyzeView: View {
                             AssetImage(asset: seen[i].asset, target: CGSize(width: 90, height: 90), spinner: false).id(seen[i].id).transition(.opacity)
                         } else { TriTheme.surface2 }
                     }
+                    .overlay(alignment: .bottomLeading) {
+                        if seen.indices.contains(i), let word = lib.seen(seen[i]) {
+                            Text(word).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.white)
+                                .padding(.horizontal, 6).padding(.vertical, 3).background(.black.opacity(0.65), in: Capsule()).padding(4)
+                                .transition(.scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity))
+                        }
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
         }
@@ -96,6 +105,7 @@ struct AnalyzeView: View {
 
     private var now: String {
         if lib.partial { return "Lecture de ta galerie" }
+        if lib.stages[.photos]?.done == 0 { return "L'IA se prépare" }   // son premier chargement prend quelques secondes
         func n(_ s: Library.Stage, _ one: String, _ many: String) -> String? { lib.stages[s].map { "\(Fmt.count($0.done)) sur \(Fmt.items($0.total, one, many))" } }
         return n(.photos, "photo", "photos") ?? n(.shots, "capture", "captures") ?? n(.videos, "vidéo", "vidéos")
             ?? (lib.stages[.compare] != nil ? "Comparaison des photos qui se ressemblent" : lib.hashing ? "Vérification des doublons" : "Calcul du bilan")
@@ -163,6 +173,29 @@ struct AnalyzeView: View {
         case .group(let g): group = g
         case .compress: studio = a
         case .live: lives = a
+        }
+    }
+
+    /// Chaque sujet reconnu est une pile prête à trier
+    @ViewBuilder private var census: some View {
+        let known = lib.home.topics
+        if !known.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                TriSectionHeader(title: "Trie par sujet", subtitle: "Ce que l'IA a reconnu, sur ton iPhone, sans internet.").padding(.bottom, 6)
+                ForEach(known, id: \.family) { k in
+                    Button { topic = .topic(k.family) } label: {
+                        HStack(spacing: 8) {
+                            Text(k.family.plural).foregroundStyle(TriTheme.text)
+                            Spacer(minLength: 8)
+                            Text(Fmt.count(k.count)).font(.subheadline).monospacedDigit().foregroundStyle(.triText2)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                        .frame(minHeight: 48).contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressStyle()).accessibilityLabel("Trier : \(k.family.plural), \(Fmt.items(k.count))")
+                    if k.family != known.last?.family { Divider() }
+                }
+            }
         }
     }
 

@@ -39,7 +39,7 @@ struct MediaItem: Identifiable, Hashable {
 }
 
 enum Category: String, CaseIterable, Identifiable {
-    case later, heaviest, videos, live, duplicates, bursts, similar, copies, scenes, blurry, failedVideos, screenshots, saved, utility, screenRecordings, shortVideos, old, all
+    case later, heaviest, videos, live, duplicates, bursts, similar, copies, scenes, blurry, failedVideos, screenshots, saved, memes, notes, utility, screenRecordings, shortVideos, old, all
     var id: String { rawValue }
 
     var title: String {
@@ -51,6 +51,8 @@ enum Category: String, CaseIterable, Identifiable {
         case .duplicates: return "Doublons exacts"
         case .copies: return "Copies en plus petit"
         case .saved: return "Images enregistrées"
+        case .memes: return "Mèmes et images avec texte"
+        case .notes: return "Prix et étiquettes"
         case .bursts: return "Rafales"
         case .similar: return "Photos similaires"
         case .scenes: return "Même scène, autre jour"
@@ -73,13 +75,15 @@ enum Category: String, CaseIterable, Identifiable {
         case .duplicates: return "Copies identiques au fichier près, une est gardée"
         case .copies: return "Tu as la même en meilleure qualité"
         case .saved: return "Reçues dans une app ou téléchargées"
+        case .memes: return "Blagues, citations, affiches, cartes de vœux"
+        case .notes: return "Rayons, codes-barres, numéros de série, colis"
         case .bursts: return "Les photos non choisies de tes rafales"
         case .similar: return "Prises à la suite, à comparer"
         case .scenes: return "La même chose, photographiée à des moments différents"
         case .blurry: return "Floues, noires, vides ou un doigt devant, à vérifier"
         case .failedVideos: return "Noires, floues, cachées ou sans rien qui bouge"
         case .screenshots: return "Rangées par usage : codes, billets, colis, conversations"
-        case .utility: return "Tickets, documents et photos d'un écran"
+        case .utility: return "Tickets, documents, tableaux, photos d'un écran"
         case .screenRecordings: return "Souvent très lourds"
         case .shortVideos: return "Moins de 3 secondes, peut-être lancées par erreur"
         case .old: return "Fais le tri dans tes souvenirs"
@@ -87,7 +91,7 @@ enum Category: String, CaseIterable, Identifiable {
         }
     }
     /// Catégories qui dépendent de l'analyse d'image (en arrière-plan)
-    var needsAnalysis: Bool { self == .similar || self == .copies || self == .scenes || self == .blurry || self == .failedVideos || self == .utility }
+    var needsAnalysis: Bool { self == .similar || self == .copies || self == .scenes || self == .blurry || self == .failedVideos || self == .utility || self == .memes || self == .notes }
 }
 
 final class HashBox: @unchecked Sendable {
@@ -104,7 +108,7 @@ struct ExpressGroup: Identifiable {
     let items: [MediaItem]
     let preselected: Bool
     /// Peut contenir des souvenirs ou des papiers utiles : rien n'est choisi d'avance
-    var careful: Bool { id == "saved" || id == "paper" }
+    var careful: Bool { id == "saved" || id == "paper" || id == "taste" }
     var suggested: Set<String> { careful ? [] : Set(items.map(\.id)) }
     var bytes: Int64 { items.reduce(0) { $0 + $1.size } }
 }
@@ -131,6 +135,14 @@ struct Marks {
     /// Venues d'une app ou d'internet
     var saved: Set<String> = []
     var voidShots: Set<String> = []
+    var memes: Set<String> = []
+    var notes: Set<String> = []
+    /// Ce que montre chaque photo reconnue
+    var topics: [Family: Set<String>] = [:]
+    /// Papiers d'identité et cartes : jamais proposés
+    var identity: Set<String> = []
+    /// Sujets que tu jettes au moins 8 fois sur 10
+    var disliked: Set<String> = []
     var errorShots: Set<String> = []
 
     func matches(_ it: MediaItem, _ c: Category, old: Date) -> Bool {
@@ -142,6 +154,8 @@ struct Marks {
         case .duplicates: return duplicateExtras.contains(it.id)
         case .copies: return copies.contains(it.id)
         case .saved: return saved.contains(it.id)
+        case .memes: return memes.contains(it.id)
+        case .notes: return notes.contains(it.id)
         case .bursts: return burstExtras.contains(it.id)
         case .similar: return similarExtras.contains(it.id)
         case .scenes: return scenes.contains(it.id)
@@ -168,6 +182,8 @@ struct HomeStats {
     /// Conseils du plus rentable au moins rentable. Un élément n'est compté qu'une fois.
     var advice: [Advice] = []
     var moments: [PendingMoment] = []
+    /// Photos à trier par sujet, les plus nombreuses d'abord
+    var topics: [(family: Family, count: Int)] = []
     var months: [Int: MonthStat] = [:]
 
     init() {}
@@ -192,6 +208,7 @@ struct HomeStats {
             }
             compressGain += Compressor.worthIt(it, done: compressed) ? it.size - Compressor.estimate(it) : 0
         }
+        topics = marks.topics.map { f, ids in (f, ids.reduce(0) { $0 + (pending[$1] != nil ? 1 : 0) }) }.filter { $0.1 > 0 }.sorted { ($0.1, $1.0.rawValue) > ($1.1, $0.0.rawValue) }
         advice = Advice.all(items: items.filter { pending[$0.id] != nil }, marks: marks, compressed: compressed)
         potential = advice.reduce(0) { $0 + $1.gain }
         // La grande bande de l'accueil : les fichiers les plus lourds, du plus gros au plus petit
@@ -211,7 +228,7 @@ struct YearStat: Identifiable {
 
 /// Ce que l'on trie en swipant
 enum SortSource: Identifiable, Hashable {
-    case category(Category), moment(Moment), year(Int), month(Int), list(title: String, items: [MediaItem]), smart, sprint, pile(PileKind)
+    case category(Category), moment(Moment), year(Int), month(Int), list(title: String, items: [MediaItem]), smart, sprint, pile(PileKind), topic(Family)
     var id: String {
         switch self {
         case .category(let c): return c.rawValue
@@ -222,6 +239,7 @@ enum SortSource: Identifiable, Hashable {
         case .smart: return "smart"
         case .sprint: return "sprint"
         case .pile(let k): return "p-" + k.rawValue
+        case .topic(let f): return "t-" + f.rawValue
         }
     }
     var title: String {
@@ -234,6 +252,7 @@ enum SortSource: Identifiable, Hashable {
         case .smart: return "Tri intelligent"
         case .sprint: return "Tri de 60 secondes"
         case .pile(let k): return k.title
+        case .topic(let f): return f.plural
         }
     }
 }
@@ -373,6 +392,7 @@ final class Library {
     func start() async {
         status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard canRead else { return }
+        Task.detached(priority: .userInitiated) { Family.warmUp() }
         observeChanges()
         if items.isEmpty { await scan() }
     }
@@ -654,11 +674,13 @@ final class Library {
     }
 
     private func applyAnalysisCache() {
-        var b = Set<String>(), u = Set<String>()
+        var b = Set<String>(), u = Set<String>(), topics: [Family: Set<String>] = [:]
         for it in items where !it.isVideo {
             guard let r = analysisCache[it.id] else { continue }
-            if r.isBlurry { b.insert(it.id) }
-            if r.isPaper && !it.isScreenshot { u.insert(it.id) }
+            if r.isBlurry, r.family != .identite { b.insert(it.id) }
+            guard let f = r.family, !it.isScreenshot || f == .identite else { continue }
+            topics[f, default: []].insert(it.id)
+            if f.isPaper { u.insert(it.id) }
         }
         // Copie en plus petit : la même photo existe en mieux
         var better: [String: String] = [:]
@@ -701,6 +723,10 @@ final class Library {
         // Une copie n'est proposée que si la bonne version n'est pas proposée elle aussi
         m.copies = Set(better.filter { !s.contains($0.value) && !burstExtras.contains($0.value) && !b.contains($0.value) }.keys)
         m.saved = Set(items.filter { !$0.isScreenshot && !$0.isScreenRecording && !$0.isLive && !compressedIds.contains($0.id) && (savedFrom[$0.id] != nil || Origin.looksSaved($0.filename)) }.map(\.id))
+        topics[.autre] = nil; m.topics = topics
+        m.memes = topics[.image] ?? []; m.notes = (topics[.prix] ?? []).union(topics[.etiquette] ?? []); m.identity = topics[.identite] ?? []
+        // Les personnes ne sont jamais proposées, même si tu en jettes beaucoup
+        m.disliked = topics.reduce(into: []) { if let t = topic($1.key), t != .gens, (habits.outOfTen(t) ?? 0) >= 8 { $0.formUnion($1.value) } }
         m.voidShots = Set(shots.filter { $0.value.miss == .black || $0.value.miss == .empty }.keys)
         m.errorShots = Set(shots.filter { $0.value.miss != nil }.keys)
         marks = m
@@ -737,7 +763,7 @@ final class Library {
                     let id = photos[i].id, old = results[id]
                     if let s = a.sketch { sketches.set(id, s) }
                     results[id] = AnalysisResult(lum: a.lum, quality: old?.quality, similarToPrevious: old?.similarToPrevious ?? false, soft: a.soft,
-                                                 aiBlurry: old?.soft == a.soft ? old?.aiBlurry : nil, kind: a.kind, seen: Analyzer.version, blank: a.blank, light: a.light)
+                                                 aiBlurry: old?.soft == a.soft ? old?.aiBlurry : nil, kind: a.kind, family: a.family, seen: Analyzer.version, blank: a.blank, light: a.light)
                 }
                 unseen += part.count - found.all.count
                 let end = start + part.count, seen = part.filter { found.all[$0] != nil }.map { photos[$0] }, away = unseen
@@ -946,12 +972,20 @@ final class Library {
         case .sprint: return smartOrder(80)
         case .smart: return smartOrder(300)
         case .pile(let k): return pile(k)
+        case .topic(let f): return kin(f)
         }
+    }
+
+    func family(_ it: MediaItem) -> Family? { it.isScreenshot ? nil : analysisCache[it.id]?.family }
+    /// Les photos pas encore triées qui montrent la même chose, récentes d'abord
+    func kin(_ f: Family) -> [MediaItem] {
+        let ids = marks.topics[f] ?? []
+        return items.filter { ids.contains($0.id) && isPending($0) }
     }
 
     /// Ce que tu as le plus de chances de jeter et qui libère le plus de place, d'abord
     private func smartOrder(_ n: Int) -> [MediaItem] {
-        func score(_ it: MediaItem) -> Double { Double(it.size) * (trait(for: it).map(habits.tendency) ?? 0.2) }
+        func score(_ it: MediaItem) -> Double { Double(it.size) * (trait(for: it).map { $0.isTopic && habits.outOfTen($0) == nil ? 0.2 : habits.tendency($0) } ?? 0.2) }
         return Array(items.filter { isPending($0) && !marks.later.contains($0.id) }.map { ($0, score($0)) }.sorted { $0.1 > $1.1 }.prefix(n).map(\.0))
     }
 
@@ -963,10 +997,10 @@ final class Library {
         let m = marks, old = Self.threeYearsAgo
         let list = items.filter { isPending($0) && m.matches($0, c, old: old) }
         switch c {
-        case .heaviest, .videos, .duplicates, .copies, .saved, .blurry, .failedVideos, .screenRecordings: return list.sorted { $0.size > $1.size }
+        case .heaviest, .videos, .duplicates, .copies, .saved, .memes, .blurry, .failedVideos, .screenRecordings: return list.sorted { $0.size > $1.size }
         case .live: return list.sorted { $0.motion > $1.motion }
         case .bursts, .similar, .scenes, .shortVideos: return list.sorted { $0.date > $1.date }
-        case .later, .screenshots, .utility, .old: return list.sorted { $0.date < $1.date }
+        case .later, .screenshots, .utility, .notes, .old: return list.sorted { $0.date < $1.date }
         case .all: return list
         }
     }
@@ -990,11 +1024,17 @@ final class Library {
         }
     }
 
+    /// Ce que l'IA a reconnu sur une photo, en un mot
+    func seen(_ it: MediaItem) -> String? {
+        guard let r = analysisCache[it.id] else { return nil }
+        return r.isBlurry ? "Ratée" : r.family == .autre ? nil : r.family?.name
+    }
     /// Pourquoi Tri propose cet élément, en une phrase. Un indice, jamais un verdict.
     func reason(for it: MediaItem) -> String? {
         if let m = emptied(by: it) { return "La dernière qu'il te reste de ce moment : \(m.title.prefix(1).lowercased() + m.title.dropFirst())" }
         if let t = trait(for: it) {
             let why = sentence(t, it)
+            if t.isTopic { return habits.outOfTen(t).flatMap { $0 >= 6 ? "\(why). Tu en jettes \($0) sur 10" : nil } }
             guard let n = habits.outOfTen(t), n >= 6 else { return why }
             return "\(why). Tu en jettes \(n) sur 10"
         }
@@ -1024,9 +1064,13 @@ final class Library {
         if it.isScreenshot { return .screenshot }
         if it.isShortVideo { return .short }
         if marks.utility.contains(it.id) { return .document }
+        if marks.memes.contains(it.id) { return .meme }
+        if marks.notes.contains(it.id) { return .note }
         if marks.saved.contains(it.id) { return .saved }
-        return nil
+        return family(it).flatMap(topic)
     }
+    /// Le simple sujet d'une photo, s'il compte dans les habitudes
+    private func topic(_ f: Family) -> Trait? { Trait(rawValue: f.rawValue).flatMap { $0.isTopic ? $0 : nil } }
 
     private func sentence(_ t: Trait, _ it: MediaItem) -> String {
         switch t {
@@ -1051,11 +1095,21 @@ final class Library {
             guard let s = shots[it.id], s.kind != .picture, s.kind != .text else { return "Capture d'écran" }
             if let d = s.last { return "Capture, billet ou rendez-vous. Dernière date lue : \(Fmt.date(d))" }
             return "Capture, rangée dans \(s.kind.title.prefix(1).lowercased() + s.kind.title.dropFirst())"
+        case .meme: return "Image avec du texte, sans doute pas une de tes photos"
+        case .note: return analysisCache[it.id]?.family == .prix ? "Photo d'un prix ou d'un rayon" : "Photo d'une étiquette ou d'un numéro"
+        case .plat: return "Photo d'un plat"
+        case .animal: return "Photo d'un animal"
+        case .lieu: return "Photo d'un lieu"
+        case .gens: return "Photo de personnes"
+        case .vehicule: return "Photo d'un véhicule"
+        case .plante: return "Photo d'une plante"
+        case .dessin: return "Dessin"
         case .short: return "Moins de 3 secondes, peut-être lancée par erreur"
         case .document:
-            switch analysisCache[it.id]?.kind {
+            switch analysisCache[it.id]?.family {
             case .ticket: return "Ressemble à un ticket de caisse"
             case .ecran: return "Photo d'un écran"
+            case .tableau: return "Photo d'un tableau ou d'une présentation"
             case .capture: return "Ressemble à une capture d'écran"
             default: return "Ressemble à un document"
             }
@@ -1210,8 +1264,8 @@ final class Library {
     func checkChoice() -> [String] {
         let p = items.filter { !$0.isVideo && !$0.isScreenshot && !$0.isProtected && !duplicateExtras.contains($0.id) && !burstExtras.contains($0.id) && !compressedIds.contains($0.id) }.sorted { $0.date < $1.date }.prefix(3).map(\.id)
         guard p.count == 3 else { return ["pas assez de photos"] }
-        let old = (analysisCache, copyOf, decisions)
-        defer { (analysisCache, copyOf, decisions) = old; applyAnalysisCache() }
+        let old = (analysisCache, copyOf, decisions, habits)
+        defer { (analysisCache, copyOf, decisions, habits) = old; applyAnalysisCache() }
         var out: [String] = []
         func note(_ q: Float, _ close: Bool) -> AnalysisResult { AnalysisResult(lum: 100, quality: q, similarToPrevious: close, soft: 0.1, aiBlurry: nil, kind: nil, seen: Analyzer.version, blank: false, light: false) }
         func expect(_ t: String, _ sim: Set<Int>, _ cop: Set<Int>) {
@@ -1228,6 +1282,27 @@ final class Library {
         expect("la petite copie part, sa bonne version reste", [2], [0])
         analysisCache[p[2]]?.quality = 1
         expect("la bonne version est proposee, donc pas sa copie", [1], [])
+        // Papiers d'identité et goûts, à travers les vrais groupes du bilan
+        func groups(_ f: Family, blurry: Bool = false) -> [String] {
+            for i in p { analysisCache[i] = note(0.5, false); analysisCache[i]?.family = f; if blurry { analysisCache[i]?.kind = .floue } }
+            applyAnalysisCache()
+            return expressGroups().filter { g in g.items.contains { p.contains($0.id) } }.map(\.id)
+        }
+        func check(_ t: String, _ ok: Bool, _ g: [String]) { out.append("\(ok ? "ok" : "RATE \(g)") \(t)") }
+        copyOf = [:]; habits = Habits()
+        var g = groups(.autre, blurry: true); check("une photo floue est proposee", !g.isEmpty, g)
+        g = groups(.identite, blurry: true); check("une carte d'identite floue ne l'est jamais", g.isEmpty, g)
+        g = groups(.plat); check("sans habitude, un plat n'est pas propose", !g.contains("taste"), g)
+        for t in [Trait.plat, .gens] { for _ in 0..<8 { habits.learn(t, binned: true) } }
+        g = groups(.plat); check("8 plats jetes : les plats sont proposes", g.contains("taste"), g)
+        g = groups(.gens); check("8 personnes jetees : les gens ne le sont pas", !g.contains("taste"), g)
+        habits.learn(.plat, binned: false); habits.learn(.plat, binned: false); habits.learn(.plat, binned: false)
+        g = groups(.plat); check("trop de plats gardes : on arrete", !g.contains("taste"), g)
+        // Tout ce que l'IA a vraiment reconnu ici comme papier d'identité
+        (analysisCache, copyOf, decisions, habits) = old; applyAnalysisCache()
+        let real = items.filter { analysisCache[$0.id]?.family == .identite }.map(\.id)
+        g = expressGroups().filter { g in g.items.contains { real.contains($0.id) && !duplicateExtras.contains($0.id) } }.map(\.id)
+        check("\(real.count) papier(s) d'identite reconnu(s) dans la galerie, aucun propose", g.isEmpty, g)
         return out
     }
     #endif
@@ -1291,6 +1366,7 @@ struct AnalysisResult: Codable {
     var aiBlurry: Bool? = nil
     /// Ce que l'IA de Bazarde a reconnu, et sa version
     var kind: PhotoAI.Kind? = nil
+    var family: Family? = nil
     var seen: Int? = nil
     /// Une seule couleur partout : mur, poche, plafond
     var blank: Bool? = nil
@@ -1298,7 +1374,6 @@ struct AnalysisResult: Codable {
     var light: Bool? = nil
     var isDark: Bool { light != true && (lum < 18 || kind == .noire) }
     var isBlurry: Bool { isDark || blank == true || kind == .doigt || (aiBlurry ?? (kind == .floue || (soft ?? 0) >= Analyzer.blurThreshold)) }
-    var isPaper: Bool { kind?.isPaper == true }
     var isUpToDate: Bool { seen == Analyzer.version }
 }
 struct SavedState: Codable { let decisions: [String: Decision]; let freedTotal: Int64; let history: [HistoryEntry]; var compressed: [String]? = nil; var habits: Habits? = nil; var copies: [String: Int64]? = nil; var netFreed: Int64? = nil; var later: [String]? = nil }
@@ -1343,6 +1418,7 @@ struct AnalysisOutput {
     let soft: Float?
     let lum: Float
     let kind: PhotoAI.Kind?
+    let family: Family?
     let blank: Bool
     let light: Bool
     let sketch: Data?
@@ -1418,8 +1494,10 @@ final class Analyzer: @unchecked Sendable {
         let (soft, lum) = Sharpness.measure(cg), empty = Blank.photo(cg), small = max(cg.width, cg.height) < 400
         var kind = PhotoAI.kind(cg)
         if small, kind == .floue { kind = nil }   // une vignette agrandie paraît toujours floue
-        if kind == .ticket, !ShotSorter.isReceipt(ShotSorter.text(asset)) { kind = .document }
-        return AnalysisOutput(soft: small ? nil : soft, lum: lum, kind: kind, blank: empty.blank, light: empty.light, sketch: Sketches.draw(cg))
+        if kind?.isMiss == false { kind = nil }   // ce que montre la photo, c'est le Cerveau qui le dit
+        // Sur une photo ratée, seule compte la protection des papiers d'identité
+        let family = empty.blank ? nil : Family.of(cg).flatMap { kind == nil || $0 == .identite ? $0 : nil }
+        return AnalysisOutput(soft: small ? nil : soft, lum: lum, kind: kind, family: family, blank: empty.blank, light: empty.light, sketch: Sketches.draw(cg))
     }
     /// Empreinte de Vision : lente, sert seulement à comparer
     func print(_ asset: PHAsset) -> [Float]? {

@@ -47,12 +47,18 @@ struct SwipeSession: View {
     @AppStorage("lastAlbum") private var lastAlbum = ""
     @State private var recentAlbum: PHAssetCollection?
     @AppStorage("swipeHintSeen") private var hintSeen = 0
+    /// Après deux photos jetées du même genre : les autres, d'un coup
+    @State private var binned: [Family: Int] = [:]
+    @State private var offer: Offer?
+    @State private var kin: Offer?
+    @State private var kinSelection: Set<String> = []
     /// Photo d'une autre année glissée dans la pile
     @State private var found: String?
     @AppStorage("pileDay") private var pileDay = ""
     @AppStorage("pileCount") private var pileCount = 0
     private var showHint: Bool { hintSeen < 3 && index < 2 }
 
+    struct Offer: Identifiable { let family: Family; let items: [MediaItem]; var id: String { family.rawValue } }
     struct Flyer { let item: MediaItem; var offset: CGSize }
     struct UndoStep { let index: Int; let item: MediaItem; let previous: Decision?; var wasLater = false; var album: PHAssetCollection? = nil }
 
@@ -174,6 +180,17 @@ struct SwipeSession: View {
         }) { it in MediaViewer(item: it) { chosenInViewer = $0 } }
         .sheet(item: $compressing) { it in
             CompressSheet(item: it, autoStart: ProcessInfo.processInfo.environment["TRI_SCREEN"] == "compress") { skipCompressed(it) }.presentationDetents([.large])
+        }
+        .sheet(item: $kin) { o in
+            NavigationStack {
+                PickGridScreen(title: o.family.plural, items: o.items, selection: $kinSelection, commitTitle: "Mettre à la corbeille") {
+                    lib.moveToBin(kinSelection)
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    note = "\(Fmt.items(kinSelection.count)) dans la corbeille"
+                    kinSelection = []; kin = nil; refresh()
+                }
+                .toolbar { TriClose { kinSelection = []; kin = nil } }
+            }
         }
         .sheet(isPresented: $showGrid) {
             NavigationStack {
@@ -353,7 +370,7 @@ struct SwipeSession: View {
     /// Tout ce qui se lit est sous la photo, jamais dessus
     private func caption(_ it: MediaItem) -> some View {
         let left = min(index, sheetEnd - 1) - sheetStart + 1, size = sheetEnd - sheetStart
-        let why = it.id == found ? "retrouvée, \(Self.age(it.date))" : lib.reason(for: it)
+        let why = it.id == found ? "retrouvée, \(Self.age(it.date))" : lib.reason(for: it) ?? lib.seen(it)
         let hint = !showHint ? nil : index == 0 ? "À gauche : jeter. À droite : garder." : "En haut : favori. En bas : plus tard."
         return HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
@@ -370,7 +387,11 @@ struct SwipeSession: View {
 
     private var buttons: some View {
         VStack(spacing: 8) {
-            if deck == nil, !showHint, let c = current, secondsLeft == nil, Compressor.worthIt(c) {
+            if let o = offer {
+                Button("Voir les \(Fmt.count(o.items.filter(lib.isOpen).count)) autres : \(o.family.plural.lowercased())") { kin = Offer(family: o.family, items: lib.kin(o.family)); withAnimation(.snappy) { offer = nil } }
+                    .font(.subheadline.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    .transition(.opacity)
+            } else if deck == nil, !showHint, let c = current, secondsLeft == nil, Compressor.worthIt(c) {
                 Button("Compresser, gagner ≈ \(Fmt.size(c.size - Compressor.estimate(c)))") { compressing = c }
                     .font(.subheadline.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule)
             }
@@ -395,6 +416,7 @@ struct SwipeSession: View {
         undoStack.append(UndoStep(index: index, item: it, previous: lib.decisions[it.id], wasLater: lib.isLater(it), album: album))
         if undoStack.count > 300 { undoStack.removeFirst() }
         lib.decide(it, d)
+        propose(it, d)
         if index == 0 { hintSeen += 1 }
         let target = switch d {
         case .keep: CGSize(width: 600, height: offset.height + 40)
@@ -404,6 +426,20 @@ struct SwipeSession: View {
         fly(it, to: target)
         let said = d == .keep ? "Gardé" : d == .delete ? "Dans la corbeille" : "Favori"
         AccessibilityNotification.Announcement(current.map { "\(said). Suivant : \(Fmt.size($0.size)), \(lib.reason(for: $0) ?? Fmt.date($0.date))" } ?? said).post()
+    }
+
+    /// Deux photos du même genre jetées : on propose les autres, une seule fois par genre
+    private func propose(_ it: MediaItem, _ d: Decision) {
+        guard secondsLeft == nil, let f = lib.family(it) else { return }
+        guard d == .delete, f.offersMore else { if offer?.family == f { withAnimation(.snappy) { offer = nil } }; return }
+        switch source {   // elles sont déjà toutes là
+        case .topic, .category(.memes), .category(.notes), .category(.utility): return
+        default: break
+        }
+        binned[f, default: 0] += 1
+        guard binned[f] == 2 else { return }
+        let others = lib.kin(f)
+        if others.count >= 3 { withAnimation(.snappy) { offer = Offer(family: f, items: others) } }
     }
 
     private func fly(_ it: MediaItem, to target: CGSize) {
@@ -454,6 +490,7 @@ struct SwipeSession: View {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         lib.decide(step.item, step.previous)
         lib.setLater(step.item, step.wasLater)
+        if let o = offer, lib.family(step.item) == o.family { withAnimation(.snappy) { offer = nil }; binned[o.family] = 1 }
         if let a = step.album { note = "Retirée de l'album"; Task { await Albums.remove(step.item.asset, from: a) } }
         flyers.removeAll { $0.item.id == step.item.id }
         index = step.index

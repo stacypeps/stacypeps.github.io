@@ -57,6 +57,8 @@ struct DeniedView: View {
 // MARK: - Accueil
 
 struct MainView: View {
+    /// Le logo joue encore : rien ne s'ouvre par-dessus
+    var opening = false
     @Environment(Library.self) private var lib
     @State private var session: SortSource?
     @State private var showBin = false
@@ -95,9 +97,9 @@ struct MainView: View {
         .fullScreenCover(item: $session) { s in SwipeSession(source: s) }
         .fullScreenCover(isPresented: $showExpress) { ExpressView() }
         .fullScreenCover(isPresented: $showAnalyze) { AnalyzeView() }
-        .onAppear {
+        .task(id: opening) {
             let env = ProcessInfo.processInfo.environment
-            guard analysisSeen != Analyzer.version, env["TRI_BENCH"] == nil, env["TRI_SCREEN"] == nil else { return }
+            guard !opening, analysisSeen != Analyzer.version, env["TRI_BENCH"] == nil, env["TRI_SCREEN"] == nil else { return }
             analysisSeen = Analyzer.version; showAnalyze = true
         }
         .fullScreenCover(item: $compare) { c in CompareView(category: c) }
@@ -126,6 +128,7 @@ struct MainView: View {
             case "analyse": showAnalyze = true
             case "swipe", "viewer": session = .category(.heaviest)
             case "sprint": session = .sprint
+            case "tout": session = .category(.all)
             case "compress": session = .category(.videos)
             case "bin": showBin = true
             case "compressall": showCompress = true
@@ -375,15 +378,16 @@ struct SettingsView: View {
                     if !known.isEmpty { Button("Oublier mes habitudes", role: .destructive) { lib.forgetHabits() }.foregroundStyle(.triDanger) }
                 }
                 Section("Confidentialité") {
-                    Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. Une petite IA rangée dans l'app repère les photos ratées, les tickets et les documents. Quand une photo semble floue, l'IA d'Apple installée dans ton iPhone, s'il en a une, la regarde une deuxième fois, sans internet. Bazarde garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions) dans son propre espace.")
+                    Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. L'IA rangée dans l'app repère les photos ratées, les tickets, les mèmes, les prix ou les documents. Quand une photo semble floue, l'IA d'Apple installée dans ton iPhone, s'il en a une, la regarde une deuxième fois, sans internet. Bazarde garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions) dans son propre espace.")
                         .font(.footnote).foregroundStyle(.triText2)
                 }
                 Section("Bon à savoir") {
-                    Text("Les favoris et les photos notées 4 ou 5 étoiles ne sont jamais proposés. Glisser à gauche met dans la corbeille de Bazarde : rien n'est supprimé avant ta confirmation dans iOS. Les éléments supprimés restent 30 jours dans Photos › Supprimés récemment.")
+                    Text("Les favoris et les photos notées 4 ou 5 étoiles ne sont jamais proposés. Une photo de carte d'identité ou de passeport reconnue non plus, sauf si elle est en double. Glisser à gauche met dans la corbeille de Bazarde : rien n'est supprimé avant ta confirmation dans iOS. Les éléments supprimés restent 30 jours dans Photos › Supprimés récemment.")
                         .font(.footnote).foregroundStyle(.triText2)
                 }
                 Section {
                     HStack { Text("Version"); Spacer(); Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—").foregroundStyle(.triText2) }
+                    Text("L'IA est construite sur SigLIP 2 de Google (licence Apache 2.0), modifiée et entraînée pour Bazarde.").font(.footnote).foregroundStyle(.triText2)
                 }
                 }
                 

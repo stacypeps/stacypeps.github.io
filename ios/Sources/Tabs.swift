@@ -80,6 +80,11 @@ struct SortTab: View {
             }
             if !lib.partial {
                 Section("Autres façons de trier") {
+                    if !lib.home.topics.isEmpty {
+                        Menu("Par sujet", systemImage: "tag") {
+                            ForEach(lib.home.topics, id: \.family) { t in Button("\(t.family.plural) (\(Fmt.count(t.count)))") { session(.topic(t.family)) } }
+                        }
+                    }
                     Button("Nettoyer pour moi", systemImage: "wand.and.stars", action: express)
                     Button("60 secondes", systemImage: "timer") { session(.sprint) }
                     Button("Intelligent", systemImage: "arrow.up.arrow.down") { session(.smart) }
