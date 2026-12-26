@@ -34,7 +34,7 @@ extension ExpressGroup {
         g("note", "Vieux prix et étiquettes", "Rayons, codes-barres, numéros, plus d'un mois") { m.notes.contains($0.id) && $0.date < month }
         g("paper", "Vieux papiers et photos d'écran", "Tickets, documents, tableaux de plus de 3 mois") { m.utility.contains($0.id) && $0.date < season }
         g("saved", "Images et vidéos enregistrées", "Reçues ou téléchargées, plus d'un mois") { m.saved.contains($0.id) && $0.date < month }
-        g("taste", "Ce que tu jettes d'habitude", "Le même genre de photos que celles que tu jettes 8 fois sur 10") { m.disliked.contains($0.id) }
+        g("taste", "Ce que tu jettes d'habitude", "Ressemblent à celles que tu jettes 8 fois sur 10") { m.disliked.contains($0.id) }
         return out.filter(\.preselected) + out.filter { !$0.preselected }.sorted { $0.bytes > $1.bytes }
     }
 }

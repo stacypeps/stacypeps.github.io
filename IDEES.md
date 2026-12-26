@@ -122,3 +122,5 @@ Défaut corrigé : « Presque identiques » gardait la première photo de la sé
 - Fait : les captures sont rangées par ce que l'IA voit (Snapchat et stories, messages, achats, jeux…) et plus seulement par leur texte. Banque, billets, cours et messages ne sont jamais barrés d'avance.
 - Fait : « Voir celles du même genre » depuis n'importe quelle photo.
 - Fait : nouveaux sujets (vêtements, produits, immeubles…) et rangement par ressemblance. Une photo que l'IA ne sait pas nommer prend le sujet de ses voisines, le reste forme des piles « Se ressemblent ».
+- Fait : 79 sujets entraînés sur des photos publiques (trois fois plus de photos retrouvées) et une IA qui apprend de chaque choix pour mettre devant ce que tu jettes.
+- À faire : 23 sujets manquent d'exemples (tenue, sac, salle de sport, jouet…). Il faut une base publique de plus.

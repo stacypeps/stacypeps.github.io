@@ -377,10 +377,14 @@ struct SettingsView: View {
                     ForEach(known, id: \.self) { t in
                         LabeledContent(t.plural.prefix(1).uppercased() + t.plural.dropFirst(), value: "\(lib.habits.outOfTen(t) ?? 0) sur 10 à la corbeille")
                     }
-                    if !known.isEmpty { Button("Oublier mes habitudes", role: .destructive) { lib.forgetHabits() }.foregroundStyle(.triDanger) }
+                    if let n = lib.guess.outOfTen {
+                        LabeledContent("Quand l'IA dit « à jeter »", value: "juste \(n) fois sur 10")
+                    }
+                    if Taste.shared.count > 0 { LabeledContent("Choix dont elle apprend", value: Fmt.count(Taste.shared.count)) }
+                    if !known.isEmpty || Taste.shared.count > 0 { Button("Oublier mes habitudes", role: .destructive) { lib.forgetHabits() }.foregroundStyle(.triDanger) }
                 }
                 Section("Confidentialité") {
-                    Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. L'IA rangée dans l'app repère les photos ratées, les tickets, les mèmes, les prix ou les documents. Quand une photo semble floue, l'IA d'Apple installée dans ton iPhone, s'il en a une, la regarde une deuxième fois, sans internet. Bazarde garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions) dans son propre espace.")
+                    Text("Tout se passe sur ton iPhone : les photos ne sont jamais envoyées. L'IA rangée dans l'app repère les photos ratées, les tickets, les mèmes, les prix ou les documents. Quand une photo semble floue, l'IA d'Apple installée dans ton iPhone, s'il en a une, la regarde une deuxième fois, sans internet. Bazarde garde seulement de petits fichiers (tailles, résultats d'analyse, tes décisions, un résumé en chiffres de tes derniers choix) dans son propre espace.")
                         .font(.footnote).foregroundStyle(.triText2)
                 }
                 Section("Bon à savoir") {

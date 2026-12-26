@@ -15,6 +15,7 @@
 		14F97EE8FCD11F6A7A5F41E4 /* Analyze.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0338B0FED5F119449E584569 /* Analyze.swift */; };
 		16DFC33BEB59AFEBED61EEFB /* Albums.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62AF72FA70400FB5D95DC584 /* Albums.swift */; };
 		1B3682106CB3FA4954A67242 /* Scenes.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB9B4F89998442B8FA222950 /* Scenes.swift */; };
+		250AF83DE75CA56DC6836B88 /* Taste.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F0FB1AA9B0C5DC463C3661 /* Taste.swift */; };
 		2DA49E98FF5FFB71836CB12C /* Search.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39AEF3DDC8CA3698A64A4E3E /* Search.swift */; };
 		340521CED8516473C8D47916 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D88D1761F21B7D9FE7A308F /* Views.swift */; };
 		3CC3648BBD6725ABD02DEFD3 /* Piles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25C1E9E12FD527D40D439370 /* Piles.swift */; };
@@ -106,6 +107,7 @@
 		AEB75CD9295B7F43A463C6B9 /* Plan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Plan.swift; sourceTree = "<group>"; };
 		B26403DB7E89BEA43F09D0ED /* Shots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shots.swift; sourceTree = "<group>"; };
 		B6D437C89A4A530791C75BB6 /* Splash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Splash.swift; sourceTree = "<group>"; };
+		C1F0FB1AA9B0C5DC463C3661 /* Taste.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Taste.swift; sourceTree = "<group>"; };
 		C5A6CE175C05F366459ECB22 /* Bench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bench.swift; sourceTree = "<group>"; };
 		CEA7D62312A7BA70B4521B11 /* Family.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Family.swift; sourceTree = "<group>"; };
 		D250D36590E6B9FB3307F4BF /* SwipeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeSession.swift; sourceTree = "<group>"; };
@@ -170,6 +172,7 @@
 				D250D36590E6B9FB3307F4BF /* SwipeSession.swift */,
 				3B88BCFFD120E0381BAD5466 /* Table.swift */,
 				EC06A736762DA0FA3349E255 /* Tabs.swift */,
+				C1F0FB1AA9B0C5DC463C3661 /* Taste.swift */,
 				4BB3409428E0E0D763CF509A /* Theme.swift */,
 				42F69FCCC951ACD77ED9C84E /* Trimmer.swift */,
 				78365196B0D15D935A220DD5 /* VideoEye.swift */,
@@ -341,6 +344,7 @@
 				08CF0B18C5E222BF3699E683 /* SwipeSession.swift in Sources */,
 				8908E21060ABAF1EB5E9E10D /* Table.swift in Sources */,
 				4F244573AD98F542F23D620E /* Tabs.swift in Sources */,
+				250AF83DE75CA56DC6836B88 /* Taste.swift in Sources */,
 				C03B942387E2643F68FE9D3A /* Theme.swift in Sources */,
 				7AFBA2D234D6843F6BEA07D3 /* Trimmer.swift in Sources */,
 				843CA80EDFC26D1A675E6E78 /* VideoEye.swift in Sources */,

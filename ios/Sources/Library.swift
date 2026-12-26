@@ -744,6 +744,12 @@ final class Library {
         m.memes = topics[.image] ?? []; m.notes = (topics[.prix] ?? []).union(topics[.etiquette] ?? []); m.identity = guarded.union(topics[.identite] ?? [])
         // Les personnes ne sont jamais proposées, même si tu en jettes beaucoup
         m.disliked = topics.reduce(into: []) { if let t = topic($1.key), t != .gens, (habits.outOfTen(t) ?? 0) >= 8 { $0.formUnion($1.value) } }
+        // Deviné d'après tes choix. Ni les personnes, ni ce qui peut servir (banque, billets, cours, messages).
+        m.disliked.formUnion(guess.likely.filter { id in
+            guard byId[id] != nil, !m.identity.contains(id), analysisCache[id]?.family != .gens, let l = labels[id], !l.guarded else { return false }
+            if let s = l.screen, Topic.screen(s).isDelicate { return false }
+            return !l.subjects.contains { Vocabulary.shared.photos[$0].people }
+        })
         m.voidShots = Set(shots.filter { $0.value.miss == .black || $0.value.miss == .empty }.keys)
         m.errorShots = Set(shots.filter { $0.value.miss != nil }.keys)
         marks = m
@@ -803,6 +809,7 @@ final class Library {
             await self?.remember(tried: todo.map { photos[$0].id }, missing: gone)
 
             await self?.arrange(ids.reversed())
+            await self?.guessSoon(.zero)
             if Task.isCancelled { return }
 
             // 2. La même photo renvoyée en plus petit
@@ -850,6 +857,21 @@ final class Library {
         let k = await Self.cancellable { Senses.shared.kindred(ids) }
         guard !Task.isCancelled, k != kindred else { return }
         kindred = k; applyAnalysisCache()
+    }
+    /// Ce que l'IA devine de tes goûts, d'après tes choix passés
+    private(set) var guess = Taste.Guess()
+    @ObservationIgnored private var guessing: Task<Void, Never>?
+    /// Pendant que tu tries on attend une pause : un swipe ne doit jamais ralentir
+    private func guessSoon(_ wait: Duration = .milliseconds(1500)) {
+        guessing?.cancel()
+        guessing = Task { [weak self] in
+            try? await Task.sleep(for: wait)
+            guard let self, !Task.isCancelled else { return }
+            let ids = self.items.filter { !$0.isVideo && self.isPending($0) }.map(\.id)
+            let g = await Self.cancellable { Taste.shared.save(); return Taste.shared.guess(ids) }
+            guard !Task.isCancelled, g != self.guess else { return }
+            self.guess = g; self.applyAnalysisCache()
+        }
     }
     private func foundCopies(_ c: [String: String]) { copyOf = c; applyAnalysisCache() }
     private func publish(_ r: [String: AnalysisResult]) { analysisCache = r; applyAnalysisCache() }
@@ -1083,7 +1105,10 @@ final class Library {
 
     /// Ce que tu as le plus de chances de jeter et qui libère le plus de place, d'abord
     private func smartOrder(_ n: Int) -> [MediaItem] {
-        func score(_ it: MediaItem) -> Double { Double(it.size) * (trait(for: it).map { $0.isTopic && habits.outOfTen($0) == nil ? 0.2 : habits.tendency($0) } ?? 0.2) }
+        func score(_ it: MediaItem) -> Double {
+            let habit = trait(for: it).map { $0.isTopic && habits.outOfTen($0) == nil ? 0.2 : habits.tendency($0) } ?? 0.2
+            return Double(it.size) * (guess.odds[it.id].map { (habit + Double($0)) / 2 } ?? habit)
+        }
         return Array(items.filter { isPending($0) && !marks.later.contains($0.id) }.map { ($0, score($0)) }.sorted { $0.1 > $1.1 }.prefix(n).map(\.0))
     }
 
@@ -1133,6 +1158,7 @@ final class Library {
     /// Pourquoi Tri propose cet élément, en une phrase. Un indice, jamais un verdict.
     func reason(for it: MediaItem) -> String? {
         if let m = emptied(by: it) { return "La dernière qu'il te reste de ce moment : \(m.title.prefix(1).lowercased() + m.title.dropFirst())" }
+        if marks.disliked.contains(it.id), guess.likely.contains(it.id), trait(for: it).map(\.isTopic) ?? true { return "Ressemble à ce que tu jettes d'habitude" }
         if let t = trait(for: it) {
             let why = sentence(t, it)
             if t.isTopic { return habits.outOfTen(t).flatMap { $0 >= 6 ? "\(why). Tu en jettes \($0) sur 10" : nil } }
@@ -1274,11 +1300,12 @@ final class Library {
 
     private func learn(_ it: MediaItem, _ d: Decision?) {
         if let old = learned.removeValue(forKey: it.id) { habits.learn(old.trait, binned: old.binned, undo: true) }
+        Taste.shared.learn(it.id, d.map { $0 == .delete }); guessSoon()
         guard let d, let t = trait(for: it) else { return }
         habits.learn(t, binned: d == .delete)
         learned[it.id] = (t, d == .delete)
     }
-    func forgetHabits() { habits = Habits(); learned = [:]; saveState() }
+    func forgetHabits() { habits = Habits(); learned = [:]; guessing?.cancel(); Taste.shared.forget(); guess = Taste.Guess(); applyAnalysisCache(); saveState() }
 
     func restoreAll() {
         for it in binItems { learn(it, nil) }

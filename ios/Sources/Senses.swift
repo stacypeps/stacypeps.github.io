@@ -45,9 +45,11 @@ struct TopicPile: Identifiable { let topic: Topic; let count: Int; let bytes: In
 
 /// Les sujets et les mots que Bazarde connaît
 final class Vocabulary: Sendable {
-    struct Subject: Decodable, Sendable { let name: String; let rows: [Int]; let floor: Float; let people: Bool; let mean: Float; let sd: Float }
+    /// `learned` : modèle entraîné sur des photos publiques, pour les sujets qui avaient assez d'exemples. Les autres se reconnaissent aux phrases seules.
+    struct Learned: Decodable, Sendable { let row: Int; let shift: Float }
+    struct Subject: Decodable, Sendable { let name: String; let rows: [Int]; let floor: Float; let people: Bool; let mean: Float; let sd: Float; let learned: Learned? }
     struct Group: Decodable, Sendable { let name: String; let rows: [Int] }
-    struct Word: Decodable, Sendable { let names: [String]; let rows: [Int]; let screen: Bool; let mean: Float; let sd: Float }
+    struct Word: Decodable, Sendable { let names: [String]; let rows: [Int]; let screen: Bool; let mean: Float; let sd: Float; let subject: Int? }
     private struct File: Decodable { let scale: Float; let bias: Float; let photos: [Subject]; let groups: [Group]; let words: [Word] }
 
     static let shared = Vocabulary()
@@ -81,15 +83,22 @@ final class Vocabulary: Sendable {
 
     struct Label: Equatable { var subjects: [Int] = []; var screen: Int? = nil; var looksLikeScreen = false; var guarded = false }
 
+    /// Note du modèle appris. Au-dessus de 1 : on peut le dire.
+    private func learned(_ i: Int, _ r: ArraySlice<Float>) -> Float? { photos[i].learned.map { r[r.startIndex + $0.row] + $0.shift } }
+
     /// Réglé sur 22 000 photos publiques : une photo au hasard sur 10 000 est prise pour une image d'écran
     func label(_ r: ArraySlice<Float>) -> Label {
         func top(_ rows: [Int]) -> Float { rows.reduce(-99) { max($0, r[r.startIndex + $1]) } }
         func odds(_ x: Float) -> Float { 1 / (1 + exp(-x)) }
         let tops = photos.map { top($0.rows) }, best = tops.max() ?? -99
-        let subjects = photos.indices.filter { i in
+        // Jugé avec les titres de 832 photos publiques jamais vues : 41 % retrouvées, contre 13 % avec les phrases seules
+        let sure = photos.indices.compactMap { i -> (Int, Float)? in
             let p = photos[i], x = tops[i], z = (x - p.mean) / p.sd
-            return x >= best - 4 && (x > p.floor && z > 2.5 || x > p.floor - 2 && z > 5)
-        }.sorted { tops[$0] > tops[$1] }
+            let told = x >= best - 4 && (x > p.floor && z > 2.5 || x > p.floor - 2 && z > 5) ? 1 + x - p.floor : -99
+            let known = z > 2 ? learned(i, r).flatMap { $0 > 1 ? $0 : nil } ?? -99 : -99
+            return max(told, known) > -99 ? (i, max(told, known)) : nil
+        }, high0 = sure.map(\.1).max() ?? 0
+        let subjects = sure.filter { $0.1 >= high0 - 4 }.sorted { $0.1 > $1.1 }.map(\.0)
         // Hésiter entre « Snapchat » et « story », c'est être sûr du genre : les notes d'un genre s'additionnent
         let sums = groups.map { $0.rows.reduce(Float(0)) { $0 + odds(r[r.startIndex + $1]) } }, high = sums.max() ?? 0
         return Label(subjects: subjects, screen: high >= 0.005 ? sums.firstIndex(of: high) : nil, looksLikeScreen: high > 0.12 && high > 1.5 * odds(best))
@@ -98,6 +107,8 @@ final class Vocabulary: Sendable {
     /// Le nom d'une pile entière : la moyenne de vingt photos est bien plus claire qu'une seule
     func name(_ rows: [ArraySlice<Float>]) -> Int? {
         guard !rows.isEmpty else { return nil }
+        let known = photos.indices.compactMap { i in photos[i].learned == nil ? nil : (i, rows.reduce(Float(0)) { $0 + (learned(i, $1) ?? 0) } / Float(rows.count)) }
+        if let top = known.max(by: { $0.1 < $1.1 }), top.1 > 0 { return top.0 }
         let means = photos.map { p in rows.reduce(Float(0)) { sum, r in sum + p.rows.reduce(-99) { max($0, r[r.startIndex + $1]) } } / Float(rows.count) }
         guard let i = means.indices.max(by: { means[$0] < means[$1] }), means[i] > -7, (means[i] - photos[i].mean) / photos[i].sd > 2.5 else { return nil }
         return i
@@ -137,7 +148,9 @@ final class Vocabulary: Sendable {
     /// À quel point une image répond au mot. Vide : elle n'en parle pas.
     func score(_ word: Int, _ r: ArraySlice<Float>) -> Float? {
         let w = words[word], x = w.rows.reduce(-99) { max($0, r[r.startIndex + $1]) }, z = (x - w.mean) / w.sd
-        return w.screen ? (x > -3 ? x : nil) : x > -5 && z > 2.5 || x > -6.5 && z > 5 ? x : nil
+        if w.screen { return x > -3 ? x : nil }
+        let known = w.subject.flatMap { learned($0, r) } ?? -99
+        return known > 1 && z > 2 || x > -5 && z > 2.5 || x > -8 && z > 3.5 ? max(x, known - 8) : nil
     }
 }
 
@@ -187,7 +200,9 @@ final class Senses: @unchecked Sendable {
         var l = Vocabulary.shared.notes(Self.floats(d)).first.map(Vocabulary.shared.label) ?? .init(); l.guarded = guarded
         lock.withLock { data[id] = d; labels[id] = l }
     }
-    private static func floats(_ d: Data) -> [Float] {
+    /// Le résumé d'une image, sauf papier d'identité
+    func sense(_ id: String) -> Data? { lock.withLock { data[id].flatMap { $0.last == 1 ? nil : $0 } } }
+    static func floats(_ d: Data) -> [Float] {
         var f = [Float](repeating: 0, count: Vocabulary.length), n: Float = 0
         d.withUnsafeBytes { vDSP_vflt8($0.bindMemory(to: Int8.self).baseAddress!, 1, &f, 1, vDSP_Length(f.count)) }
         vDSP_svesq(f, 1, &n, vDSP_Length(f.count)); n = n.squareRoot()
