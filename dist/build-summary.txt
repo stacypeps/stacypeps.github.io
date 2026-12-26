@@ -1,1 +1,2 @@
-** BUILD SUCCEEDED **
+/Users/runner/work/stacypeps.github.io/stacypeps.github.io/ios/Sources/Sharpness.swift:4:8: error: no such module 'FoundationModels'
+** BUILD FAILED **
