@@ -16,11 +16,12 @@ Deux IA rangées dans l'app iPhone, sans internet :
 - Android : export ONNX à faire.
 
 ## Les sujets et la recherche (version 5 du Cerveau)
-- Le Cerveau donne en plus 768 nombres (`sens`), gardés sur l'iPhone pour chaque photo et chaque capture (769 octets). `ios/Resources/Sujets.bin` et `Sujets.json` : 573 phrases déjà traduites en nombres, soit 93 sujets de photos, 14 genres de captures et 516 mots à chercher. On peut en ajouter sans tout relire.
+- Le Cerveau donne en plus 768 nombres (`sens`), gardés sur l'iPhone pour chaque photo et chaque capture (769 octets). `ios/Resources/Sujets.bin` et `Sujets.json` : 616 phrases déjà traduites en nombres, soit 102 sujets de photos, 14 genres de captures et 525 mots à chercher. On peut en ajouter sans tout relire.
 - Règle d'un sujet : note au-dessus de son seuil (-4, ou -3 pour les sujets où l'IA se trompe plus) et nettement plus haute que sur des photos quelconques ; ou un peu en dessous, mais exceptionnellement haute. Les sujets trop souvent faux sur les planches publiques ont été retirés des piles (coiffure, clés, meuble, désert…), ils restent dans la recherche.
+- Par ressemblance (`Senses.kindred`) : une photo sans sujet prend celui de ses voisines (au moins 4 sur ses 15 plus proches, et 60 % d'entre elles). 96 % d'accord sur 737 photos publiques dont le sujet était déjà sûr, donc plutôt faciles. Le reste est mis en piles ; une pile entière peut recevoir un nom, sinon elle s'appelle « Se ressemblent ».
 - « Du même genre » : images à plus de 0,75 de ressemblance.
 - Vérifié à l'œil sur des photos publiques seulement. Pas de pourcentage de bonnes réponses : il n'y a pas de vraies captures d'iPhone dans la base publique, donc le rangement des captures n'est pas mesuré.
-- Code : `entrainement/sujets/` (`liste.py`, `plus.py`, `exporte.py`, `strict.py`, `proches.py`) et `entrainement/cerveau/final5.py`.
+- Code : `entrainement/sujets/` (`liste.py`, `plus.py`, `exporte.py`, `strict.py`, `proches.py`, `nouveaux.py`, `voisins.py`, `piles.py`) et `entrainement/cerveau/final5.py`.
 
 Une petite IA rangée dans l'app. Elle regarde une photo et dit deux choses : ce qu'elle montre (photo normale, ticket, document, capture d'écran, photo d'un écran) et si elle est ratée (nette, floue, doigt devant l'objectif, noire). Rien ne sort du téléphone. Elle propose, la personne décide.
 

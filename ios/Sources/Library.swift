@@ -683,11 +683,12 @@ final class Library {
     private func applyAnalysisCache() {
         var b = Set<String>(), u = Set<String>(), topics: [Family: Set<String>] = [:], piles: [Topic: Set<String>] = [:], guarded = Set<String>()
         let labels = Senses.shared.all
+        for (i, p) in kindred.piles.enumerated() { piles[.alike(i)] = Set(p.filter { byId[$0] != nil && labels[$0]?.guarded != true }) }
         for it in items where !it.isVideo {
             guard let l = labels[it.id] else { continue }
             if l.guarded { guarded.insert(it.id) }
             else if let s = l.screen, it.isScreenshot || l.looksLikeScreen { piles[.screen(s), default: []].insert(it.id) }
-            else if !it.isScreenshot { for s in l.subjects { piles[.subject(s), default: []].insert(it.id) } }
+            else if !it.isScreenshot { for s in l.subjects.isEmpty ? kindred.names[it.id].map({ [$0] }) ?? [] : l.subjects { piles[.subject(s), default: []].insert(it.id) } }
         }
         for it in items where !it.isVideo {
             guard let r = analysisCache[it.id] else { continue }
@@ -801,6 +802,9 @@ final class Library {
             if Task.isCancelled { return }
             await self?.remember(tried: todo.map { photos[$0].id }, missing: gone)
 
+            await self?.arrange(ids.reversed())
+            if Task.isCancelled { return }
+
             // 2. La même photo renvoyée en plus petit
             let sizes = photos.map { (id: $0.id, w: $0.asset.pixelWidth, h: $0.asset.pixelHeight) }, all = sketches
             let twins = await Self.cancellable { all.copies(sizes) }
@@ -839,6 +843,13 @@ final class Library {
     nonisolated private static func cancellable<T: Sendable>(_ f: @escaping @Sendable () -> T) async -> T {
         let t = Task.detached(priority: .userInitiated, operation: f)
         return await withTaskCancellationHandler { await t.value } onCancel: { t.cancel() }
+    }
+    /// Ce que l'IA comprend en comparant les photos entre elles
+    @ObservationIgnored private var kindred = Senses.Kindred()
+    private func arrange(_ ids: [String]) async {
+        let k = await Self.cancellable { Senses.shared.kindred(ids) }
+        guard !Task.isCancelled, k != kindred else { return }
+        kindred = k; applyAnalysisCache()
     }
     private func foundCopies(_ c: [String: String]) { copyOf = c; applyAnalysisCache() }
     private func publish(_ r: [String: AnalysisResult]) { analysisCache = r; applyAnalysisCache() }
@@ -1053,7 +1064,7 @@ final class Library {
         guard !marks.identity.contains(it.id) else { return nil }
         if let l = Senses.shared.label(it.id) {
             if let s = l.screen, it.isScreenshot || l.looksLikeScreen { return .screen(s) }
-            if !it.isScreenshot, let s = l.subjects.first { return .subject(s) }
+            if !it.isScreenshot, let s = l.subjects.first ?? kindred.names[it.id] { return .subject(s) }
         }
         return family(it).flatMap { $0 == .autre ? nil : .family($0) }
     }

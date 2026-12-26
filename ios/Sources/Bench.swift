@@ -233,6 +233,8 @@ enum Bench {
             for i in 0..<14_000 { Senses.shared.set("essai\(i)", v[i % 200], guarded: false) }
             var t = Date(); _ = Senses.shared.search(Vocabulary.shared.understand("chien").words); say("chercher un mot : \(Int(Date().timeIntervalSince(t) * 1000)) ms")
             t = Date(); _ = Senses.shared.alike("essai1"); say("meme genre : \(Int(Date().timeIntervalSince(t) * 1000)) ms")
+            let g = (0..<8000).map { "essai\($0)" }, few = v.count
+            t = Date(); let k = Senses.shared.kindred(g); say("ranger 8000 photos : \(Int(Date().timeIntervalSince(t) * 1000)) ms, \(k.piles.count) piles pour \(few) modeles, \(k.names.count) nommees")
             t = Date(); _ = Senses.shared.relabel(); say("retrouver les sujets de tout : \(Int(Date().timeIntervalSince(t) * 1000)) ms")
             for q in ["chiens", "Église", "tour eiffel", "chien plage", "mcdo", "zzzz", "photo de chat"] { let u = Vocabulary.shared.understand(q); say("\(q) -> \(u.words.map { Vocabulary.shared.words[$0].names[0] }), aussi \(u.others.prefix(4).map { Vocabulary.shared.words[$0].names[0] })") }
         }.value

@@ -144,18 +144,19 @@ struct SearchTab: View {
     }
 
     @ViewBuilder private var home: some View {
-        let piles = lib.home.topics, screens = piles.filter(\.topic.isScreen), photos = piles.filter { !$0.topic.isScreen }
+        let piles = lib.home.topics, screens = piles.filter(\.topic.isScreen), photos = piles.filter { !$0.topic.isScreen && !$0.topic.isAlike }, alike = piles.filter(\.topic.isAlike)
         chips(Self.ideas)
         if let p = lib.workProgress { Text("L'IA regarde encore, \(Int(p * 100)) %. Les sujets se remplissent.").font(.footnote).foregroundStyle(.triText2) }
         section("Dans tes photos", photos)
         section("Captures et images d'écran", screens)
+        section("Se ressemblent", Array(alike.prefix(20)), "L'IA n'a pas de mot pour elles, mais elles vont ensemble.")
         if piles.isEmpty, lib.workProgress == nil { TriEmpty(title: "Rien à ranger", text: "Tout est trié, ou l'IA n'a rien reconnu.", back: false) }
     }
 
-    @ViewBuilder private func section(_ title: String, _ piles: [TopicPile]) -> some View {
+    @ViewBuilder private func section(_ title: String, _ piles: [TopicPile], _ detail: String? = nil) -> some View {
         if !piles.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                TriSectionHeader(title: title)
+                TriSectionHeader(title: title, subtitle: detail)
                 LazyVGrid(columns: Self.columns, spacing: 20) {
                     ForEach(piles) { p in TopicTile(pile: p) { pick = Pick(title: p.topic.title, items: lib.kin(p.topic)) } }
                 }

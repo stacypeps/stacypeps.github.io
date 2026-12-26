@@ -82,7 +82,7 @@ struct SortTab: View {
                 Section("Autres façons de trier") {
                     if !lib.home.topics.isEmpty {
                         Menu("Par sujet", systemImage: "tag") {
-                            ForEach(lib.home.topics.prefix(20)) { t in Button("\(t.topic.title) (\(Fmt.count(t.count)))") { session(.topic(t.topic)) } }
+                            ForEach(lib.home.topics.filter { !$0.topic.isAlike }.prefix(20)) { t in Button("\(t.topic.title) (\(Fmt.count(t.count)))") { session(.topic(t.topic)) } }
                         }
                     }
                     Button("Nettoyer pour moi", systemImage: "wand.and.stars", action: express)

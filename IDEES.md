@@ -121,3 +121,4 @@ Défaut corrigé : « Presque identiques » gardait la première photo de la sé
 - Fait : onglet « Chercher ». On tape « chien », « plage », « Snapchat »… l'IA ramène les images, sans internet. Dessous, une pile par sujet, avec son poids.
 - Fait : les captures sont rangées par ce que l'IA voit (Snapchat et stories, messages, achats, jeux…) et plus seulement par leur texte. Banque, billets, cours et messages ne sont jamais barrés d'avance.
 - Fait : « Voir celles du même genre » depuis n'importe quelle photo.
+- Fait : nouveaux sujets (vêtements, produits, immeubles…) et rangement par ressemblance. Une photo que l'IA ne sait pas nommer prend le sujet de ses voisines, le reste forme des piles « Se ressemblent ».

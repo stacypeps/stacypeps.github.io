@@ -9,11 +9,14 @@ import Foundation
 enum Topic: Hashable, Identifiable {
     /// Grande famille apprise par nous, sujet précis d'une photo, genre de capture ou d'image d'écran reçue
     case family(Family), subject(Int), screen(Int)
+    /// Des photos qui vont ensemble, sans mot pour le dire
+    case alike(Int)
     var id: String {
         switch self {
         case .family(let f): return "f-" + f.rawValue
         case .subject(let i): return "s-\(i)"
         case .screen(let i): return "e-\(i)"
+        case .alike(let i): return "z-\(i)"
         }
     }
     var title: String {
@@ -21,8 +24,10 @@ enum Topic: Hashable, Identifiable {
         case .family(let f): return f.plural
         case .subject(let i): return Vocabulary.shared.photos[i].name
         case .screen(let i): return Vocabulary.shared.groups[i].name
+        case .alike: return "Se ressemblent"
         }
     }
+    var isAlike: Bool { if case .alike = self { return true } else { return false } }
     var isScreen: Bool { if case .screen = self { return true } else { return false } }
     var isDelicate: Bool { ["Banque et argent", "Billets et trajets", "Cours et notes", "Messages et discussions"].contains(title) }
     /// L'app peut proposer d'en jeter d'autres du même genre. Jamais les personnes.
@@ -31,6 +36,7 @@ enum Topic: Hashable, Identifiable {
         case .family(let f): return f.offersMore
         case .subject(let i): return !Vocabulary.shared.photos[i].people
         case .screen: return true
+        case .alike: return false   // sans mot, on ne sait pas si ce sont des gens
         }
     }
 }
@@ -54,12 +60,13 @@ final class Vocabulary: Sendable {
     private init() {
         guard let j = Bundle.main.url(forResource: "Sujets", withExtension: "json"), let b = Bundle.main.url(forResource: "Sujets", withExtension: "bin"),
               let d = try? Data(contentsOf: j), let f = try? JSONDecoder().decode(File.self, from: d), let raw = try? Data(contentsOf: b) else {
-            assertionFailure("Sujets manquants"); photos = []; groups = []; words = []; scale = 0; bias = 0; count = 0; table = []; return
+            assertionFailure("Sujets manquants"); photos = []; groups = []; words = []; scale = 0; bias = 0; count = 0; table = []; names = []; return
         }
         let v = raw.withUnsafeBytes { $0.bindMemory(to: Float16.self).map(Float.init) }, n = v.count / Self.length
         var t = [Float](repeating: 0, count: v.count)
         vDSP_mtrans(v, 1, &t, 1, vDSP_Length(Self.length), vDSP_Length(n))
         (photos, groups, words, scale, bias, count, table) = (f.photos, f.groups, f.words, f.scale, f.bias, n, t)
+        names = f.words.enumerated().flatMap { i, w in w.names.map { (Self.plain($0), i) } }
     }
 
     /// Pour chaque image, sa note avec chaque phrase connue. Au-dessus de 0 : presque sûr.
@@ -88,6 +95,14 @@ final class Vocabulary: Sendable {
         return Label(subjects: subjects, screen: high >= 0.005 ? sums.firstIndex(of: high) : nil, looksLikeScreen: high > 0.12 && high > 1.5 * odds(best))
     }
 
+    /// Le nom d'une pile entière : la moyenne de vingt photos est bien plus claire qu'une seule
+    func name(_ rows: [ArraySlice<Float>]) -> Int? {
+        guard !rows.isEmpty else { return nil }
+        let means = photos.map { p in rows.reduce(Float(0)) { sum, r in sum + p.rows.reduce(-99) { max($0, r[r.startIndex + $1]) } } / Float(rows.count) }
+        guard let i = means.indices.max(by: { means[$0] < means[$1] }), means[i] > -7, (means[i] - photos[i].mean) / photos[i].sd > 2.5 else { return nil }
+        return i
+    }
+
     // MARK: Recherche
 
     static func plain(_ s: String) -> String {
@@ -97,7 +112,7 @@ final class Vocabulary: Sendable {
     private static func stem(_ s: String) -> String { s.count > 3 && (s.hasSuffix("s") || s.hasSuffix("x")) ? String(s.dropLast()) : s }
     private static let skipped: Set<String> = ["de", "du", "des", "la", "le", "les", "un", "une", "mes", "ma", "mon", "et", "avec", "sur", "photo", "photos", "image", "images", "capture", "captures"]
 
-    private lazy var names: [(name: String, word: Int)] = words.enumerated().flatMap { i, w in w.names.map { (Self.plain($0), i) } }
+    private let names: [(name: String, word: Int)]
     private func exact(_ s: String) -> Int? { names.first { $0.name == s }?.word ?? names.first { Self.stem($0.name) == Self.stem(s) }?.word }
     private func starting(_ s: String) -> [Int] {
         var seen = Set<Int>()
@@ -178,6 +193,60 @@ final class Senses: @unchecked Sendable {
         vDSP_svesq(f, 1, &n, vDSP_Length(f.count)); n = n.squareRoot()
         vDSP_vsdiv(f, 1, &n, &f, 1, vDSP_Length(f.count))
         return f
+    }
+
+    struct Kindred: Equatable { var names: [String: Int] = [:]; var piles: [[String]] = [] }
+    /// Ce qu'une photo seule ne dit pas, ses voisines le disent. `photos` : récentes d'abord, sans les captures.
+    /// 1. Entourée de photos d'un même sujet, elle prend ce sujet (96 % d'accord sur 737 photos publiques). 2. Le reste se range par ressemblance, et une pile peut recevoir un nom.
+    func kindred(_ photos: [String]) -> Kindred {
+        let (d, l) = lock.withLock { (data, labels) }
+        let ids = photos.filter { d[$0] != nil && l[$0]?.guarded == false }, n = ids.count, len = Vocabulary.length
+        guard n > 5 else { return Kindred() }
+        let table = ids.flatMap { Self.floats(d[$0]!) }
+        var names = ids.map { l[$0]!.looksLikeScreen ? nil : l[$0]!.subjects.first }
+        let unknown = Array(ids.indices.filter { names[$0] == nil && !l[ids[$0]]!.looksLikeScreen }.prefix(12_000))
+        /// Pour chaque photo de `a`, ses voisines dans `b`
+        func near(_ a: [Int], _ b: [Int], _ limit: Float, _ use: (Int, [(at: Int, s: Float)]) -> Void) -> Bool {
+            let B = b.count == n ? table : b.flatMap { table[($0 * len)..<(($0 + 1) * len)] }
+            var t = [Float](repeating: 0, count: B.count)
+            vDSP_mtrans(B, 1, &t, 1, vDSP_Length(len), vDSP_Length(b.count))
+            for s in stride(from: 0, to: a.count, by: 256) {
+                if Task.isCancelled { return false }
+                let part = a[s..<min(s + 256, a.count)], A = part.flatMap { table[($0 * len)..<(($0 + 1) * len)] }
+                var dot = [Float](repeating: 0, count: part.count * b.count)
+                vDSP_mmul(A, 1, t, 1, &dot, 1, vDSP_Length(part.count), vDSP_Length(b.count), vDSP_Length(len))
+                dot.withUnsafeBufferPointer { p in
+                    for (r, i) in part.enumerated() {
+                        var found: [(at: Int, s: Float)] = []
+                        for c in 0..<b.count where p[r * b.count + c] > limit && b[c] != i { found.append((c, p[r * b.count + c])) }
+                        use(s + r, found)
+                    }
+                }
+            }
+            return true
+        }
+        var out = Kindred(), given: [Int: Int] = [:]
+        guard near(unknown, Array(ids.indices), 0.77, { k, found in
+            let close = found.sorted { $0.s > $1.s }.prefix(15), votes = Dictionary(grouping: close.compactMap { names[$0.at] }) { $0 }
+            guard votes.values.reduce(0, { $0 + $1.count }) >= 4, let best = votes.max(by: { ($0.value.count, $1.key) < ($1.value.count, $0.key) }), Double(best.value.count) >= 0.6 * Double(close.count) else { return }
+            given[unknown[k]] = best.key
+        }) else { return out }
+        for (i, s) in given { names[i] = s; out.names[ids[i]] = s }
+
+        let rest = unknown.filter { names[$0] == nil }
+        var links = [[Int32]](repeating: [], count: rest.count)
+        guard near(rest, rest, 0.78, { k, found in links[k] = found.map { Int32($0.at) } }) else { return Kindred() }
+        // La plus entourée d'abord : elle et ses voisines font une pile
+        var free = [Bool](repeating: true, count: rest.count), count = links.map(\.count)
+        while let top = count.indices.max(by: { count[$0] < count[$1] }), count[top] >= 5 {
+            let pile = [top] + links[top].map(Int.init).filter { free[$0] }
+            for i in pile { free[i] = false; count[i] = -1 }
+            for i in pile { for j in links[i] where free[Int(j)] { count[Int(j)] -= 1 } }
+            let own = pile.map { ids[rest[$0]] }
+            if let s = Vocabulary.shared.name(Vocabulary.shared.notes(pile.flatMap { table[(rest[$0] * len)..<((rest[$0] + 1) * len)] })) { for id in own { out.names[id] = s } }
+            else { out.piles.append(own) }
+        }
+        return out
     }
 
     /// Les images qui parlent de tous ces mots, les plus sûres d'abord

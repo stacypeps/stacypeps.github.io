@@ -8,8 +8,26 @@ G={'Snapchat et stories':'Snapchat,Story','Réseaux sociaux':'Instagram,TikTok,T
 OUT=set("Ticket de caisse,Facture et papier,Étiquette,Papier d'identité,Carte bancaire,Argent,Prix en magasin,Tableau,Diapo,Télé,Jeu vidéo sur écran,Écran d'ordinateur,Photo noire,Photo floue,Photo de poche,Coiffure,Désert,Clés,Danse,Meuble,Blessure,Barbe".split(','))
 FIN=set("Ordinateur,Téléphone,Livre,Notes manuscrites,Cours et exercices,Affiche,Menu,Colis,Médicament,Restaurant,Fête et soirée,Classe et école,Bureau,Ongles et mains,Graffiti,Maquillage,Tatouage,Parfum,Anniversaire,Chambre,Salle de bain,Magasin,Courses,Outils et réparation,Câbles et électronique,Hôpital,Bijoux et montre,Selfie miroir,Statue,Sac,Tenue,Chaussures".split(','))
 GENS=set("Selfie,Selfie miroir,Portrait,Groupe d'amis,Bébé,Enfant,Mariage,Anniversaire,Fête et soirée,Maquillage,Tatouage,Ongles et mains,Tenue".split(','))
-P0=dict(L.lire(L.PHOTO)); assert OUT|FIN|GENS<=set(P0)
-ph=[{'name':a,'rows':[row(p) for p in ps],'floor':-3. if a in FIN else -4.,'people':a in GENS} for a,ps in P0.items() if a not in OUT]
+N={"Vêtements":"a t-shirt laid flat;a photo of a folded sweater;a jacket on a hanger;a hoodie laid on the floor;a pair of jeans laid flat;a tracksuit laid flat;clothes for sale;a close-up of clothing fabric;a shirt on a bed;a puffer jacket;a football jersey laid flat",
+"Marques et étiquettes de vêtements":"a close-up of a clothing brand tag;a clothing size label;an embroidered logo on clothing",
+"Chaussures":"a pair of sneakers;a photo of shoes;a sneaker held in a hand;sneakers in a shoe box;the sole of a shoe",
+"Colis":"a cardboard box;a parcel ready to ship;a shipping label on a package;a plastic mailing bag",
+"Personnes en entier":"a man standing;a woman standing;a full body photo of a person;a person posing outdoors",
+"Torse et muscles":"a shirtless man;a man flexing his muscles;a photo of abs",
+"Jambes et pieds":"a photo of feet;a photo of legs",
+"Mur et sol":"a photo of a wall;a photo of a floor;a photo of a ceiling;floor tiles",
+"Ville et immeubles":"an apartment building;a city skyline;tall buildings;a house",
+"Électroménager":"a washing machine;a refrigerator;a microwave oven;a kitchen appliance",
+"Cosmétiques et soins":"a cosmetic product;a skincare bottle;a tube of cream;a shampoo bottle",
+"Emballages et produits":"a product in its packaging;a food package;a box of a product",
+"Boissons en bouteille":"a plastic bottle;a can of soda;a bottle of water",
+"Écran de voiture et compteur":"a car speedometer;a car infotainment screen",
+"Foule":"a crowd of people;people in the street","Drapeau":"a flag","Affiches et enseignes":"a store sign;a billboard;a neon sign"}
+M={"Vêtements":("Vêtements",-4.5),"Personnes en entier":("Personnes debout",-5.5),"Ville et immeubles":("Immeubles et maisons",-5.5),"Électroménager":("Électroménager",-5.),"Cosmétiques et soins":("Cosmétiques et soins",-5.5),"Emballages et produits":("Produits et emballages",-5.),"Boissons en bouteille":("Bouteilles et canettes",-5.),"Foule":("Foule",-5.),"Affiches et enseignes":("Enseignes",-5.)}
+P0=dict(L.lire(L.PHOTO)); P0["Chaussures"]+=N["Chaussures"].split(';'); PLUSF={"Chaussures":-4.5}
+for a,(b,lim) in M.items(): P0[b]=N[a].split(';'); PLUSF[b]=lim
+GENS|={"Personnes debout","Foule"}; assert OUT|FIN|GENS<=set(P0)
+ph=[{'name':a,'rows':[row(p) for p in ps],'floor':PLUSF.get(a,-3. if a in FIN else -4.),'people':a in GENS} for a,ps in P0.items() if a not in OUT]
 sh=dict(L.lire(L.SHOT)); sr={a:[row(p) for p in ps] for a,ps in sh.items()}; assert set(sh)=={x for v in G.values() for x in v.split(',')},set(sh)^{x for v in G.values() for x in v.split(',')}
 gr=[{'name':a,'rows':[r for x in v.split(',') for r in sr[x]]} for a,v in G.items()]
 words=[{'names':[a.lower()],'rows':next((x['rows'] for x in ph if x['name']==a),None) or [row(p) for p in ps]} for a,ps in P0.items()]+[{'names':[a.lower()],'rows':r} for a,r in sr.items()]

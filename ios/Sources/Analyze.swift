@@ -183,7 +183,7 @@ struct AnalyzeView: View {
     /// Chaque sujet reconnu est une pile prête à trier
     @State private var all = false
     @ViewBuilder private var census: some View {
-        let known = lib.home.topics
+        let known = lib.home.topics.filter { !$0.topic.isAlike }
         if !known.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 TriSectionHeader(title: "Trie par sujet", subtitle: "Ce que l'IA a reconnu, sur ton iPhone, sans internet.").padding(.bottom, 6)
