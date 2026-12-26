@@ -235,11 +235,13 @@ struct ShotsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var session: SortSource?
     @State private var pick: Pick?
+    @State private var groups: [ShotGroup] = []
+    /// Rien tant qu'on ne sait pas : jamais « tout est trié » par erreur
+    @State private var left: Bool?
     var body: some View {
-        let groups = lib.shotGroups
         NavigationStack {
             Group {
-            if groups.isEmpty, lib.shotProgress == nil, lib.queue(for: Category.screenshots).isEmpty {
+            if left == nil { Color.clear } else if groups.isEmpty, left == false {
                 TriEmpty(title: "Tout est trié", text: "Tes prochaines captures arriveront ici.")
             } else {
             ScrollView {
@@ -247,7 +249,7 @@ struct ShotsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Rangées par Baz").font(.big(52)).lineLimit(1).minimumScaleFactor(0.6)
                         Text("Le texte est lu sur ton iPhone, puis oublié. Bazarde range, c'est toi qui choisis.").font(.subheadline).foregroundStyle(.triText2)
-                        if let p = lib.shotProgress { Text("Lecture des captures, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2) }
+                        if lib.working { WorkNote() }
                     }
                     ForEach(groups) { g in
                         StripRow(title: g.title, detail: g.detail, count: g.items.count, bytes: g.items.reduce(0) { $0 + $1.size }, covers: Array(g.items.prefix(8))) {
@@ -264,6 +266,7 @@ struct ShotsView: View {
             .navigationTitle("Captures d'écran").navigationBarTitleDisplayMode(.inline)
             .toolbar { TriClose { dismiss() } }
         }
+        .task(id: "\(lib.sortedTurn) \(lib.decisions.count) \(lib.items.count)") { let s = await lib.shelves(); if !Task.isCancelled { groups = s.groups; left = s.left } }
         .fullScreenCover(item: $session) { SwipeSession(source: $0) }
         .sheet(item: $pick) { PickSheet(pick: $0) }
     }

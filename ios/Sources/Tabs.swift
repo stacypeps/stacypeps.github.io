@@ -12,6 +12,7 @@ enum TriTab: String, CaseIterable, Identifiable {
 /// Corbeille avec son poids, et réglages : en haut à droite de chaque onglet
 struct TabTools: ToolbarContent {
     @Environment(Library.self) private var lib
+    var ink = TriTheme.text
     let bin: () -> Void, settings: () -> Void
     var body: some ToolbarContent {
         let n = lib.partial ? 0 : lib.binCount
@@ -24,9 +25,9 @@ struct TabTools: ToolbarContent {
                 }
                 .animation(.snappy, value: n)
             }
-                .tint(n > 0 ? TriTheme.danger : TriTheme.text)
+                .foregroundStyle(n > 0 && ink == TriTheme.text ? TriTheme.danger : ink).tint(n > 0 && ink == TriTheme.text ? TriTheme.danger : ink)
                 .accessibilityLabel(n > 0 ? "Corbeille de Bazarde, \(Fmt.items(n)), \(Fmt.size(lib.binBytes))" : "Corbeille de Bazarde, vide")
-            Button(action: settings) { Image(systemName: "gearshape") }.tint(TriTheme.text).accessibilityLabel("Réglages")
+            Button(action: settings) { Image(systemName: "gearshape").foregroundStyle(ink) }.tint(ink).accessibilityLabel("Réglages")
         }
     }
 }
@@ -117,11 +118,11 @@ struct SpaceTab: View {
                 Text(h.potential > 0 ? "à examiner" : "de photos et de vidéos").font(.headline)
                 Text("Sur \(Fmt.size(h.photoBytes + h.videoBytes)). Rien n'est supprimé sans toi.")
                     .font(.footnote).foregroundStyle(.triText2)
-                if let p = lib.workProgress { Text("Baz regarde encore, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2) }
+                if lib.working { WorkNote() }
             }
             VStack(alignment: .leading, spacing: 16) {
                 VStack(spacing: 8) {
-                    TriPrimaryButton(title: lib.workProgress == nil ? "Voir mon bilan" : "Voir Baz travailler", action: analyze)
+                    TriPrimaryButton(title: !lib.working ? "Voir mon bilan" : "Voir Baz travailler", action: analyze)
                     Text("Ce qui libère le plus de place, dans l'ordre.").font(.footnote).foregroundStyle(.triText2)
                 }
                 VStack(spacing: 0) {

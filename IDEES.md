@@ -158,3 +158,17 @@ Mesure : `TRI_BENCH=relecture` (relit tout, n'écrit que des nombres).
 **Mesuré sur un vrai iPhone 16 Pro** (26 décembre 2026, version optimisée, iPhone déjà chaud) : tout relire, soit 8 772 photos, 6 443 captures
 et 759 vidéos, prend 4 min 14. Captures finies en 3 min 05, vidéos en 1 min 04. Sur 30 vidéos, s'arrêter dès que c'est sûr : 20,7 s → 7,2 s,
 aucun verdict différent. Pas de mesure « avant » sur le même iPhone. La fluidité et les vibrations restent à juger en main.
+
+## Fini les blocages, et on parle à Baz (27 décembre 2026)
+Cause des blocages : tout le classement se refaisait sur le fil de l'écran à chaque paquet de photos lu. Les essais se faisaient sur 158 éléments : invisible.
+Les mesures se font maintenant avec 19 300 éléments (`TRI_BENCH=gros`, simulateur seulement).
+- Classement, lecture des fichiers au lancement, lot de « Nettoyer pour moi » et rangement des captures : calculés à côté, l'écran n'attend plus.
+- Le pourcentage et la lumière se redessinent seuls, pas l'écran entier. Le flou de la lumière est dessiné une fois, plus à chaque image.
+- Pendant qu'on trie, l'analyse passe après le doigt. Écran d'analyse ouvert : toute la puissance.
+- Mêmes conseils et mêmes sujets qu'avant.
+
+L'onglet Baz : retour de l'utilisateur, « c'est gris, c'est sec, on ne sait pas qu'il y a une IA ».
+- Baz en grand sur un soleil qui bouge. Il dit ses trouvailles une par une, avec de vrais chiffres et un bouton. On le touche, il croque.
+- On lui écrit : « libère 5 Go », « mes photos ratées », « chien 2023 », « mes vidéos les plus lourdes ». Il répond avec les photos et un bouton. S'il ne sait pas, il le dit.
+- Il ne supprime rien depuis la discussion : chaque réponse mène à une planche où l'on choisit.
+- Revient sur « écarté : un assistant qui discute ». Ce n'est pas un modèle de langage : dates, poids, genres de fichiers, demandes connues et mots reconnus dans les images. Tout est sur l'iPhone.

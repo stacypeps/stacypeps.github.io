@@ -570,15 +570,25 @@ struct CompressAllView: View {
     @State private var deleting = false
     @State private var freed: Int64?
 
-    private func gain(_ v: MediaItem) -> Int64 { max(0, v.size - Compressor.estimate(v, quality: quality)) }
-    private var shown: [MediaItem] {
+    /// Le tri et les gains, calculés quand un filtre change : pas à chaque image pendant qu'on fait défiler
+    @State private var shown: [MediaItem] = []
+    @State private var gains: [String: Int64] = [:]
+    /// Même au plus petit format, rien d'utile à gagner
+    @State private var nothing = false
+    private struct Filter: Equatable { let sort: VideoSort, only4K: Bool, onlyHere: Bool, cloud: Int, quality: String }
+    private var filter: Filter { Filter(sort: sort, only4K: only4K, onlyHere: onlyHere, cloud: cloud.count, quality: qualityRaw) }
+    private func gain(_ v: MediaItem) -> Int64 { gains[v.id] ?? 0 }
+    private func arrange() {
+        let g = Dictionary(videos.map { ($0.id, max(0, $0.size - Compressor.estimate($0, quality: quality))) }, uniquingKeysWith: { a, _ in a })
+        gains = g
+        nothing = videos.reduce(Int64(0)) { $0 + max(0, $1.size - Compressor.estimate($1, quality: .hd720)) } < 5_000_000
         let l = videos.filter { (!only4K || max($0.asset.pixelWidth, $0.asset.pixelHeight) >= 3840) && (!onlyHere || !cloud.contains($0.id)) }
         switch sort {
-        case .gain: return l.map { ($0, gain($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
-        case .size: return l.sorted { $0.size > $1.size }
-        case .long: return l.sorted { $0.duration > $1.duration }
-        case .recent: return l.sorted { $0.date > $1.date }
-        case .old: return l.sorted { $0.date < $1.date }
+        case .gain: shown = l.sorted { g[$0.id] ?? 0 > g[$1.id] ?? 0 }
+        case .size: shown = l.sorted { $0.size > $1.size }
+        case .long: shown = l.sorted { $0.duration > $1.duration }
+        case .recent: shown = l.sorted { $0.date > $1.date }
+        case .old: shown = l.sorted { $0.date < $1.date }
         }
     }
     private var gain: Int64 {
@@ -618,20 +628,19 @@ struct CompressAllView: View {
         }
         .onAppear {
             guard videos.isEmpty else { return }
-            videos = lib.studioVideos
+            videos = lib.studioVideos; arrange()
             selection = preselected.intersection(videos.map(\.id))
         }
         .sheet(item: $testing, onDismiss: {
             // La vidéo a pu être compressée depuis la feuille
-            videos = lib.studioVideos
+            videos = lib.studioVideos; arrange()
             selection.formIntersection(videos.map(\.id))
         }) { CompressSheet(item: $0) }
+        .onChange(of: filter) { withAnimation(.snappy) { arrange() } }
     }
 
     /// Un gain minuscule ne s'affiche pas en géant
     private var small: Bool { gain < 5_000_000 }
-    /// Même au plus petit format, rien d'utile à gagner
-    private var nothing: Bool { videos.reduce(Int64(0)) { $0 + max(0, $1.size - Compressor.estimate($1, quality: .hd720)) } < 5_000_000 }
 
     private var picker: some View {
         ZStack(alignment: .bottom) {

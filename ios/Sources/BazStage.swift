@@ -3,9 +3,13 @@ import Photos
 
 // MARK: - Baz au travail : tes vraies photos défilent, il les regarde, dit ce qu'il voit et les avale. La lumière prend leurs couleurs.
 
-/// La lumière autour de l'écran. Seul un dégradé tourne sous un cadre fixe : l'analyse garde toute la puissance de l'iPhone.
+/// Les couleurs des dernières photos lues. Seule la lumière les écoute : l'écran ne se redessine pas à chaque photo avalée.
+@MainActor @Observable final class Glow { var colors = BazLight.rest }
+
+/// La lumière autour de l'écran. Le flou est dessiné une seule fois, puis un dégradé tourne dessous : l'analyse garde toute la puissance de l'iPhone.
 struct BazLight: View {
-    let colors: [Color]
+    let glow: Glow
+    @State private var ring: UIImage?
     @State private var turn = false
     @State private var breath = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,37 +17,47 @@ struct BazLight: View {
     var body: some View {
         GeometryReader { g in
             let side = hypot(g.size.width, g.size.height)
-            AngularGradient(colors: colors + colors.prefix(1), center: .center)
-                .frame(width: side, height: side)
-                .rotationEffect(.degrees(turn ? 360 : 0))
-                .position(x: g.size.width / 2, y: g.size.height / 2)
-                .mask {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 54, style: .continuous).strokeBorder(lineWidth: 26).blur(radius: 20).opacity(breath ? 1 : 0.6)
-                        RoundedRectangle(cornerRadius: 54, style: .continuous).strokeBorder(lineWidth: 5).blur(radius: 2)
-                    }
+            Group {
+                if let ring {
+                    AngularGradient(colors: glow.colors + glow.colors.prefix(1), center: .center)
+                        .frame(width: side, height: side)
+                        .rotationEffect(.degrees(turn ? 360 : 0))
+                        .position(x: g.size.width / 2, y: g.size.height / 2)
+                        .mask { Image(uiImage: ring).resizable() }
+                        .opacity(breath ? 1 : 0.7)
+                        .onAppear {
+                            guard !reduceMotion else { breath = true; return }
+                            withAnimation(.linear(duration: 7).repeatForever(autoreverses: false)) { turn = true }
+                            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { breath = true }
+                        }
                 }
+            }
+            .task(id: g.size) { ring = Self.draw(g.size) }
         }
         .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
-        .onAppear {
-            guard !reduceMotion else { breath = true; return }
-            withAnimation(.linear(duration: 7).repeatForever(autoreverses: false)) { turn = true }
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { breath = true }
-        }
+    }
+    private static func draw(_ size: CGSize) -> UIImage? {
+        guard size.width > 1, size.height > 1 else { return nil }
+        let r = ImageRenderer(content: ZStack {
+            RoundedRectangle(cornerRadius: 54, style: .continuous).strokeBorder(lineWidth: 26).blur(radius: 20)
+            RoundedRectangle(cornerRadius: 54, style: .continuous).strokeBorder(lineWidth: 5).blur(radius: 2)
+        }.frame(width: size.width, height: size.height))
+        r.scale = 1
+        return r.uiImage
     }
     static let sun = Color(red: 1, green: 0.84, blue: 0.04)
     static let rest: [Color] = [sun, .orange, Color(red: 1, green: 0.36, blue: 0.3), sun, .orange]
 }
 
 /// La bouche, qu'on peut ouvrir et fermer en douceur
-private struct BazFace: Shape {
+struct BazFace: Shape {
     var angle: Double
     var animatableData: Double { get { angle } set { angle = newValue } }
     func path(in r: CGRect) -> Path { BazMark.shape(r.width, angle: angle) }
 }
 
 struct BazStage: View {
-    @Binding var light: [Color]
+    let glow: Glow
     @Environment(Library.self) private var lib
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -185,7 +199,7 @@ struct BazStage: View {
             wave = b.color ?? BazLight.sun; bites += 1
             // La photo rejoint sa pile : son sujet s'allume
             move(.spring(duration: 0.25, bounce: 0.5)) { hit = lib.topic(of: b.item) }
-            if let c = b.color { move(.easeInOut(duration: 0.7)) { light = [BazLight.sun, c] + light.dropFirst().prefix(3) } }
+            if let c = b.color { move(.easeInOut(duration: 0.7)) { glow.colors = [BazLight.sun, c] + glow.colors.dropFirst().prefix(3) } }
             scan = 0
             move(.snappy(duration: quick ? 0.2 : 0.34)) { belt.removeFirst(); eaten = nil }
             await pause(quick ? 60 : 90)

@@ -22,11 +22,12 @@ enum Bench {
         case "galerie": await gallery(lib)
         case "choix":
             while lib.partial || lib.scanning || lib.workProgress != nil { try? await Task.sleep(for: .milliseconds(200)) }
-            lib.checkChoice().forEach { say($0) }
+            (Ask.check() + lib.checkChoice()).forEach { say($0) }
         case "analyse": await sources(lib)
         case "captures": await shots(lib)
         case "sens": await senses(lib); say("fini")
         case "relecture": await reread(lib)
+        case "gros": await big(lib)
         case "copie": await copy(lib)
         case "efface": try? FileManager.default.removeItem(at: copies); say("efface")
         case "icloud": await cloud(lib)
@@ -250,6 +251,51 @@ enum Bench {
         say("conseils : \(lib.home.advice.map { "\($0.title) \($0.items.count), \(Fmt.size($0.gain))" }.joined(separator: " | "))")
     }
 
+    /// Simulateur : chaque élément compte pour `TRI_GROS`, pour avoir la taille d'une vraie galerie
+    #if targetEnvironment(simulator)
+    nonisolated static let times = ProcessInfo.processInfo.environment["TRI_GROS"].flatMap { Int($0) } ?? 1
+    #else
+    nonisolated static let times = 1
+    #endif
+    /// Temps passés sur le fil de l'écran par les gros calculs, en ms
+    static var costs: [String: [Double]] = [:]
+    static func cost(_ name: String, _ t: Date) { if mode != nil { costs[name, default: []].append(Date().timeIntervalSince(t) * 1000) } }
+    /// Les gels de l'écran pendant que Baz travaille sur une grosse galerie
+    static func big(_ lib: Library) async {
+        let meter = Frames(), t = Date(), env = ProcessInfo.processInfo.environment; meter.start()
+        while lib.partial || lib.scanning { try? await Task.sleep(for: .milliseconds(20)) }
+        say("ouverture \(since(t)), \(lib.items.count) elements : \(meter.report())")
+        if env["TRI_TOURS"] == "2" {   // trier pendant que Baz lit
+            try? await Task.sleep(for: .seconds(2)); _ = meter.report()
+            var calls: [Double] = []
+            for i in 0..<30 {
+                let t = Date(); meter.at = i; drive?(i % 3 == 0 ? .delete : .keep); calls.append(Date().timeIntervalSince(t) * 1000)
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            say("trier pendant l'analyse : \(meter.report())"); say(String(format: "appel median %.1f ms, pire %.1f ms", calls.sorted()[15], calls.max()!)); return
+        }
+        if env["TRI_TOURS"] == "3" {   // faire défiler une grille de plusieurs milliers de photos
+            try? await Task.sleep(for: .seconds(4))
+            func find(_ v: UIView) -> [UIScrollView] { (v as? UIScrollView).map { [$0] } ?? [] + v.subviews.flatMap(find) }
+            let win = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+            var top = win?.rootViewController; while let p = top?.presentedViewController { top = p }
+            guard let sc = top.map({ find($0.view) })?.max(by: { $0.contentSize.height < $1.contentSize.height }) else { say("rien a defiler"); return }
+            _ = meter.report()
+            let end = Date().addingTimeInterval(10)
+            while Date() < end { sc.contentOffset.y += 45; try? await Task.sleep(for: .milliseconds(8)) }
+            say("defiler \(Int(sc.contentOffset.y)) points : \(meter.report())")
+            for (k, v) in costs where k == "vignette" { say("\(k) : \(v.count) fois, pire \(Int(v.max()!)) ms, total \(Int(v.reduce(0, +))) ms") }
+            return
+        }
+        if env["TRI_TOURS"] == "1" { try? await Task.sleep(for: .seconds(5)); say("ecran \(env["TRI_SCREEN"] ?? "") : \(meter.report())"); return }
+        for i in 1...4 {
+            try? await Task.sleep(for: .seconds(8))
+            say("\(i * 8) s, \(lib.stages.map { "\($0.key) \(Int($0.value.done))/\(Int($0.value.total))" }.sorted().joined(separator: ", ")) : \(meter.report())")
+        }
+        meter.stop()
+        for (k, v) in costs.sorted(by: { $0.key < $1.key }) { say("\(k) : \(v.count) fois, pire \(Int(v.max()!)) ms, total \(Int(v.reduce(0, +))) ms") }
+    }
+
     /// Tout relire et chronométrer chaque partie. Seulement des nombres.
     static func reread(_ lib: Library) async {
         while lib.partial || lib.scanning || lib.workProgress != nil { try? await Task.sleep(for: .milliseconds(200)) }
@@ -397,7 +443,7 @@ enum Bench {
             var worst = 0.0; let end = Date().addingTimeInterval(10)
             while Date() < end { let a = Date(); try? await Task.sleep(for: .milliseconds(10)); worst = max(worst, Date().timeIntervalSince(a) - 0.01) }
             say(String(format: "%d s : %d elements, photos %.1f %%, captures %.1f %%, pire gel %.0f ms, floues %d, similaires %d, scenes %d, captures lues %d, chaleur %d", i * 10, lib.items.count, (lib.analysisProgress ?? 1) * 100, (lib.shotProgress ?? 1) * 100, worst * 1000, lib.blurry.count, lib.similarGroups.count, lib.sceneGroups.count, lib.shots.count, ProcessInfo.processInfo.thermalState.rawValue))
-            if lib.analysisProgress == nil, lib.shotProgress == nil, i > 1, ProcessInfo.processInfo.environment["TRI_TOURS"] == nil { say("rangement \(lib.shotGroups.map { "\($0.title) \($0.items.count)" })"); break }
+            if lib.analysisProgress == nil, lib.shotProgress == nil, i > 1, ProcessInfo.processInfo.environment["TRI_TOURS"] == nil { say("rangement \(await lib.shelves().groups.map { "\($0.title) \($0.items.count)" })"); break }
         }
     }
 }

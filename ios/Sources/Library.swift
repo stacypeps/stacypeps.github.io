@@ -290,17 +290,30 @@ struct HistoryEntry: Codable, Identifiable {
 @Observable
 final class Library {
     var status: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-    var items: [MediaItem] = [] { didSet { byId = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }); binCache = nil; homeChanged() } }
+    var items: [MediaItem] = [] { didSet { byId = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }); binCache = nil; itemsTurn += 1; homeChanged() } }
+    @ObservationIgnored private var itemsTurn = 0
     @ObservationIgnored private var byId: [String: MediaItem] = [:]
-    var scanning = false
+    var scanning = false { didSet { note() } }
     /// Seules les dernières photos sont lues : on peut déjà trier, pas encore compter
-    private(set) var partial = true
+    private(set) var partial = true { didSet { note() } }
     var scanProgress: Double = 0
     /// Où en est chaque partie de l'analyse
     private(set) var stages: [Stage: (done: Int, total: Int)] = [:] {
-        didSet { if stages.isEmpty { workStart = nil } else if workStart == nil { workStart = Date() } }
+        didSet {
+            if stages.isEmpty { workStart = nil; if !oldValue.isEmpty { finish() } } else if workStart == nil { workStart = Date() }
+            note()
+        }
     }
     @ObservationIgnored private var workStart: Date?
+    /// Baz travaille-t-il ? Ne change que deux fois : un écran qui n'a pas besoin du pourcentage ne se redessine pas à chaque photo lue.
+    private(set) var working = true
+    private func note() { let on = workProgress != nil; if on != working { working = on } }
+    /// Tout est lu, il reste à compter : le bilan ne s'ouvre pas avec de vieux totaux
+    private var closing = false { didSet { note() } }
+    private func finish() {
+        closing = true
+        Task { await settle(); if stages.isEmpty { closing = false } }
+    }
     /// Les photos que Bazarde regarde en ce moment
     private(set) var watched: [MediaItem] = []
     /// Restées sur iCloud, sans même une petite version ici
@@ -316,7 +329,7 @@ final class Library {
     /// Tout confondu, lecture de la galerie comprise. Vide : plus rien à regarder.
     var workProgress: Double? {
         if partial { return scanProgress * 0.1 }
-        guard !stages.isEmpty else { return hashing || scanning ? 0.99 : nil }
+        guard !stages.isEmpty else { return hashing || scanning || closing ? 0.99 : nil }
         let all = stages.reduce(0) { $0 + Double($1.value.total) * $1.key.weight }, done = stages.reduce(0) { $0 + Double($1.value.done) * $1.key.weight }
         return 0.1 + 0.89 * done / max(all, 1)
     }
@@ -327,7 +340,7 @@ final class Library {
         return spent > 4 ? spent * (0.99 - p) / (p - 0.1) : nil
     }
     private func stage(_ s: Stage, _ done: Int, _ total: Int, _ seen: [MediaItem] = []) {
-        if done < total { stages[s] = (done, total) } else { stages[s] = nil }
+        if done < total { closing = false; stages[s] = (done, total) } else if stages[s] != nil { stages[s] = nil }
         if !seen.isEmpty { watched = Array(seen.suffix(8)) }
     }
     var decisions: [String: Decision] = [:] { didSet { binCache = nil; homeChanged() } }
@@ -368,10 +381,10 @@ final class Library {
     private(set) var thisDay: [(years: Int, items: [MediaItem])] = []
     @ObservationIgnored private var overviewDay = Date.distantPast
     /// Usage de chaque capture d'écran (le texte lu n'est jamais gardé)
-    private(set) var shots: [String: ShotInfo] = Store.load([String: ShotInfo].self, "shots.json") ?? [:]
+    private(set) var shots: [String: ShotInfo] = [:]
     @ObservationIgnored private var shotTask: Task<Void, Never>?
     /// Ce que Bazarde a vu dans chaque vidéo
-    private(set) var looks: [String: VideoLook] = Store.load([String: VideoLook].self, "videos.json") ?? [:]
+    private(set) var looks: [String: VideoLook] = [:]
     /// Vidéos restées sur iCloud : on ne les télécharge pas pour les regarder
     private(set) var unseenVideos = 0
     @ObservationIgnored private var videoTask: Task<Void, Never>?
@@ -397,8 +410,21 @@ final class Library {
     private var lastScan = Date.distantPast
 
     init() {
+        #if DEBUG
+        let clock = Date(); defer { Bench.cost("lecture au demarrage", clock) }
+        #endif
         loadState()
-        analysisCache = Store.load([String: AnalysisResult].self, "analysis.json") ?? [:]
+    }
+    /// Ce que Baz sait déjà : plusieurs Mo à relire, donc pas pendant que l'app s'ouvre
+    @ObservationIgnored private var recalled = false
+    private func recall() async {
+        guard !recalled else { return }
+        async let a = Task.detached(priority: .userInitiated) { Store.load([String: AnalysisResult].self, "analysis.json") ?? [:] }.value
+        async let b = Task.detached(priority: .userInitiated) { Store.load([String: ShotInfo].self, "shots.json") ?? [:] }.value
+        async let c = Task.detached(priority: .userInitiated) { Store.load([String: VideoLook].self, "videos.json") ?? [:] }.value
+        async let d = Task.detached(priority: .userInitiated) { Store.load([String: String].self, "hashes.json") ?? [:] }.value
+        (analysisCache, shots, looks, hashCache) = await (a, b, c, d)
+        recalled = true
     }
 
     // MARK: Autorisation
@@ -412,7 +438,7 @@ final class Library {
     func start() async {
         status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard canRead else { return }
-        Task.detached(priority: .userInitiated) { [weak self] in Family.warmUp(); await self?.applyAnalysisCache() }
+        Task.detached(priority: .userInitiated) { _ = Vocabulary.shared; _ = Taste.shared; Family.warmUp() }
         observeChanges()
         if items.isEmpty { await scan() }
     }
@@ -487,19 +513,21 @@ final class Library {
         scanning = true
         scanProgress = 0
         lastScan = Date()
-        let opts = PHFetchOptions()
-        opts.includeAllBurstAssets = true
-        opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        opts.predicate = NSPredicate(format: "mediaType == %d OR mediaType == %d", PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
-        let result = PHAsset.fetchAssets(with: opts)
+        let (result, cache) = await Task.detached(priority: .userInitiated) { () -> (PHFetchResult<PHAsset>, [String: SizeInfo]) in
+            let opts = PHFetchOptions()
+            opts.includeAllBurstAssets = true
+            opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+            opts.predicate = NSPredicate(format: "mediaType == %d OR mediaType == %d", PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
+            return (PHAsset.fetchAssets(with: opts), Store.load([String: SizeInfo].self, "sizes.json") ?? [:])
+        }.value
         observer?.watch(result)
-        let cache = Store.load([String: SizeInfo].self, "sizes.json") ?? [:]
         let total = result.count
 
         if items.isEmpty, total > 0 {
             let seen = Set(decisions.keys).union(marks.later)
             items = await Task.detached(priority: .userInitiated) { Self.latest(result, cache, skip: seen) }.value
         }
+        await recall()
         let built: [MediaItem] = await Task.detached(priority: .userInitiated) { [weak self] in
             var out: [MediaItem] = []
             out.reserveCapacity(total)
@@ -507,7 +535,7 @@ final class Library {
             // Lire le poids d'un fichier est lent la première fois : plusieurs à la fois
             for start in stride(from: 0, to: total, by: 800) {
                 let n = min(800, total - start), found = Found<[(PHAsset, SizeInfo)]>()
-                await Lanes.run((n + 99) / 100, width: 4) { k in
+                await Lanes.run((n + 99) / 100, width: 4, rush: true) { k in
                     found.set(k, (start + k * 100..<start + min(n, (k + 1) * 100)).map { let a = result.object(at: $0); return (a, Self.weigh(a, cache)) })
                 }
                 for (_, part) in found.all.sorted(by: { $0.key < $1.key }) {
@@ -520,6 +548,9 @@ final class Library {
                 await MainActor.run { self?.scanProgress = p }
             }
             Store.save(fresh, "sizes.json")
+            #if DEBUG
+            if Bench.times > 1 { return out.flatMap { it in (0..<Bench.times).map { k in k == 0 ? it : MediaItem(id: "\(it.id)#\(k)", asset: it.asset, size: it.size + Int64(k), filename: it.filename, motion: it.motion) } } }
+            #endif
             return out
         }.value
 
@@ -532,7 +563,7 @@ final class Library {
         marks.later.formIntersection(ids)
         decisions = decisions.filter { ids.contains($0.key) }
         computeGroups()
-        applyAnalysisCache()
+        applyAnalysisCache(); await sorter.done()
         scanning = false
         scanProgress = 1
         saveState()
@@ -593,6 +624,9 @@ final class Library {
     // MARK: Doublons et rafales (instantané)
 
     private func computeGroups() {
+        #if DEBUG
+        let clock = Date(); defer { Bench.cost("doublons et rafales", clock) }
+        #endif
         var dupExtras = Set<String>(), original = [String: String]()
         // 1) Préfiltre par métadonnées (type, taille, dimensions, durée)
         var bySig: [String: [MediaItem]] = [:]
@@ -642,8 +676,8 @@ final class Library {
 
     // MARK: Empreintes de contenu (doublons exacts)
 
-    private var hashCache: [String: String] = Store.load([String: String].self, "hashes.json") ?? [:]
-    private var hashTask: Task<Void, Never>?
+    private var hashCache: [String: String] = [:]
+    private var hashTask: Task<Void, Never>? { didSet { note() } }
     var hashing: Bool { hashTask != nil }
 
     nonisolated static func hashKey(_ it: MediaItem) -> String {
@@ -693,95 +727,143 @@ final class Library {
         return hasher.hex()
     }
 
-    private func applyAnalysisCache() {
-        var b = Set<String>(), u = Set<String>(), topics: [Family: Set<String>] = [:], piles: [Topic: Set<String>] = [:], guarded = Set<String>()
-        let labels = Senses.shared.all
-        for (i, p) in kindred.piles.enumerated() { piles[.alike(i)] = Set(p.filter { byId[$0] != nil && labels[$0]?.guarded != true }) }
-        for it in items where !it.isVideo {
-            guard let l = labels[it.id] else { continue }
-            if l.guarded { guarded.insert(it.id) }
-            else if let s = l.screen, it.isScreenshot || l.looksLikeScreen { piles[.screen(s), default: []].insert(it.id) }
-            else if !it.isScreenshot { for s in l.subjects.isEmpty ? kindred.names[it.id].map({ [$0] }) ?? [] : l.subjects { piles[.subject(s), default: []].insert(it.id) } }
-        }
-        for it in items where !it.isVideo {
-            guard let r = analysisCache[it.id] else { continue }
-            if r.isBlurry, r.family != .identite { b.insert(it.id) }
-            guard let f = r.family, !it.isScreenshot || f == .identite, f == .identite || !Senses.shared.isRefused(it.id, f.plural) else { continue }
-            topics[f, default: []].insert(it.id)
-            if f.isPaper { u.insert(it.id) }
-        }
-        // Copie en plus petit : la même photo existe en mieux
-        var better: [String: String] = [:]
-        for (small, big) in copyOf {
-            let best = duplicateOriginal[big] ?? big
-            if byId[small] != nil, byId[best] != nil, decisions[best] != .delete, !duplicateExtras.contains(small), !compressedIds.contains(small) { better[small] = best }
-        }
-        // Groupes de photos similaires : suites de photos proches dans le temps et visuellement.
-        // Une copie faite par Tri ressemble forcément à son original : ne jamais proposer de la jeter.
-        func aside(_ id: String) -> Bool { burstExtras.contains(id) || duplicateExtras.contains(id) || compressedIds.contains(id) || better[id] != nil }
-        let photos = items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }
-        var groups: [[MediaItem]] = [], cur: [MediaItem] = []
-        for p in photos {
-            let follows = analysisCache[p.id]?.similarToPrevious == true && !cur.isEmpty
-            if aside(p.id) {
-                if !follows { if cur.count > 1 { groups.append(cur) }; cur = [] }
-                continue
+    // Le classement complet lit chaque élément plusieurs fois : sur 16 000, c'est un quart de seconde ou plus.
+    // Il se fait donc à côté, sur une copie, et l'écran ne reçoit que le résultat.
+    private struct Sorted { var marks: Marks; var similar: [[MediaItem]]; var keepers: Set<String>; var recognised: Int }
+    private struct Sorting {
+        let items: [MediaItem], byId: [String: MediaItem], analysisCache: [String: AnalysisResult], shots: [String: ShotInfo], looks: [String: VideoLook]
+        let decisions: [String: Decision], compressedIds: Set<String>, copyOf: [String: String], duplicateOriginal: [String: String], savedFrom: [String: String]
+        let kindred: Senses.Kindred, guess: Taste.Guess, habits: Habits, marks: Marks
+
+        func run() -> Sorted {
+            var b = Set<String>(), u = Set<String>(), topics: [Family: Set<String>] = [:], piles: [Topic: Set<String>] = [:], guarded = Set<String>()
+            let labels = Senses.shared.all, burstExtras = marks.burstExtras, duplicateExtras = marks.duplicateExtras
+            for (i, p) in kindred.piles.enumerated() { piles[.alike(i)] = Set(p.filter { byId[$0] != nil && labels[$0]?.guarded != true }) }
+            for it in items where !it.isVideo {
+                guard let l = labels[it.id] else { continue }
+                if l.guarded { guarded.insert(it.id) }
+                else if let s = l.screen, it.isScreenshot || l.looksLikeScreen { piles[.screen(s), default: []].insert(it.id) }
+                else if !it.isScreenshot { for s in l.subjects.isEmpty ? kindred.names[it.id].map({ [$0] }) ?? [] : l.subjects { piles[.subject(s), default: []].insert(it.id) } }
             }
-            if follows { cur.append(p) } else {
-                if cur.count > 1 { groups.append(cur) }
-                cur = [p]
+            for it in items where !it.isVideo {
+                guard let r = analysisCache[it.id] else { continue }
+                if r.isBlurry, r.family != .identite { b.insert(it.id) }
+                guard let f = r.family, !it.isScreenshot || f == .identite, f == .identite || !Senses.shared.isRefused(it.id, f.plural) else { continue }
+                topics[f, default: []].insert(it.id)
+                if f.isPaper { u.insert(it.id) }
             }
-        }
-        if cur.count > 1 { groups.append(cur) }
-        similarGroups = groups.reversed()
-        // La meilleure de chaque groupe reste, pas la première : favorite, déjà gardée, puis non ratée et la mieux notée
-        var s = Set<String>(), kept = Set(better.values)
-        for g in groups {
-            func rank(_ it: MediaItem) -> Float {
-                (decisions[it.id] == .delete ? -100 : 0) + (it.isProtected || decisions[it.id] != nil ? 10 : 0) + (b.contains(it.id) ? -5 : 0) + (qualityScore(it) ?? -1)
+            // Copie en plus petit : la même photo existe en mieux
+            var better: [String: String] = [:]
+            for (small, big) in copyOf {
+                let best = duplicateOriginal[big] ?? big
+                if byId[small] != nil, byId[best] != nil, decisions[best] != .delete, !duplicateExtras.contains(small), !compressedIds.contains(small) { better[small] = best }
             }
-            let best = g.max { rank($0) < rank($1) }?.id
-            if let best { kept.insert(best) }
-            s.formUnion(g.map(\.id).filter { $0 != best })
-        }
-        keepers = kept
-        var m = marks
-        m.failedVideos = Set(items.filter { $0.isVideo && !compressedIds.contains($0.id) && looks[$0.id]?.miss != nil }.map(\.id))
-        m.blurry = b; m.utility = u; m.similarExtras = s
-        // Une copie n'est proposée que si la bonne version n'est pas proposée elle aussi
-        m.copies = Set(better.filter { !s.contains($0.value) && !burstExtras.contains($0.value) && !b.contains($0.value) }.keys)
-        m.saved = Set(items.filter { !$0.isScreenshot && !$0.isScreenRecording && !$0.isLive && !compressedIds.contains($0.id) && (savedFrom[$0.id] != nil || Origin.looksSaved($0.filename)) }.map(\.id))
-        topics[.autre] = nil
-        recognised = topics.values.reduce(piles.reduce(into: Set<String>()) { if !$1.key.isAlike { $0.formUnion($1.value) } }) { $0.union($1) }.union(guarded).count
-        for (f, ids) in topics { piles[.family(f)] = ids }
-        m.topics = piles
-        m.memes = topics[.image] ?? []; m.notes = (topics[.prix] ?? []).union(topics[.etiquette] ?? []); m.identity = guarded.union(topics[.identite] ?? [])
-        // Les personnes ne sont jamais proposées, même si tu en jettes beaucoup
-        m.disliked = topics.reduce(into: []) { if let t = topic($1.key), t != .gens, (habits.outOfTen(t) ?? 0) >= 8 { $0.formUnion($1.value) } }
-        // Deviné d'après tes choix. Ni les personnes, ni ce qui peut servir (banque, billets, cours, messages).
-        func harmless(_ id: String) -> Bool {
-            guard byId[id] != nil, !m.identity.contains(id), analysisCache[id]?.family != .gens, let l = labels[id], !l.guarded else { return false }
-            if let s = l.screen, Topic.screen(s).isDelicate { return false }
-            return !l.subjects.contains { Vocabulary.shared.photos[$0].people }
-        }
-        m.disliked.formUnion(guess.likely.filter(harmless))
-        // Tes réponses passent avant ce que l'IA devine, et un « je les garde » passe avant tout
-        for (t, ids) in piles where t.canAsk {
-            switch habits.answers?[t.title] {
-            case true?: m.disliked.formUnion(ids.filter(harmless))
-            case false?: m.spared.formUnion(ids)
-            case nil: break
+            // Groupes de photos similaires : suites de photos proches dans le temps et visuellement.
+            // Une copie faite par Tri ressemble forcément à son original : ne jamais proposer de la jeter.
+            func aside(_ id: String) -> Bool { burstExtras.contains(id) || duplicateExtras.contains(id) || compressedIds.contains(id) || better[id] != nil }
+            let photos = items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }
+            var groups: [[MediaItem]] = [], cur: [MediaItem] = []
+            for p in photos {
+                let follows = analysisCache[p.id]?.similarToPrevious == true && !cur.isEmpty
+                if aside(p.id) {
+                    if !follows { if cur.count > 1 { groups.append(cur) }; cur = [] }
+                    continue
+                }
+                if follows { cur.append(p) } else {
+                    if cur.count > 1 { groups.append(cur) }
+                    cur = [p]
+                }
             }
+            if cur.count > 1 { groups.append(cur) }
+            // La meilleure de chaque groupe reste, pas la première : favorite, déjà gardée, puis non ratée et la mieux notée
+            var s = Set<String>(), kept = Set(better.values)
+            for g in groups {
+                func rank(_ it: MediaItem) -> Float {
+                    (decisions[it.id] == .delete ? -100 : 0) + (it.isProtected || decisions[it.id] != nil ? 10 : 0) + (b.contains(it.id) ? -5 : 0) + (analysisCache[it.id]?.score ?? -1)
+                }
+                let best = g.max { rank($0) < rank($1) }?.id
+                if let best { kept.insert(best) }
+                s.formUnion(g.map(\.id).filter { $0 != best })
+            }
+            var m = marks
+            m.failedVideos = Set(items.filter { $0.isVideo && !compressedIds.contains($0.id) && looks[$0.id]?.miss != nil }.map(\.id))
+            m.blurry = b; m.utility = u; m.similarExtras = s
+            // Une copie n'est proposée que si la bonne version n'est pas proposée elle aussi
+            m.copies = Set(better.filter { !s.contains($0.value) && !burstExtras.contains($0.value) && !b.contains($0.value) }.keys)
+            m.saved = Set(items.filter { !$0.isScreenshot && !$0.isScreenRecording && !$0.isLive && !compressedIds.contains($0.id) && (savedFrom[$0.id] != nil || Origin.looksSaved($0.filename)) }.map(\.id))
+            topics[.autre] = nil
+            let recognised = topics.values.reduce(piles.reduce(into: Set<String>()) { if !$1.key.isAlike { $0.formUnion($1.value) } }) { $0.union($1) }.union(guarded).count
+            for (f, ids) in topics { piles[.family(f)] = ids }
+            m.topics = piles
+            m.memes = topics[.image] ?? []; m.notes = (topics[.prix] ?? []).union(topics[.etiquette] ?? []); m.identity = guarded.union(topics[.identite] ?? [])
+            // Les personnes ne sont jamais proposées, même si tu en jettes beaucoup
+            m.disliked = topics.reduce(into: []) { if let t = Library.topic($1.key), t != .gens, (habits.outOfTen(t) ?? 0) >= 8 { $0.formUnion($1.value) } }
+            // Deviné d'après tes choix. Ni les personnes, ni ce qui peut servir (banque, billets, cours, messages).
+            func harmless(_ id: String) -> Bool {
+                guard byId[id] != nil, !m.identity.contains(id), analysisCache[id]?.family != .gens, let l = labels[id], !l.guarded else { return false }
+                if let s = l.screen, Topic.screen(s).isDelicate { return false }
+                return !l.subjects.contains { Vocabulary.shared.photos[$0].people }
+            }
+            m.disliked.formUnion(guess.likely.filter(harmless))
+            // Tes réponses passent avant ce que l'IA devine, et un « je les garde » passe avant tout
+            for (t, ids) in piles where t.canAsk {
+                switch habits.answers?[t.title] {
+                case true?: m.disliked.formUnion(ids.filter(harmless))
+                case false?: m.spared.formUnion(ids)
+                case nil: break
+                }
+            }
+            for it in items where !it.isVideo && !it.isScreenshot {
+                guard let l = labels[it.id], !l.looksLikeScreen, let s = l.subjects.first ?? kindred.names[it.id] else { continue }
+                if Topic.subject(s).isObject, harmless(it.id) { m.objects.insert(it.id) }
+            }
+            m.disliked.subtract(m.spared); m.answered = Set((habits.answers ?? [:]).keys)
+            m.voidShots = Set(shots.filter { $0.value.miss == .black || $0.value.miss == .empty }.keys)
+            m.errorShots = Set(shots.filter { $0.value.miss != nil }.keys)
+            return Sorted(marks: m, similar: groups.reversed(), keepers: kept, recognised: recognised)
         }
-        for it in items where !it.isVideo && !it.isScreenshot {
-            guard let l = labels[it.id], !l.looksLikeScreen, let s = l.subjects.first ?? kindred.names[it.id] else { continue }
-            if Topic.subject(s).isObject, harmless(it.id) { m.objects.insert(it.id) }
-        }
-        m.disliked.subtract(m.spared); m.answered = Set((habits.answers ?? [:]).keys)
-        m.voidShots = Set(shots.filter { $0.value.miss == .black || $0.value.miss == .empty }.keys)
-        m.errorShots = Set(shots.filter { $0.value.miss != nil }.keys)
-        marks = m
     }
+    private var sorting: Sorting {
+        Sorting(items: items, byId: byId, analysisCache: analysisCache, shots: shots, looks: looks, decisions: decisions, compressedIds: compressedIds, copyOf: copyOf,
+                duplicateOriginal: duplicateOriginal, savedFrom: savedFrom, kindred: kindred, guess: guess, habits: habits, marks: marks)
+    }
+    private func adopt(_ r: Sorted) {
+        #if DEBUG
+        let clock = Date(); defer { Bench.cost("résultat du classement", clock) }
+        #endif
+        var m = r.marks
+        // Ceux-là ont pu changer pendant le calcul, et ne viennent pas de lui
+        m.later = marks.later; m.scenes = marks.scenes; m.duplicateExtras = marks.duplicateExtras; m.burstExtras = marks.burstExtras
+        similarGroups = r.similar; keepers = r.keepers; recognised = r.recognised; marks = m; sortedTurn += 1
+    }
+    /// Change à chaque nouveau classement : les écrans qui en dépendent se remettent à jour là, et seulement là
+    private(set) var sortedTurn = 0
+    @ObservationIgnored private let sorter = Latest()
+    @ObservationIgnored private var sortedAt = Date.distantPast
+    @ObservationIgnored private var sortSoon: Task<Void, Never>?
+    private func applyAnalysisCache() {
+        sorter.run { [weak self] in
+            guard let self else { return }
+            let before = self.itemsTurn, input = self.sorting
+            let r = await Task.detached(priority: .userInitiated) { input.run() }.value
+            guard before == self.itemsTurn else { return self.applyAnalysisCache() }   // galerie changée entre-temps : on recommence
+            self.sortedAt = Date(); self.adopt(r)
+        }
+    }
+    /// Pendant l'analyse : trois lectures avancent ensemble, un seul classement toutes les 3 secondes pour toutes
+    private func applySoon() {
+        guard sortSoon == nil else { return }
+        sortSoon = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, 3 - Date().timeIntervalSince(self?.sortedAt ?? .distantPast))))
+            self?.sortSoon = nil; self?.applyAnalysisCache()
+        }
+    }
+    /// Classement et totaux vraiment à jour
+    private func settle() async { applyAnalysisCache(); await sorter.done(); await homeWork.done() }
+    #if DEBUG
+    /// Pour les vérifications : tout de suite
+    private func applyNow() { adopt(sorting.run()) }
+    #endif
 
     /// Restées sur iCloud à la dernière lecture : revérifiées à chaque lancement, mais après le reste et sans barre d'attente
     @ObservationIgnored private lazy var away: Set<String> = Store.load(Set<String>.self, "away.json") ?? []
@@ -792,6 +874,9 @@ final class Library {
 
     /// Photos récentes d'abord, par paquets. Rien de ce qui est déjà fait n'est refait.
     private func startAnalysis() {
+        #if DEBUG
+        let clock = Date(); defer { Bench.cost("départ photos", clock) }
+        #endif
         let photos = items.filter { !$0.isVideo && !$0.isScreenshot }.sorted { $0.date < $1.date }, ids = photos.map(\.id)
         if !ids.isEmpty, analysing == ids { return }
         analysing = ids
@@ -906,9 +991,10 @@ final class Library {
         }
     }
     private func foundCopies(_ c: [String: String]) { copyOf = c; applyAnalysisCache() }
-    private func publish(_ r: [String: AnalysisResult]) { analysisCache = r; applyAnalysisCache() }
+    private func publish(_ r: [String: AnalysisResult]) { analysisCache = r; applySoon() }
     /// La note d'Apple coûte cher et ne sert qu'à choisir la meilleure photo d'un groupe : calculée seulement là
     private func rate(_ r: [String: AnalysisResult]) async -> [String: AnalysisResult] {
+        analysisCache = r; applyAnalysisCache(); await sorter.done()
         let list = Array(Set((similarGroups + burstGroups).joined())).filter { r[$0.id] != nil && r[$0.id]?.quality == nil }
         guard !list.isEmpty else { return r }
         let found = Found<Float>()
@@ -965,6 +1051,9 @@ final class Library {
     nonisolated private static var tired: Bool { let p = ProcessInfo.processInfo; return p.isLowPowerModeEnabled || p.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue }
     /// Lit les nouvelles captures, les plus récentes d'abord. Reprend là où elle en était.
     private func readShots() {
+        #if DEBUG
+        let clock = Date(); defer { Bench.cost("départ captures", clock) }
+        #endif
         let all = items.filter(\.isScreenshot), ids = all.map(\.id)
         if !ids.isEmpty, reading == ids { return }
         reading = ids
@@ -994,7 +1083,7 @@ final class Library {
                 if tell { told = Date() }
                 await MainActor.run {
                     guard !Task.isCancelled, let self else { return }
-                    if tell { self.shots = snap; self.applyAnalysisCache() }
+                    if tell { self.shots = snap; self.applySoon() }
                     self.stage(.shots, end, near.count, seen)
                 }
             }
@@ -1016,7 +1105,7 @@ final class Library {
                     if save { Store.save(snap, "shots.json") }
                     await MainActor.run {
                         guard !Task.isCancelled, let self else { return }
-                        if save { self.shots = snap; self.applyAnalysisCache() }
+                        if save { self.shots = snap; self.applySoon() }
                     }
                 }
                 if quick { await self?.remember(tried: todo.map(\.id), missing: todo.map(\.id).filter { out[$0]?.seen != ShotSorter.version }) }
@@ -1027,6 +1116,9 @@ final class Library {
 
     /// Regarde les vidéos en même temps que les photos, deux à la fois, les plus lourdes d'abord : ce sont elles qui rapportent. Reprend là où elle en était.
     private func watchVideos() {
+        #if DEBUG
+        let clock = Date(); defer { Bench.cost("départ vidéos", clock) }
+        #endif
         let all = items.filter { $0.isVideo && !$0.isScreenRecording && $0.duration > 0 }.sorted { $0.size > $1.size }, ids = all.map(\.id)
         if !ids.isEmpty, watching == ids { return }
         watching = ids
@@ -1053,7 +1145,7 @@ final class Library {
                 if show { Store.save(snap, "videos.json") }
                 await MainActor.run {
                     guard !Task.isCancelled, let self else { return }
-                    if show { self.looks = snap; self.applyAnalysisCache() }
+                    if show { self.looks = snap; self.applySoon() }
                     self.unseenVideos = missing; self.stage(.videos, min(end, fresh.count), fresh.count, seen)
                 }
             }
@@ -1064,21 +1156,30 @@ final class Library {
     }
 
     /// Passage à garder, de 0 à 1, quand le début ou la fin d'une vidéo est raté
-    func cut(for it: MediaItem) -> ClosedRange<Double>? {
-        guard let l = looks[it.id], l.miss == nil, let a = l.from, let b = l.to, it.duration > 0 else { return nil }
+    func cut(for it: MediaItem) -> ClosedRange<Double>? { looks[it.id].flatMap { Self.cut(it, $0) } }
+    nonisolated private static func cut(_ it: MediaItem, _ l: VideoLook) -> ClosedRange<Double>? {
+        guard l.miss == nil, let a = l.from, let b = l.to, it.duration > 0 else { return nil }
         let r = max(0, a / it.duration)...min(1, max(a, b) / it.duration)
         return r == 0...1 ? nil : r
     }
     /// Vidéos à raccourcir, celles qui rapportent le plus d'abord
-    var cuttable: [MediaItem] { studioVideos.compactMap { v in cut(for: v).map { (v, Self.saved(v, $0)) } }.sorted { $0.1 > $1.1 }.map(\.0) }
-    static func saved(_ it: MediaItem, _ r: ClosedRange<Double>) -> Int64 { Int64(Double(it.size) * (1 - (r.upperBound - r.lowerBound))) }
+    var cuttable: [MediaItem] { Self.cuttable(studioVideos, looks, compressedIds) }
+    nonisolated private static func cuttable(_ left: [MediaItem], _ looks: [String: VideoLook], _ done: Set<String>) -> [MediaItem] {
+        left.filter { $0.isVideo && !done.contains($0.id) }.compactMap { v in looks[v.id].flatMap { cut(v, $0) }.map { (v, saved(v, $0)) } }.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+    nonisolated static func saved(_ it: MediaItem, _ r: ClosedRange<Double>) -> Int64 { Int64(Double(it.size) * (1 - (r.upperBound - r.lowerBound))) }
 
     /// Captures à trier, par usage. Celles qui n'ont pas pu être lues restent dans « toutes les captures ».
     /// D'abord ce que seul le texte peut dire (code, billet passé), puis ce que l'IA voit.
-    var shotGroups: [ShotGroup] {
+    /// Calculé à côté : avec des milliers de captures, l'écran s'ouvre sans attendre. `left` : il en reste, même pas encore rangées.
+    func shelves() async -> (groups: [ShotGroup], left: Bool) {
+        let list = queue(for: Category.screenshots), shots = shots
+        return (await Task.detached(priority: .userInitiated) { Self.shelves(list, shots) }.value, !list.isEmpty)
+    }
+    nonisolated private static func shelves(_ list: [MediaItem], _ shots: [String: ShotInfo]) -> [ShotGroup] {
         let labels = Senses.shared.all
         var read: [ShotKind: [MediaItem]] = [:], seen: [Int: [MediaItem]] = [:]
-        for it in queue(for: Category.screenshots) {
+        for it in list {
             let k = shots[it.id]?.current()
             if let k, [.missed, .past, .code, .ticket].contains(k) { read[k, default: []].append(it) }
             else if let s = labels[it.id]?.screen { seen[s, default: []].append(it) }
@@ -1175,18 +1276,16 @@ final class Library {
 
     // MARK: Chiffres de l'accueil
 
-    @ObservationIgnored private var homeTask: Task<Void, Never>?
-    /// Recalcul groupé et hors du fil principal : un swipe ne doit jamais attendre l'accueil.
+    @ObservationIgnored private let homeWork = Latest()
+    /// Recalcul groupé, un seul à la fois et hors du fil principal : un swipe ne doit jamais attendre l'accueil.
     private func homeChanged() {
-        homeTask?.cancel()
-        homeTask = Task { [weak self] in
+        homeWork.run { [weak self] in
             try? await Task.sleep(for: .milliseconds(250))
-            guard let self, !Task.isCancelled else { return }
+            guard let self else { return }
             let (items, decisions, marks, moments, months, done) = (self.items, self.decisions, self.marks, self.moments, self.monthOf, self.compressedIds)
-            let h = await Task.detached(priority: .userInitiated) {
+            self.home = await Task.detached(priority: .userInitiated) {
                 HomeStats(items: items, decisions: decisions, marks: marks, moments: moments, monthOf: months, compressed: done)
             }.value
-            if !Task.isCancelled { self.home = h }
         }
     }
 
@@ -1237,10 +1336,10 @@ final class Library {
         if marks.memes.contains(it.id) { return .meme }
         if marks.notes.contains(it.id) { return .note }
         if marks.saved.contains(it.id) { return .saved }
-        return family(it).flatMap(topic)
+        return family(it).flatMap(Self.topic)
     }
     /// Le simple sujet d'une photo, s'il compte dans les habitudes
-    private func topic(_ f: Family) -> Trait? { Trait(rawValue: f.rawValue).flatMap { $0.isTopic ? $0 : nil } }
+    nonisolated private static func topic(_ f: Family) -> Trait? { Trait(rawValue: f.rawValue).flatMap { $0.isTopic ? $0 : nil } }
 
     private func sentence(_ t: Trait, _ it: MediaItem) -> String {
         switch t {
@@ -1411,7 +1510,7 @@ final class Library {
         decisions = decisions.filter { !gone.contains($0.key) }
         freedTotal += bytes
         history.insert(HistoryEntry(date: Date(), count: bin.count, bytes: bytes), at: 0)
-        computeGroups(); applyAnalysisCache()
+        computeGroups(); applyAnalysisCache(); await sorter.done()
         saveState()
         return (true, bytes, bin.count)
     }
@@ -1428,9 +1527,8 @@ final class Library {
     var studioVideos: [MediaItem] { items.filter { $0.isVideo && $0.duration > 0 && isPending($0) && !compressedIds.contains($0.id) } }
 
     /// Vidéos qui valent la peine d'être compressées, les plus rentables d'abord
-    var compressible: [MediaItem] {
-        items.filter { decisions[$0.id] == nil && Compressor.worthIt($0) }
-            .sorted { ($0.size - Compressor.estimate($0)) > ($1.size - Compressor.estimate($1)) }
+    nonisolated private static func compressible(_ left: [MediaItem], _ done: Set<String>) -> [MediaItem] {
+        left.filter { Compressor.worthIt($0, done: done) }.map { ($0, $0.size - Compressor.estimate($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
     }
 
     var hasTwins: Bool { similarGroups.contains { g in g.contains { decisions[$0.id] == nil && !$0.isProtected } } }
@@ -1450,8 +1548,7 @@ final class Library {
 
     /// Note de qualité pour suggérer la meilleure photo (aide, pas un verdict)
     func qualityScore(_ it: MediaItem) -> Float? {
-        guard let r = analysisCache[it.id] else { return nil }
-        return r.quality ?? 1 - (r.soft ?? 1)
+        analysisCache[it.id]?.score
     }
 
     #if DEBUG
@@ -1460,11 +1557,11 @@ final class Library {
         let p = items.filter { !$0.isVideo && !$0.isScreenshot && !$0.isProtected && !duplicateExtras.contains($0.id) && !burstExtras.contains($0.id) && !compressedIds.contains($0.id) }.sorted { $0.date < $1.date }.prefix(3).map(\.id)
         guard p.count == 3 else { return ["pas assez de photos"] }
         let old = (analysisCache, copyOf, decisions, habits)
-        defer { (analysisCache, copyOf, decisions, habits) = old; applyAnalysisCache() }
+        defer { (analysisCache, copyOf, decisions, habits) = old; applyNow() }
         var out: [String] = []
         func note(_ q: Float, _ close: Bool) -> AnalysisResult { AnalysisResult(lum: 100, quality: q, similarToPrevious: close, soft: 0.1, aiBlurry: nil, kind: nil, seen: Analyzer.version, blank: false, light: false) }
         func expect(_ t: String, _ sim: Set<Int>, _ cop: Set<Int>) {
-            applyAnalysisCache()
+            applyNow()
             let s = Set(p.indices.filter { marks.similarExtras.contains(p[$0]) }), c = Set(p.indices.filter { marks.copies.contains(p[$0]) })
             out.append("\(s == sim && c == cop ? "ok" : "RATE \(s) \(c)") \(t)")
         }
@@ -1480,7 +1577,7 @@ final class Library {
         // Papiers d'identité et goûts, à travers les vrais groupes du bilan
         func groups(_ f: Family, blurry: Bool = false) -> [String] {
             for i in p { analysisCache[i] = note(0.5, false); analysisCache[i]?.family = f; if blurry { analysisCache[i]?.kind = .floue } }
-            applyAnalysisCache()
+            applyNow()
             return expressGroups().filter { g in g.items.contains { p.contains($0.id) } }.map(\.id)
         }
         func check(_ t: String, _ ok: Bool, _ g: [String]) { out.append("\(ok ? "ok" : "RATE \(g)") \(t)") }
@@ -1505,7 +1602,7 @@ final class Library {
         let anciens = try? JSONDecoder().decode(Habits.self, from: Data(#"{"tallies":{"plat":{"kept":1,"binned":9}}}"#.utf8))
         check("les habitudes deja enregistrees se relisent", anciens?.outOfTen(.plat) == 9 && anciens?.answers == nil, [])
         // Tout ce que l'IA a vraiment reconnu ici comme papier d'identité
-        (analysisCache, copyOf, decisions, habits) = old; applyAnalysisCache()
+        (analysisCache, copyOf, decisions, habits) = old; applyNow()
         let real = items.filter { analysisCache[$0.id]?.family == .identite }.map(\.id)
         g = expressGroups().filter { g in g.items.contains { real.contains($0.id) && !duplicateExtras.contains($0.id) } }.map(\.id)
         let things = expressGroups().filter { $0.id.hasPrefix("thing") }, seen = things.flatMap(\.items), limit = Date().addingTimeInterval(-179 * 86_400)
@@ -1531,6 +1628,15 @@ final class Library {
 
     /// Le lot préparé par « Nettoyer pour moi »
     func expressGroups() -> [ExpressGroup] { ExpressGroup.all(items.filter(isPending), marks) }
+    struct Lot { var groups: [ExpressGroup] = []; var cuts: [MediaItem] = []; var videos: [MediaItem] = [] }
+    /// Le même, avec ce qu'on peut alléger, calculé à côté : l'écran s'ouvre sans attendre
+    func lot() async -> Lot {
+        let (items, decisions, marks, looks, done) = (items, decisions, marks, looks, compressedIds)
+        return await Task.detached(priority: .userInitiated) {
+            let left = items.filter { decisions[$0.id] == nil && !$0.isProtected }
+            return Lot(groups: ExpressGroup.all(left, marks), cuts: Self.cuttable(left, looks, done), videos: Self.compressible(left, done))
+        }.value
+    }
 
     // MARK: Sauvegarde
 
@@ -1587,12 +1693,16 @@ struct AnalysisResult: Codable {
     var isDark: Bool { light != true && (lum < 18 || kind == .noire) }
     var isBlurry: Bool { isDark || blank == true || kind == .doigt || (aiBlurry ?? (kind == .floue || (soft ?? 0) >= Analyzer.blurThreshold)) }
     var isUpToDate: Bool { seen == Analyzer.version }
+    var score: Float { quality ?? 1 - (soft ?? 1) }
 }
 struct SavedState: Codable { let decisions: [String: Decision]; let freedTotal: Int64; let history: [HistoryEntry]; var compressed: [String]? = nil; var habits: Habits? = nil; var copies: [String: Int64]? = nil; var netFreed: Int64? = nil; var later: [String]? = nil }
 
 enum Store {
     static var dir: URL {
-        let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        var u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        #if DEBUG
+        if Bench.times > 1 { u.append(path: "gros") }   // la fausse grosse galerie ne se mélange jamais à la vraie
+        #endif
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }
@@ -1644,20 +1754,35 @@ extension VNFeaturePrintObservation {
 }
 
 /// Travail lourd et bloquant sur de vrais fils : dans les tâches Swift, plusieurs appels bloquants à Photos peuvent se figer entre eux
+/// Un seul calcul à la fois. Demandé dix fois pendant qu'il tourne, il ne repart qu'une fois, avec les dernières valeurs.
+@MainActor
+final class Latest {
+    private var again = false, task: Task<Void, Never>?
+    func run(_ work: @escaping @MainActor () async -> Void) {
+        again = true
+        guard task == nil else { return }
+        task = Task { while again { again = false; await work() }; task = nil }
+    }
+    func done() async { while let t = task { await t.value } }
+}
+
 enum Lanes {
     /// Des paquets de `size`, mais les premiers tout petits : la première photo lue se voit tout de suite, pas après 48
     static func cuts(_ n: Int, _ size: Int) -> [Range<Int>] {
         let edges = [0, size / 6, size / 2] + Array(stride(from: size, to: n, by: size))
         return edges.filter { $0 < n }.enumerated().map { i, a in a..<min(n, i + 1 < edges.count ? edges[i + 1] : n) }
     }
-    static func run(_ n: Int, width: Int, _ work: @escaping @Sendable (Int) -> Void) async {
+    /// L'écran d'analyse est affiché : toute la puissance. Sinon la personne trie : Baz lui laisse un peu de place.
+    nonisolated(unsafe) static var watched = false
+    static func run(_ n: Int, width: Int, rush: Bool = false, _ work: @escaping @Sendable (Int) -> Void) async {
         guard n > 0 else { return }
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
             let q = OperationQueue()
             // Quelqu'un attend, et iOS ralentit déjà la puce tout seul. Se brider en plus triple l'attente : seulement si l'iPhone est brûlant.
             let heat = ProcessInfo.processInfo.thermalState
-            q.maxConcurrentOperationCount = heat == .critical ? 1 : heat == .serious ? min(2, width) : width
-            q.qualityOfService = heat == .critical ? .utility : .userInitiated
+            let full = rush || watched
+            q.maxConcurrentOperationCount = heat == .critical ? 1 : heat == .serious ? min(2, width) : full ? width : min(3, width)
+            q.qualityOfService = heat == .critical || !full ? .utility : .userInitiated
             for i in 0..<n { q.addOperation { autoreleasepool { work(i) } } }
             q.addBarrierBlock { c.resume() }
         }

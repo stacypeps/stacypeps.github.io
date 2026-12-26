@@ -365,7 +365,7 @@ struct SwipeSession: View {
     /// Tout ce qui se lit est sous la photo, jamais dessus
     private func caption(_ it: MediaItem) -> some View {
         let left = min(index, sheetEnd - 1) - sheetStart + 1, size = sheetEnd - sheetStart
-        let baz = it.id == found ? "retrouvée, \(Self.age(it.date))" : lib.reason(for: it) ?? lib.seen(it) ?? (lib.workProgress == nil ? "Rien à signaler" : "Pas encore regardée")
+        let baz = it.id == found ? "retrouvée, \(Self.age(it.date))" : lib.reason(for: it) ?? lib.seen(it) ?? (!lib.working ? "Rien à signaler" : "Pas encore regardée")
         let hint = !showHint ? nil : index == 0 ? "À gauche : jeter. À droite : garder." : "En haut : favori. En bas : plus tard."
         return HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {

@@ -23,10 +23,13 @@ struct BazMark: View {
         p.addPath(Splash.sheet(500, 306), transform: CGAffineTransform(translationX: 236, y: 511).rotated(by: -angle * .pi / 180).translatedBy(x: 0, y: -306))
         return p.applying(CGAffineTransform(scaleX: w / 800, y: w / 800).translatedBy(x: -80, y: -60))
     }
-    /// Pour la barre d'onglets, qui la teinte elle-même
+    /// En couleur même à côté des icônes grises : c'est l'IA, pas un onglet de plus
     static let icon: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 30, height: 30)).image { r in
-        r.cgContext.addPath(shape(30, angle: 14).cgPath); r.cgContext.fillPath()
-    }.withRenderingMode(.alwaysTemplate)
+        let c = r.cgContext
+        c.addPath(shape(30, angle: 14).cgPath); c.clip()
+        let colors = [UIColor(red: 1, green: 0.8, blue: 0, alpha: 1), .systemOrange, UIColor(red: 1, green: 0.33, blue: 0.42, alpha: 1)].map(\.cgColor)
+        if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: nil) { c.drawLinearGradient(g, start: .zero, end: CGPoint(x: 26, y: 30), options: .drawsAfterEndLocation) }
+    }.withRenderingMode(.alwaysOriginal)
 }
 
 /// Baz hésite sur tout un genre d'images : une réponse, et il sait quoi en faire
@@ -56,25 +59,11 @@ struct BazQuestion: View {
     }
 }
 
-/// En haut de son onglet : ce que Baz sait de ta galerie, et ce que tu lui as appris
-struct BazHeader: View {
+/// Le pourcentage change plusieurs fois par seconde : lui seul se redessine, pas l'écran autour
+struct WorkNote: View {
+    var ink = TriTheme.text2
     @Environment(Library.self) private var lib
-    let report: () -> Void
     var body: some View {
-        let busy = lib.workProgress != nil, fixed = Senses.shared.corrections, chosen = Taste.shared.count
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
-                BazMark(size: 64, busy: busy)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(Fmt.count(lib.recognised)) sur \(Fmt.count(lib.home.photoCount))").font(.title.bold()).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(lib.workProgress.map { "photos et captures reconnues. Baz regarde encore, \(Int($0 * 100)) %." } ?? "photos et captures reconnues par Baz").font(.subheadline).foregroundStyle(.triText2)
-                }
-            }
-            .accessibilityElement(children: .combine)
-            TriPrimaryButton(title: busy ? "Voir Baz travailler" : "Voir mon bilan", action: report)
-            Text(chosen + fixed == 0 ? "Baz apprend quand tu tries. S'il se trompe de sujet, ouvre la pile et corrige-le."
-                 : "Appris de toi : " + [chosen > 0 ? Fmt.items(chosen, "choix", "choix") : nil, fixed > 0 ? Fmt.items(fixed, "photo corrigée", "photos corrigées") : nil].compactMap { $0 }.joined(separator: ", ") + ".")
-                .font(.footnote).foregroundStyle(.triText2)
-        }
+        if let p = lib.workProgress { Text("Baz regarde encore, \(Int(p * 100)) %").font(.edge).monospacedDigit().foregroundStyle(ink) }
     }
 }

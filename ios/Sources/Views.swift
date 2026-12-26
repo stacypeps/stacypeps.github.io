@@ -113,6 +113,9 @@ struct AssetImage: View {
         if let cached = ThumbCache.shared.object(forKey: key) { image = cached; return }
         let o = Self.options(for: target), px = Self.pixels(target)
         let k = key
+        #if DEBUG
+        let clock = Date(); defer { Bench.cost("vignette", clock) }
+        #endif
         requestID = Self.manager.requestImage(for: asset, targetSize: px, contentMode: fill ? .aspectFill : .aspectFit, options: o) { img, info in
             guard let img else { return }
             image = img

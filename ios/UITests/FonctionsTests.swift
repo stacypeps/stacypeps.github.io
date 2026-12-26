@@ -110,8 +110,8 @@ final class FonctionsTests: XCTestCase {
     func testCorrigerBaz() {
         var app = open("chercher", clean: true); XCTAssertTrue(app.tabBars.buttons["Baz"].exists); sleep(4)
         func pile() -> XCUIElement {
-            let t = button(app, "Sujet : Fleurs")
-            for _ in 0..<10 where !(t.exists && t.frame.maxY < app.frame.height * 0.8) { app.swipeUp(velocity: 600); sleep(1) }
+            let t = button(app, "Sujet : Fleurs"), all = button(app, "Tout voir : Dans tes photos")
+            for _ in 0..<14 where !(t.exists && t.frame.maxY < app.frame.height * 0.8) { if all.exists, all.frame.maxY < app.frame.height * 0.8 { all.tap() } else { app.swipeUp(velocity: 600) }; sleep(1) }
             t.tap(); sleep(2); return button(app, "Photo du ")
         }
         let first = pile(), all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo du ")), n = all.count
@@ -128,12 +128,17 @@ final class FonctionsTests: XCTestCase {
     func testChercher() {
         let app = open("chercher"); sleep(4); shot("chercher-accueil")
         XCTAssertTrue(app.staticTexts["Dans tes photos"].waitForExistence(timeout: 90), "aucun sujet"); sleep(1); shot("chercher-sujets")
-        let field = app.searchFields.firstMatch
-        for w in ["fleurs", "cascade", "zzzz"] {
-            field.tap(); if let v = field.value as? String, !v.isEmpty, app.buttons["Effacer le texte"].exists { app.buttons["Effacer le texte"].tap() }
-            field.typeText(w); sleep(3); shot("chercher-\(w)")
-            if w == "zzzz" { XCTAssertTrue(app.staticTexts["Je ne connais pas ce mot"].exists) } else { XCTAssertTrue(button(app, "Trier : \(w.prefix(1).uppercased() + w.dropFirst())").exists, "\(w) : rien trouvé") }
-        }
+        let field = app.textFields["Demande à Baz"]
+        func say(_ w: String) { field.tap(); field.typeText(w + "\n"); sleep(4); shot("chercher-\(w.replacingOccurrences(of: " ", with: "-"))") }
+        func answer(_ t: String) -> Bool { app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch.exists }
+        say("montre-moi mes photos de fleurs"); XCTAssertTrue(button(app, "Trier : Fleur").exists, "fleurs : rien trouvé")
+        say("cascade"); XCTAssertTrue(button(app, "Trier : Cascade").exists, "cascade : rien trouvé")
+        say("zzzz"); XCTAssertTrue(answer("Je ne connais pas ce mot"))
+        say("libère 5 Go"); XCTAssertTrue(button(app, "Voir le plan").exists)
+        say("mes vidéos les plus lourdes"); XCTAssertTrue(button(app, "Trier : Vidéos les plus lourdes").exists)
+        say("mes photos floues"); XCTAssertTrue(answer("Photos ratées"))
+        button(app, "Regarder").tap(); XCTAssertTrue(button(app, "Fermer").waitForExistence(timeout: 5)); button(app, "Fermer").tap(); sleep(1)
+        button(app, "Fin de la discussion").tap(); sleep(1); XCTAssertTrue(app.staticTexts["Dans tes photos"].exists)
         app.terminate()
         let one = open("chercher"), tile = button(one, "Sujet : Montagne"); sleep(4)
         for _ in 0..<8 where !(tile.exists && tile.frame.maxY < one.frame.height * 0.8) { one.swipeUp(velocity: 600); sleep(1) }

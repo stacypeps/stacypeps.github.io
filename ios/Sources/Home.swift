@@ -75,6 +75,8 @@ struct MainView: View {
     @State private var showDay = false
     @State private var year: YearStat?
     @State private var tab = TriTab.sort
+    /// L'en-tête est posé sur le jaune de Baz : il s'écrit en noir
+    @State private var onSun = false
     private var router = Router.shared
     @State private var compare: Category?
 
@@ -88,7 +90,7 @@ struct MainView: View {
                 SortTab(active: tab == .sort && !covered, session: { session = $0 }, twins: { compare = .similar }, express: { showExpress = true }, analyze: { showAnalyze = true })
                     .navigationBarTitleDisplayMode(.inline)
             }
-            page(.search) { SearchTab(analyze: { showAnalyze = true }).navigationTitle("Baz") }
+            page(.search) { SearchTab(analyze: { showAnalyze = true }, goal: { showGoal = true }, bin: { showBin = true }, bright: { onSun = $0 }).navigationTitle(onSun ? "" : "Baz") }
             page(.space) {
                 scroll { SpaceTab(analyze: { showAnalyze = true }, goal: { showGoal = true }, express: { showExpress = true }, studio: { showCompress = true }, open: open) }.navigationTitle("Place")
             }
@@ -155,7 +157,7 @@ struct MainView: View {
     private func page<V: View>(_ t: TriTab, @ViewBuilder _ content: () -> V) -> some View {
         NavigationStack {
             content().background(TableBackground())
-                .toolbar { TabTools(bin: { showBin = true }, settings: { showSettings = true }) }
+                .toolbar { TabTools(ink: t == .search && onSun ? Color(white: 0.07) : TriTheme.text, bin: { showBin = true }, settings: { showSettings = true }) }
         }
         .tabItem { if t == .search { Label { Text(t.rawValue) } icon: { Image(uiImage: BazMark.icon) } } else { Label(t.rawValue, systemImage: t.symbol) } }.tag(t)
     }
@@ -206,7 +208,7 @@ struct CategoryStrip: View {
     var body: some View {
         let s = lib.home.tiles[category] ?? .init()
         StripRow(title: category.title, hint: category.subtitle, count: s.count, bytes: s.bytes, covers: s.covers,
-                 busy: category.needsAnalysis && lib.workProgress != nil, action: action)
+                 busy: category.needsAnalysis && lib.working, action: action)
     }
 }
 

@@ -19,39 +19,40 @@ struct AnalyzeView: View {
     /// Le bilan attend que les totaux soient calculés : jamais de « propre » affiché avant d'avoir regardé
     @State private var settled = false
     /// Les couleurs des dernières photos lues
-    @State private var light = BazLight.rest
+    @State private var glow = Glow()
     /// On a regardé Baz travailler : la fin mérite son effet
     @State private var watched = false
     @State private var burst = false
 
     var body: some View {
-        let work = settled ? nil : lib.workProgress ?? (lib.home.advice.isEmpty ? 0 : 0.99), advice = lib.home.advice
+        let live = !settled, advice = lib.home.advice
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    if let work { live(work) } else { verdict(advice) }
-                    if work == nil, asked < 3, let q = lib.question { BazQuestion(pile: q) { reply(q, $0) }.id(q.id).transition(.opacity) }
-                    if !lib.partial { list(advice, done: work == nil) }
-                    if work == nil { census; foot }
+                    if live { VStack(alignment: .leading, spacing: 18) { BazStage(glow: glow); LiveProgress() } } else { verdict(advice) }
+                    if !live, asked < 3, let q = lib.question { BazQuestion(pile: q) { reply(q, $0) }.id(q.id).transition(.opacity) }
+                    if !lib.partial { list(advice, done: !live) }
+                    if !live { census; foot }
                     Color.clear.frame(height: 90)
                 }
                 .padding(.horizontal, TriTheme.margin).padding(.top, 8)
             }
-            .overlay(alignment: .bottom) { action(work, advice) }
+            .overlay(alignment: .bottom) { action(live, advice) }
             .background(TableBackground())
-            .navigationTitle(work == nil ? "Ton bilan" : "Analyse").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(!live ? "Ton bilan" : "Analyse").navigationBarTitleDisplayMode(.inline)
             .toolbar { TriClose { dismiss() } }
-            .animation(reduceMotion ? nil : .snappy, value: work == nil)
+            .animation(reduceMotion ? nil : .snappy, value: live)
         }
-        .overlay { if work != nil { BazLight(colors: light).transition(.opacity.animation(.easeOut(duration: 0.9))) } }
-        .overlay { if burst { BazBurst(colors: light) { burst = false } } }
-        .task(id: lib.workProgress == nil) {
-            guard lib.workProgress == nil else { settled = false; return }
+        .overlay { if live { BazLight(glow: glow).transition(.opacity.animation(.easeOut(duration: 0.9))) } }
+        .overlay { if burst { BazBurst(colors: glow.colors) { burst = false } } }
+        .task(id: lib.working) {
+            guard !lib.working else { settled = false; return }
             try? await Task.sleep(for: .milliseconds(700))
             if !Task.isCancelled { settled = true }
         }
-        .onAppear { awake(work != nil); watched = lib.workProgress != nil }
-        .onChange(of: work == nil) { _, done in
+        .onAppear { awake(live); watched = lib.working }
+        .onChange(of: live) { _, on in
+            let done = !on
             awake(!done); if !done { watched = true }
             if done { burst = watched && !reduceMotion; UINotificationFeedbackGenerator().notificationOccurred(.success) }
         }
@@ -68,41 +69,7 @@ struct AnalyzeView: View {
     }
 
     /// iOS met l'app en pause quand l'écran s'éteint : il reste allumé tant qu'on regarde l'analyse
-    private func awake(_ on: Bool) { UIApplication.shared.isIdleTimerDisabled = on }
-
-    // MARK: Pendant
-
-    private func live(_ p: Double) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
-            BazStage(light: $light)
-            VStack(alignment: .leading, spacing: 8) {
-                // Ce qui est déjà trouvé d'abord : on peut commencer sans attendre la fin
-                if !lib.partial, lib.home.potential > 0 {
-                    BigSize(bytes: lib.home.potential, size: 128)
-                        .overlay(alignment: .trailing) { Color.clear.frame(width: 0).overlay(alignment: .leading) { GainPop(bytes: lib.home.potential).padding(.leading, 12) } }
-                    Text("déjà trouvés. Tu peux commencer.").font(.headline).padding(.bottom, 6)
-                } else { BigPercent(value: p) }
-                TriProgress(value: p)
-                HStack(alignment: .firstTextBaseline) {
-                    Text(now)
-                    Spacer(minLength: 12)
-                    if let t = lib.workLeft { Text(left(t)).fixedSize() }
-                }
-                .font(.subheadline).foregroundStyle(.triText2).monospacedDigit()
-            }
-        }
-    }
-
-    private var now: String {
-        if lib.partial { return "Lecture de ta galerie" }
-        if lib.stages[.photos]?.done == 0 { return "Baz se prépare" }   // son premier chargement prend quelques secondes
-        func n(_ s: Library.Stage, _ one: String, _ many: String) -> String? { lib.stages[s].map { "\(Fmt.count($0.done)) sur \(Fmt.items($0.total, one, many))" } }
-        return n(.photos, "photo", "photos") ?? n(.shots, "capture", "captures") ?? n(.videos, "vidéo", "vidéos")
-            ?? (lib.stages[.compare] != nil ? "Comparaison des photos qui se ressemblent" : lib.hashing ? "Vérification des doublons" : "Calcul du bilan")
-    }
-    private func left(_ t: TimeInterval) -> String {
-        t < 50 ? "Moins d'une minute" : "Environ \(Int((t / 60).rounded(.up))) min"
-    }
+    private func awake(_ on: Bool) { UIApplication.shared.isIdleTimerDisabled = on; Lanes.watched = on }
 
     // MARK: Après
 
@@ -211,14 +178,49 @@ struct AnalyzeView: View {
         }
     }
 
-    @ViewBuilder private func action(_ work: Double?, _ advice: [Advice]) -> some View {
-        let ready = work == nil && !advice.isEmpty
+    @ViewBuilder private func action(_ live: Bool, _ advice: [Advice]) -> some View {
+        let ready = !live && !advice.isEmpty
         VStack(spacing: 0) {
             Rule()
-            TriPrimaryButton(title: ready ? "Nettoyer pour moi" : work == nil ? "Fermer" : "Trier en attendant") { if ready { express = true } else { dismiss() } }
+            TriPrimaryButton(title: ready ? "Nettoyer pour moi" : !live ? "Fermer" : "Trier en attendant") { if ready { express = true } else { dismiss() } }
                 .padding(.horizontal, TriTheme.margin).padding(.vertical, 12)
         }
         .background(TriTheme.background)
+    }
+}
+
+/// Ce qui bouge à chaque lot de photos lu. À part, pour que le reste de l'écran ne se redessine pas avec.
+private struct LiveProgress: View {
+    @Environment(Library.self) private var lib
+
+    var body: some View {
+            let p = lib.workProgress ?? (lib.home.advice.isEmpty ? 0 : 0.99)
+            VStack(alignment: .leading, spacing: 8) {
+                // Ce qui est déjà trouvé d'abord : on peut commencer sans attendre la fin
+                if !lib.partial, lib.home.potential > 0 {
+                    BigSize(bytes: lib.home.potential, size: 128)
+                        .overlay(alignment: .trailing) { Color.clear.frame(width: 0).overlay(alignment: .leading) { GainPop(bytes: lib.home.potential).padding(.leading, 12) } }
+                    Text("déjà trouvés. Tu peux commencer.").font(.headline).padding(.bottom, 6)
+                } else { BigPercent(value: p) }
+                TriProgress(value: p)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(now)
+                    Spacer(minLength: 12)
+                    if let t = lib.workLeft { Text(left(t)).fixedSize() }
+                }
+                .font(.subheadline).foregroundStyle(.triText2).monospacedDigit()
+            }
+    }
+
+    private var now: String {
+        if lib.partial { return "Lecture de ta galerie" }
+        if lib.stages[.photos]?.done == 0 { return "Baz se prépare" }   // son premier chargement prend quelques secondes
+        func n(_ s: Library.Stage, _ one: String, _ many: String) -> String? { lib.stages[s].map { "\(Fmt.count($0.done)) sur \(Fmt.items($0.total, one, many))" } }
+        return n(.photos, "photo", "photos") ?? n(.shots, "capture", "captures") ?? n(.videos, "vidéo", "vidéos")
+            ?? (lib.stages[.compare] != nil ? "Comparaison des photos qui se ressemblent" : lib.hashing ? "Vérification des doublons" : "Calcul du bilan")
+    }
+    private func left(_ t: TimeInterval) -> String {
+        t < 50 ? "Moins d'une minute" : "Environ \(Int((t / 60).rounded(.up))) min"
     }
 }
 

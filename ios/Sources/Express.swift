@@ -6,7 +6,7 @@ import Photos
 struct ExpressView: View {
     @Environment(Library.self) private var lib
     @Environment(\.dismiss) private var dismiss
-    @State private var groups: [ExpressGroup] = []
+    @State private var lot: Library.Lot?
     @State private var selection: [String: Set<String>] = [:]
     @State private var deleting = false
     @State private var freed: Int64?
@@ -16,22 +16,19 @@ struct ExpressView: View {
     /// Ce qu'on garde, en plus léger
     enum Lighter: String, Identifiable { case cut, compress, live; var id: String { rawValue } }
 
+    private var groups: [ExpressGroup] { lot?.groups ?? [] }
     private var selectedIds: Set<String> { selection.values.reduce(into: Set<String>()) { $0.formUnion($1) } }
     private var selectedBytes: Int64 { groups.reduce(0) { sum, g in let s = selection[g.id] ?? []; return sum + g.items.reduce(0) { $0 + (s.contains($1.id) ? $1.size : 0) } } }
-    private var nothing: Bool { groups.isEmpty && lib.cuttable.isEmpty && lib.home.compressGain == 0 && lib.home.tiles[.live] == nil }
-    /// Ce que Bazarde n'a pas encore regardé
-    private var looking: String? {
-        let parts = [lib.analysisProgress.map { "photos \(Int($0 * 100)) %" }, lib.videoProgress.map { "vidéos \(Int($0 * 100)) %" }, lib.shotProgress.map { "captures \(Int($0 * 100)) %" }].compactMap { $0 }
-        return parts.isEmpty ? nil : "Bazarde regarde encore : " + parts.joined(separator: ", ")
-    }
-
+    private var nothing: Bool { groups.isEmpty && lot?.cuts.isEmpty != false && lib.home.compressGain == 0 && lib.home.tiles[.live] == nil }
     var body: some View {
         NavigationStack {
             Group {
                 if let freed {
                     SuccessView(bytes: freed) { dismiss() }
+                } else if lot == nil {
+                    ProgressView()
                 } else if nothing {
-                    TriEmpty(title: looking == nil ? "Rien à nettoyer" : "Encore un instant", text: looking.map { $0 + "." } ?? "Pas de doublons, de ratés ni de vieilles captures. Ta galerie est propre !")
+                    TriEmpty(title: lib.working ? "Encore un instant" : "Rien à nettoyer", text: lib.working ? "Baz regarde encore ta galerie." : "Pas de doublons, de ratés ni de vieilles captures. Ta galerie est propre !")
                 } else {
                     content
                 }
@@ -44,21 +41,22 @@ struct ExpressView: View {
                 Text("Rien n'a été supprimé.")
             }
         }
-        .onAppear(perform: refresh)
-        .onChange(of: looking) { refresh() }
-        .fullScreenCover(item: $lighter, onDismiss: refresh) { l in
+        .task(id: lib.sortedTurn) { await refresh() }
+        .fullScreenCover(item: $lighter, onDismiss: { Task { await refresh() } }) { l in
             switch l {
             case .cut: CutsView()
-            case .compress: CompressAllView(preselected: Set(lib.compressible.map(\.id)))
+            case .compress: CompressAllView(preselected: Set((lot?.videos ?? []).map(\.id)))
             case .live: LiveView()
             }
         }
     }
 
     /// L'analyse avance pendant qu'on regarde : le lot grandit, mais ce qui a été décoché le reste
-    private func refresh() {
+    private func refresh() async {
+        let new = await lib.lot()
+        guard !Task.isCancelled, !deleting else { return }
         let known = Set(groups.flatMap(\.items).map(\.id)), chosen = selectedIds
-        groups = lib.expressGroups()
+        lot = new
         selection = Dictionary(uniqueKeysWithValues: groups.map { g in
             (g.id, Set(g.items.map(\.id).filter { chosen.contains($0) || g.preselected && !known.contains($0) }))
         })
@@ -73,7 +71,7 @@ struct ExpressView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             BigSize(bytes: picked.isEmpty ? groups.reduce(0) { $0 + $1.bytes } : selectedBytes, size: 128).animation(.snappy, value: selectedBytes)
                             Text(picked.isEmpty ? "à examiner. Ouvre un groupe pour choisir." : "dans ton lot, \(Fmt.items(picked.count))").font(.subheadline).foregroundStyle(.triText2)
-                            if let looking { Text(looking).font(.edge).foregroundStyle(.triText2).padding(.top, 6) }
+                            if lib.working { WorkNote().padding(.top, 6) }
                         }
                         .padding(.top, 18)
                     }
@@ -103,7 +101,7 @@ struct ExpressView: View {
     }
 
     @ViewBuilder private var keepLighter: some View {
-        let cuts = lib.cuttable, live = lib.home.tiles[.live], videos = lib.compressible
+        let cuts = lot?.cuts ?? [], live = lib.home.tiles[.live], videos = lot?.videos ?? []
         if !cuts.isEmpty || live != nil || !videos.isEmpty {
             TriSectionHeader(title: "À garder, en plus léger", subtitle: "Aucun souvenir perdu.")
             if !videos.isEmpty {
