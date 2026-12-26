@@ -36,6 +36,53 @@ struct Prints: Codable {
     }
 }
 
+/// Chaque photo réduite à 16 × 16 gris : ça survit à l'envoi par message, au rétrécissement et à la compression.
+/// Mesuré sur 700 photos : la même photo renvoyée reste au-dessus de 0,997, deux photos différentes sous 0,90.
+struct Sketches: Codable {
+    static let side = 16, length = side * side
+    static let same: Float = 0.992
+    private(set) var data: [String: Data] = [:]
+    func has(_ id: String) -> Bool { data[id] != nil }
+    mutating func set(_ id: String, _ d: Data) { data[id] = d }
+    mutating func keepOnly(_ ids: Set<String>) { data = data.filter { ids.contains($0.key) } }
+    static func draw(_ img: CGImage) -> Data? { VideoEye.gray(img, side).map { Data($0.map { UInt8(max(0, min(255, $0))) }) } }
+    /// Vide si l'image est presque unie : tous les murs blancs se ressemblent
+    private func vector(_ id: String) -> [Float]? {
+        guard let d = data[id], d.count == Self.length else { return nil }
+        let p = d.map(Float.init), mean = p.reduce(0, +) / Float(p.count), c = p.map { $0 - mean }
+        let norm = c.reduce(0) { $0 + $1 * $1 }.squareRoot()
+        return norm < 16 * 8 ? nil : c.map { $0 / norm }
+    }
+    static let url = Store.dir.appendingPathComponent("sketches.plist")
+    static func load() -> Sketches { (try? Data(contentsOf: url)).flatMap { try? PropertyListDecoder().decode(Sketches.self, from: $0) } ?? Sketches() }
+    func save() { let e = PropertyListEncoder(); e.outputFormat = .binary; try? e.encode(self).write(to: Self.url, options: .atomic) }
+
+    /// Pour chaque copie en plus petit, la même photo en meilleure qualité
+    func copies(_ photos: [(id: String, w: Int, h: Int)], block: Int = 512) -> [String: String] {
+        let list = photos.compactMap { p in p.w > 0 && p.h > 0 ? vector(p.id).map { (id: p.id, px: p.w * p.h, ratio: Double(p.w) / Double(p.h), v: $0) } : nil }.sorted { $0.px > $1.px }
+        let n = list.count, len = Self.length
+        var out: [String: String] = [:]
+        for a in stride(from: 0, to: n, by: block) {
+            let ra = a..<min(a + block, n), A = ra.flatMap { list[$0].v }
+            for b in stride(from: a, to: n, by: block) {
+                if Task.isCancelled { return [:] }
+                let rb = b..<min(b + block, n), B = b == a ? A : rb.flatMap { list[$0].v }
+                var t = [Float](repeating: 0, count: B.count), dot = [Float](repeating: 0, count: ra.count * rb.count)
+                vDSP_mtrans(B, 1, &t, 1, vDSP_Length(len), vDSP_Length(rb.count))
+                vDSP_mmul(A, 1, t, 1, &dot, 1, vDSP_Length(ra.count), vDSP_Length(rb.count), vDSP_Length(len))
+                for i in 0..<ra.count {
+                    for j in 0..<rb.count where dot[i * rb.count + j] > Self.same {
+                        let big = list[a + i], small = list[b + j]
+                        // Même taille : ce serait une rafale ou un pied fixe, pas une copie renvoyée
+                        if Double(small.px) < Double(big.px) * 0.85, abs(big.ratio - small.ratio) < big.ratio * 0.02, out[small.id] == nil, out[big.id] == nil { out[small.id] = big.id }
+                    }
+                }
+            }
+        }
+        return out
+    }
+}
+
 enum Scenes {
     /// Distance Vision sous laquelle deux photos montrent la même scène.
     /// Mesuré : 14 paires vraies sur 16 en dessous, première fausse à 0,53.

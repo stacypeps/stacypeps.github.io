@@ -10,7 +10,8 @@ Une petite IA rangée dans l'app. Elle regarde une photo et dit deux choses : ce
 ## S'en servir (iPhone et Android, même règle)
 1. Photo entière étirée en 256 × 256, couleurs RVB de 0 à 255 (ONNX : `1×3×256×256`, nombres à virgule).
 2. Sortie : 9 notes. `normale, ticket, document, capture, ecran` puis `nette, floue, doigt, noire`.
-3. Ratée si floue + doigt + noire dépasse 0,9. Sinon papier si ticket + document + capture + ecran dépasse 0,9. Le nom est la note la plus haute de la famille.
+3. Ratée si floue + doigt + noire dépasse 0,9. Sinon papier si ticket + document + capture + ecran dépasse 0,8 (un papier est seulement rangé, jamais accusé). Le nom est la note la plus haute de la famille.
+4. « Ticket » se confirme en lisant le texte : au moins deux montants et un mot comme total ou TVA. Sinon c'est un document.
 
 ## La base de photos
 17 132 photos libres de droits, aucune photo d'utilisateur ni de l'auteur de l'app : 13 409 pour apprendre, 1 220 pour régler, 2 503 pour l'examen.

@@ -61,6 +61,9 @@ struct MainView: View {
     @State private var session: SortSource?
     @State private var showBin = false
     @State private var showExpress = false
+    @State private var showAnalyze = false
+    /// L'analyse s'ouvre toute seule la première fois, et quand l'IA a changé
+    @AppStorage("analysisSeen") private var analysisSeen = 0
     @State private var showCompress = false
     @State private var showSettings = false
     @State private var showGoal = false
@@ -73,17 +76,17 @@ struct MainView: View {
     @State private var compare: Category?
 
     private var covered: Bool {
-        session != nil || compare != nil || year != nil || showBin || showExpress || showCompress || showSettings || showGoal || showLive || showShots || showDay
+        session != nil || compare != nil || year != nil || showBin || showExpress || showAnalyze || showCompress || showSettings || showGoal || showLive || showShots || showDay
     }
 
     var body: some View {
         TabView(selection: $tab) {
             page(.sort) {
-                SortTab(active: tab == .sort && !covered, session: { session = $0 }, twins: { compare = .similar }, express: { showExpress = true })
+                SortTab(active: tab == .sort && !covered, session: { session = $0 }, twins: { compare = .similar }, express: { showExpress = true }, analyze: { showAnalyze = true })
                     .navigationBarTitleDisplayMode(.inline)
             }
             page(.space) {
-                scroll { SpaceTab(goal: { showGoal = true }, express: { showExpress = true }, studio: { showCompress = true }, open: open) }.navigationTitle("Place")
+                scroll { SpaceTab(analyze: { showAnalyze = true }, goal: { showGoal = true }, express: { showExpress = true }, studio: { showCompress = true }, open: open) }.navigationTitle("Place")
             }
             page(.memories) {
                 scroll { MemoriesTab(day: { showDay = true }, session: { session = $0 }, year: { year = $0 }) }.navigationTitle("Souvenirs")
@@ -91,6 +94,12 @@ struct MainView: View {
         }
         .fullScreenCover(item: $session) { s in SwipeSession(source: s) }
         .fullScreenCover(isPresented: $showExpress) { ExpressView() }
+        .fullScreenCover(isPresented: $showAnalyze) { AnalyzeView() }
+        .onAppear {
+            let env = ProcessInfo.processInfo.environment
+            guard analysisSeen != Analyzer.version, env["TRI_BENCH"] == nil, env["TRI_SCREEN"] == nil else { return }
+            analysisSeen = Analyzer.version; showAnalyze = true
+        }
         .fullScreenCover(item: $compare) { c in CompareView(category: c) }
         .fullScreenCover(isPresented: $showCompress) { CompressAllView() }
         .fullScreenCover(isPresented: $showGoal) { GoalView() }
@@ -114,6 +123,7 @@ struct MainView: View {
             case "place", "scan": tab = .space
             case "souvenirs": tab = .memories
             case "express": showExpress = true
+            case "analyse": showAnalyze = true
             case "swipe", "viewer": session = .category(.heaviest)
             case "sprint": session = .sprint
             case "compress": session = .category(.videos)
@@ -189,7 +199,7 @@ struct CategoryStrip: View {
     var body: some View {
         let s = lib.home.tiles[category] ?? .init()
         StripRow(title: category.title, hint: category.subtitle, count: s.count, bytes: s.bytes, covers: s.covers,
-                 busy: category.needsAnalysis && lib.analysisProgress != nil, action: action)
+                 busy: category.needsAnalysis && lib.workProgress != nil, action: action)
     }
 }
 

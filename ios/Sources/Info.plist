@@ -33,7 +33,10 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Bazarde analyse ta galerie directement sur ton iPhone pour trouver ce qui prend de la place. Rien ne quitte ton téléphone.</string>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<key>UIImageName</key>
+		<string>LaunchLogo</string>
+	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

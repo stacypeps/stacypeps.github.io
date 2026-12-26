@@ -5,7 +5,7 @@ import CoreML
 /// Elle marche sur tous les iPhone, avec ou sans Apple Intelligence. Elle propose, la personne décide.
 enum PhotoAI {
     /// Change quand le modèle change : les photos déjà vues sont relues une fois
-    static let version = 1
+    static let version = 2
     static let side = 256
 
     enum Kind: String, Codable, CaseIterable { case ticket, document, capture, ecran, floue, doigt, noire
@@ -18,6 +18,8 @@ enum PhotoAI {
     /// Certitude minimale pour proposer. Haute exprès : mieux vaut rater un ticket que déranger un souvenir.
     /// Mesuré sur 1 832 photos jamais vues : 3 sur 1 000 prises pour un papier, 2 sur 1 000 pour un raté
     static let floor: Float = 0.9
+    /// Un papier est seulement rangé, jamais accusé : on peut demander un peu moins
+    static let paperFloor: Float = 0.8
 
     private static let model: MLModel? = {
         guard let u = Bundle.main.url(forResource: "Bazarde", withExtension: "mlmodelc") else { return nil }
@@ -40,11 +42,11 @@ enum PhotoAI {
         let notes = order.indices.compactMap { i in order[i].map { (kind: $0, note: s[i].floatValue) } }
         // Un raté l'emporte sur ce que montre la photo
         let misses = notes.filter { $0.kind.isMiss }
-        return (best(misses) ?? best(notes.filter { $0.kind.isPaper }), misses.reduce(0) { $0 + $1.note })
+        return (best(misses, floor) ?? best(notes.filter { $0.kind.isPaper }, paperFloor), misses.reduce(0) { $0 + $1.note })
     }
 
     /// Hésiter entre « ticket » et « document », c'est être sûr que c'est un papier : les notes d'une famille s'additionnent
-    private static func best(_ family: [(kind: Kind, note: Float)]) -> Kind? {
+    private static func best(_ family: [(kind: Kind, note: Float)], _ floor: Float) -> Kind? {
         family.reduce(0) { $0 + $1.note } > floor ? family.max { $0.note < $1.note }?.kind : nil
     }
 

@@ -26,7 +26,7 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSPhotoLibraryUsageDescription: "Bazarde analyse ta galerie directement sur ton iPhone pour trouver ce qui prend de la place. Rien ne quitte ton téléphone."
         NSPhotoLibraryAddUsageDescription: "Bazarde peut marquer tes photos favorites."
-        UILaunchScreen: {}
+        UILaunchScreen: { UIImageName: LaunchLogo }
         CADisableMinimumFrameDurationOnPhone: true   # 120 images par seconde sur les iPhone Pro
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false

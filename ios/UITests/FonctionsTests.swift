@@ -19,13 +19,32 @@ final class FonctionsTests: XCTestCase {
     private func button(_ app: XCUIApplication, _ start: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch }
 
     func testEcrans() {
-        for s in ["compare", "scenes", "day", "live", "shots", "year", "month", "settings", "goal"] {
+        for s in ["analyse", "compare", "scenes", "day", "live", "shots", "year", "month", "settings", "goal"] {
             let app = open(s); sleep(4); shot(s)
             XCTAssertEqual(app.state, .runningForeground, "\(s) s'est fermée")
             do { try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .textClipped]) { i in
                 print("ACCES \(s) : \(i.compactDescription) | \(i.element?.label ?? "?") | \(i.element?.frame ?? .zero)"); return true
             } } catch { print("ACCES \(s) : audit impossible") }
         }
+    }
+
+    /// La première fois, l'analyse s'ouvre toute seule ; elle finit par un bilan dont chaque conseil mène quelque part
+    func testAnalyse() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-swipeHintSeen", "3", "-analysisSeen", "0"]
+        app.launch()
+        let live = app.navigationBars["Analyse"], end = app.navigationBars["Ton bilan"]
+        XCTAssertTrue(live.waitForExistence(timeout: 10) || end.exists, "l'analyse ne s'ouvre pas au premier lancement"); shot("analyse-1")
+        XCTAssertTrue(end.waitForExistence(timeout: 90), "l'analyse ne finit pas"); sleep(1); shot("analyse-bilan")
+        let first = button(app, "Conseil 1"); XCTAssertTrue(first.exists)
+        first.tap(); sleep(3); shot("analyse-conseil"); button(app, "Fermer").tap(); sleep(1)
+        let copies = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Copies en plus petit")).firstMatch
+        for _ in 0..<8 where !(copies.exists && copies.frame.maxY < app.frame.height * 0.8) { app.swipeUp(velocity: 600); sleep(1) }
+        shot("analyse-suite"); XCTAssertTrue(copies.exists, "la photo renvoyée en plus petit n'est pas trouvée")
+        copies.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(app.navigationBars["Copies en plus petit"].waitForExistence(timeout: 5)); sleep(1); shot("analyse-copies")
+        XCTAssertTrue(button(app, "Supprimer").exists); button(app, "Fermer").tap(); sleep(1)
+        button(app, "Nettoyer pour moi").tap(); XCTAssertTrue(app.navigationBars["Nettoyer pour moi"].waitForExistence(timeout: 5))
     }
 
     /// Le lot se remplit seulement par un vrai choix, et chaque photo libérée n'y entre pas

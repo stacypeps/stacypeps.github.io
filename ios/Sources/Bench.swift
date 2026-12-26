@@ -19,6 +19,9 @@ enum Bench {
         case "vitesse": await speed()
         case "qualite": await quality()
         case "galerie": await gallery(lib)
+        case "choix":
+            while lib.partial || lib.scanning || lib.workProgress != nil { try? await Task.sleep(for: .milliseconds(200)) }
+            lib.checkChoice().forEach { say($0) }
         case "analyse": await sources(lib)
         case "icloud": await cloud(lib)
         case "vrai": await real(lib)

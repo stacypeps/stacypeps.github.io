@@ -7,7 +7,7 @@ import Vision
 // C'est un rangement, pas un verdict : seules les captures sans contenu sont signalées comme ratées, et toujours à vérifier.
 
 enum ShotKind: String, Codable, CaseIterable, Identifiable {
-    case missed, past, code, ticket, order, chat, text, picture
+    case missed, past, code, ticket, order, chat, social, text, picture
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -17,6 +17,7 @@ enum ShotKind: String, Codable, CaseIterable, Identifiable {
         case .ticket: return "Billets et rendez-vous"
         case .order: return "Achats et colis"
         case .chat: return "Conversations"
+        case .social: return "Réseaux sociaux"
         case .text: return "Autres textes"
         case .picture: return "Sans texte"
         }
@@ -29,6 +30,7 @@ enum ShotKind: String, Codable, CaseIterable, Identifiable {
         case .ticket: return "Billets, réservations, rendez-vous"
         case .order: return "Commandes, livraisons, reçus"
         case .chat: return "Discussions"
+        case .social: return "Publications, profils, commentaires"
         case .text: return "Pages, articles, réglages"
         case .picture: return "Images, jeux, vidéos"
         }
@@ -79,7 +81,7 @@ enum Blank {
 }
 
 enum ShotSorter {
-    static let version = 1
+    static let version = 2
     private static let days = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
                                "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.", "mon ", "tue ", "wed ", "thu ", "fri ", "sat ", "sun "]
     private static let apps: Set<String> = ["reglages", "settings", "photos", "app store", "safari", "messages", "telephone", "phone", "mail", "musique", "music", "calendrier", "calendar", "appareil photo", "camera",
@@ -107,15 +109,28 @@ enum ShotSorter {
         return nil
     }
 
-    private static func hits(_ s: String, _ words: [String]) -> Int { words.reduce(0) { $0 + (s.contains($1) ? 1 : 0) } }
+    /// Mots entiers seulement : « border » n'est pas « order », « reçu un message » n'est pas un ticket
+    private static func hits(_ s: String, _ words: [String]) -> Int {
+        words.reduce(0) { $0 + (s.range(of: "(?<![a-z0-9])" + NSRegularExpression.escapedPattern(for: $1) + "(?![a-z0-9])", options: .regularExpression) != nil ? 1 : 0) }
+    }
     private static func count(_ s: String, _ pattern: String) -> Int {
         guard let r = try? NSRegularExpression(pattern: pattern) else { return 0 }
         return r.numberOfMatches(in: s, range: NSRange(s.startIndex..., in: s))
     }
+    private static func plain(_ lines: [String]) -> String {
+        lines.joined(separator: "\n").replacingOccurrences(of: "’", with: "'").folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR")).lowercased()
+    }
+    private static let price = #"\d+[.,]\d{2} ?(€|\$|£|eur\b|chf\b)|(€|\$|£) ?\d+([.,]\d{2})?"#
 
-    /// `lines` : le texte lu, de haut en bas
+    /// Un ticket de caisse a plusieurs montants et un total. Un texte ou une lettre n'a pas les deux.
+    static func isReceipt(_ lines: [String]) -> Bool {
+        let t = plain(lines)
+        return count(t, #"(?<![\d.,/])\d{1,5}([.,]\d{3})*[.,]\d{2,3}(?![\d.,/])"#) >= 2 && count(t, #"(?<![a-z])(sub|sous-)? ?(total|totaal|totale|tota1|ttc|t\.?v\.?a|tax|vat|montant|amount|summe|importe|a payer|especes|cash|change|rendu|carte bancaire|jumlah|tunai|kembali)(?![a-z])"#) >= 1
+    }
+
+    /// `lines` : le texte lu, de haut en bas. Un nom n'est donné qu'avec plusieurs preuves ; sinon c'est « Autres textes ».
     static func sort(_ lines: [String]) -> ShotInfo {
-        let text = lines.joined(separator: "\n").folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr_FR")).lowercased()
+        let text = plain(lines)
         guard text.filter(\.isLetter).count >= 12 else { return ShotInfo(kind: .picture) }
 
         // 4 chiffres, ou 6 (« 482 913 », « G-482913 »), mais ni prix, ni heure, ni date, ni bout de téléphone
@@ -124,18 +139,27 @@ enum ShotSorter {
                                "security code", "login code", "your code", "one-time", "code otp", "code sms", "ne le partage", "ne partagez pas", "do not share"])
         if code > 0, digits > 0 { return ShotInfo(kind: .code) }
 
-        let ticket = hits(text, ["billet", "e-ticket", "embarquement", "boarding", "votre vol", "flight", "porte ", "gate", "siege", "seat", "place ", "reservation", "booking", "check-in", "enregistrement",
-                                 "depart", "arrivee", "voiture ", "quai", "passager", "passenger", "rendez-vous", "rdv", "appointment", "seance", "hotel", "concert"])
-        let order = hits(text, ["commande", "order", "livraison", "delivery", "colis", "suivi", "tracking", "expedie", "shipped", "facture", "invoice", "recu", "receipt", "tva", "sous-total", "subtotal",
-                                "total", "panier", "paiement", "payment", "remboursement"])
-            + (count(text, #"\d+[.,]\d{2} ?[€$£]|[€$£] ?\d+[.,]\d{2}"#) > 0 ? 1 : 0)
-        let chat = hits(text, ["imessage", "en ligne", "online", "distribue", "delivered", "lu a", "read ", "ecrit...", "typing", "repondre", "reply", "whatsapp", "messenger", "snapchat", "message...", "votre message", "ecrire un message", "hier", "vu a"])
-            + (count(text, #"(?m)\b\d{1,2}:\d{2}\b"#) >= 4 ? 2 : 0)   // l'horloge du haut compte pour une
+        let prices = count(text, price), times = count(text, #"(?m)(?<!\d)\d{1,2}[:h]\d{2}(?!\d)"#)
+        // Une preuve forte vaut 2, un simple mot 1. Il faut 3 points, et un horaire, une date ou un prix qui va avec.
+        let trip = hits(text, ["carte d'embarquement", "boarding pass", "e-ticket", "e-billet", "votre reservation", "numero de reservation", "reservation confirmee", "booking confirmed", "booking reference", "numero de vol",
+                                     "flight number", "votre rendez-vous", "rendez-vous confirme", "appointment confirmed", "vos billets", "votre billet", "doctolib"])
+        var ticket = 2 * trip + hits(text, ["billet", "billets", "embarquement", "boarding", "vol", "flight", "porte", "gate", "siege", "seat", "place", "reservation", "booking", "check-in", "voiture", "quai", "passager", "passagers", "passenger",
+                          "rendez-vous", "rdv", "appointment", "seance", "hotel", "concert", "depart", "arrivee", "terminal", "sncf", "tgv", "aller", "retour"])
+        if times <= (trip > 0 ? 0 : 1), lastDate(lines) == nil { ticket = 0 }   // l'horloge du haut compte pour une
+        var order = 2 * hits(text, ["votre commande", "numero de commande", "commande confirmee", "order number", "your order", "suivi de colis", "votre colis", "livraison prevue", "date de livraison", "total ttc", "sous-total", "subtotal",
+                                    "montant total", "total a payer", "mode de paiement", "recapitulatif", "numero de suivi", "tracking number", "remboursement effectue"])
+            + hits(text, ["commande", "order", "livraison", "delivery", "colis", "facture", "invoice", "receipt", "tva", "total", "panier", "paiement", "payment", "remboursement", "expedie", "shipped", "quantite", "acheter"]) + min(prices, 2)
+        if prices == 0, hits(text, ["colis", "numero de suivi", "numero de commande", "tracking number", "order number", "livraison prevue"]) == 0 { order = 0 }
+        let chat = 2 * hits(text, ["imessage", "message texte", "distribue", "delivered", "ecrit...", "typing...", "ecrire un message", "votre message", "envoyer un chat", "envoyer un message", "send a message", "type a message", "message vocal", "a quitte la discussion"])
+            + hits(text, ["en ligne", "online", "lu", "vu", "hier", "aujourd'hui", "whatsapp", "messenger", "repondre", "message"]) + (times >= 4 ? 2 : 0)
+        let social = 2 * hits(text, ["abonnes", "followers", "abonnements", "j'aime", "likes", "ajouter un commentaire", "add a comment", "republier", "retweeter", "voir les commentaires", "pour toi", "for you", "publications", "suivi(e)", "reels"])
+            + hits(text, ["suivre", "follow", "commentaires", "comments", "partager", "share", "vues", "views", "story", "abonne-toi", "s'abonner", "sponsorise"]) + (count(text, #"\d+([.,]\d)? ?[km](?![a-z0-9])"#) >= 2 ? 1 : 0)
 
-        let best = max(ticket, order, chat)
-        guard best >= 2 else { return ShotInfo(kind: .text) }
+        let best = max(ticket, order, chat, social)
+        guard best >= 3 else { return ShotInfo(kind: .text) }
+        if order == best { return ShotInfo(kind: .order) }
         if ticket == best { return ShotInfo(kind: .ticket, last: lastDate(lines)) }
-        return ShotInfo(kind: order == best ? .order : .chat)
+        return ShotInfo(kind: chat == best ? .chat : .social)
     }
 
     /// Seulement les dates écrites avec leur année : « le 12 mars » seul serait deviné, donc peut-être faux
@@ -164,8 +188,12 @@ enum ShotSorter {
         return i
     }
 
-    /// Beaucoup de captures ne sont en grand que sur iCloud : la version gardée sur l'iPhone (600 px) donne le même rangement
-    static func read(_ asset: PHAsset) -> ShotInfo? {
+    /// Beaucoup de captures ne sont en grand que sur iCloud : la version gardée sur l'iPhone (600 px) donne presque le même rangement
+    static func read(_ asset: PHAsset) -> ShotInfo? { look(asset).map { info($0.img, $0.words) } }
+    /// Les lignes lues sur une photo de papier, aussitôt oubliées
+    static func text(_ asset: PHAsset) -> [String] { look(asset)?.words.map(\.text) ?? [] }
+
+    private static func look(_ asset: PHAsset) -> (img: CGImage, words: [Word])? {
         let o = PHImageRequestOptions()
         o.isSynchronous = true; o.deliveryMode = .highQualityFormat; o.resizeMode = .fast
         o.isNetworkAccessAllowed = false   // rien n'est téléchargé d'iCloud
@@ -173,14 +201,16 @@ enum ShotSorter {
         for side in [1600, 600, 500] as [CGFloat] where cg == nil {
             PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: side, height: side), contentMode: .aspectFit, options: o) { img, _ in cg = img?.cgImage }
         }
-        guard let cg = cg.map(readable) else { return nil }
+        guard let cg = cg.map(readable), let w = words(cg) else { return nil }
+        return (cg, w)
+    }
+    static func words(_ cg: CGImage) -> [Word]? {
         let r = VNRecognizeTextRequest()
         r.recognitionLevel = .accurate
         r.usesLanguageCorrection = false
         r.recognitionLanguages = ["fr-FR", "en-US"]
         guard (try? VNImageRequestHandler(cgImage: cg).perform([r])) != nil else { return nil }
-        let words = (r.results ?? []).sorted { $0.boundingBox.maxY > $1.boundingBox.maxY }.compactMap { o in o.topCandidates(1).first.flatMap { $0.confidence > 0.3 ? Word(text: $0.string, box: o.boundingBox) : nil } }
-        return info(cg, words)
+        return (r.results ?? []).sorted { $0.boundingBox.maxY > $1.boundingBox.maxY }.compactMap { o in o.topCandidates(1).first.flatMap { $0.confidence > 0.3 ? Word(text: $0.string, box: o.boundingBox) : nil } }
     }
 }
 

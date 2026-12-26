@@ -82,7 +82,7 @@ struct ExpressView: View {
                         ForEach(sure) { ExpressRow(group: $0, selection: binding(for: $0.id)) }
                     }
                     if !doubt.isEmpty {
-                        TriSectionHeader(title: "À vérifier", subtitle: "Ouvre un groupe : tout est barré d'avance, libère ce que tu gardes.")
+                        TriSectionHeader(title: "À vérifier", subtitle: "Ouvre un groupe : ce qui semble inutile est barré, libère ce que tu gardes.")
                         ForEach(doubt) { ExpressRow(group: $0, selection: binding(for: $0.id)) }
                     }
                     keepLighter
@@ -183,11 +183,45 @@ struct ReviewScreen: View {
     @State private var draft: Set<String>
     init(group: ExpressGroup, selection: Binding<Set<String>>) {
         self.group = group; _selection = selection
-        _draft = State(initialValue: selection.wrappedValue.isEmpty ? Set(group.items.map(\.id)) : selection.wrappedValue)
+        _draft = State(initialValue: selection.wrappedValue.isEmpty ? group.suggested : selection.wrappedValue)
     }
     var body: some View {
-        PickGridScreen(title: group.title, items: group.items, selection: $draft, hint: "Touche ce que tu veux garder. Appui long pour voir en grand. Rien n'est supprimé ici.",
+        PickGridScreen(title: group.title, items: group.items, selection: $draft, hint: "\(group.careful ? "Touche ce que tu veux jeter." : "Touche ce que tu veux garder.") Appui long pour voir en grand. Rien n'est supprimé ici.",
                        commitTitle: "Mettre dans le lot") { selection = draft; dismiss() }
+    }
+}
+
+/// Un conseil du bilan : la planche, puis un seul bouton. iOS demande toujours de confirmer.
+struct GroupView: View {
+    let group: ExpressGroup
+    @Environment(Library.self) private var lib
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: Set<String>
+    @State private var freed: Int64?
+    @State private var failed = false
+    @State private var busy = false
+    init(group: ExpressGroup) { self.group = group; _draft = State(initialValue: group.suggested) }
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let freed { SuccessView(bytes: freed) { dismiss() } } else {
+                    PickGridScreen(title: group.title, items: group.items, selection: $draft,
+                                   hint: "\(group.subtitle). \(group.careful ? "Touche ce que tu veux jeter." : "Touche ce que tu veux garder.") Appui long pour voir en grand.",
+                                   commitTitle: "Supprimer") {
+                        guard !busy else { return }
+                        busy = true
+                        Task {
+                            let r = await lib.delete(draft)
+                            busy = false
+                            if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); withAnimation(.snappy) { freed = r.bytes } } else { failed = true }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(TableBackground())
+            .toolbar { TriClose { dismiss() } }
+            .alert("Suppression annulée", isPresented: $failed) { Button("OK") {} } message: { Text("Rien n'a été supprimé.") }
+        }
     }
 }
 

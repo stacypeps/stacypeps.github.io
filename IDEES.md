@@ -71,6 +71,23 @@ Photos vides ou noires : 40 fabriquées trouvées sur 40, 0 photo normale accus�
 
 « Nettoyer pour moi » remplace « Nettoyage rapide » : un seul lot, « Sûr » (doublons exacts, captures noires ou vides) déjà coché, « À vérifier » jamais coché sans que la planche ait été ouverte et validée, puis « À garder, en plus léger » (compresser, couper, Live Photos).
 
+## L'analyse refaite : rapide, visible, et qui conseille (26 décembre 2026)
+Retour d'essai réel : des textes rangés en « tickets de caisse », rien qui libère vraiment de la place, aucune impression d'analyse, pas d'écran de chargement.
+
+Cause des faux tickets : la règle d'Apple (`isUtility`), ajoutée à la nôtre, prenait 20 photos normales sur 150 pour un papier. Elle est retirée. Avec notre IA seule, au seuil de 0,8 : 17 sur 1 800. « Ticket » demande en plus deux montants et un total lus sur la photo : 54 vrais tickets confirmés sur 70, 0 document sur 2 ; les autres restent « document ».
+Captures : mots entiers et plusieurs preuves exigées. Sinon « Autres textes ». Nouvelle bande « Réseaux sociaux ».
+
+Ordre de l'analyse : d'abord ce qui trouve (notre IA, netteté, lumière), puis les copies, puis la comparaison, et la note d'Apple seulement dans les groupes. Calcul par photo dans la première passe : environ 4 ms contre 14, mesuré sur Mac. Pas encore mesuré sur iPhone.
+
+Gardées :
+- L'analyse s'ouvre au premier lancement : photos regardées, avancement, temps restant, trouvailles. Puis un bilan classé par Go, avec 3 conseils en tête. Un élément n'est compté qu'une fois.
+- « Copies en plus petit » : la même photo renvoyée par message. Sur 700 photos, une copie reste au-dessus de 0,997, deux photos différentes sous 0,90 ; seuil 0,992.
+- « Images enregistrées » : albums d'apps et noms de fichier. Jamais présenté comme certain, rien de coché d'avance.
+
+Défaut corrigé : « Presque identiques » gardait la première photo de la série, pas la meilleure. Maintenant la mieux notée reste, et si tu la jettes, une autre est gardée. Une petite copie n'est jamais proposée en même temps que sa bonne version.
+
+Écartées : trente catégories, affirmer qu'une image vient de WhatsApp sans son album, retirer l'analyse des vidéos ou des doigts pour aller plus vite.
+
 ## Écartées
 - Marge de 84 pt en bas des listes : le contenu coupé par la barre, c'est le défilement normal ; tout est visible en bas de page.
 - Gros chiffre en page d'accueil : une statistique ne donne pas envie de commencer. Il est dans l'onglet Place.

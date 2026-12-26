@@ -40,6 +40,7 @@ struct SortTab: View {
     let session: (SortSource) -> Void
     let twins: () -> Void
     let express: () -> Void
+    let analyze: () -> Void
     @State private var kind = PileKind.recent
     @State private var round = 0
     @State private var choosing = false
@@ -51,6 +52,7 @@ struct SortTab: View {
                 if lib.scanning { ScanningCard(progress: lib.scanProgress).padding(TriTheme.margin); Spacer() }
                 else { TriEmpty(title: "Galerie vide", text: "Prends quelques photos et reviens : elles t'attendront ici.", back: false) }
             } else {
+                WorkStrip(open: analyze)
                 SwipeSession(source: .pile(kind), deck: .init(active: active, next: next(kinds), go: go, choose: { choosing = true }))
                     .id("\(kind.rawValue)-\(round)")
             }
@@ -99,7 +101,7 @@ struct SortTab: View {
 
 struct SpaceTab: View {
     @Environment(Library.self) private var lib
-    let goal: () -> Void, express: () -> Void, studio: () -> Void, open: (Category) -> Void
+    let analyze: () -> Void, goal: () -> Void, express: () -> Void, studio: () -> Void, open: (Category) -> Void
     @State private var all = false
 
     var body: some View {
@@ -110,20 +112,16 @@ struct SpaceTab: View {
                 Text(h.potential > 0 ? "à examiner" : "de photos et de vidéos").font(.headline)
                 Text("Sur \(Fmt.size(h.photoBytes + h.videoBytes)). Rien n'est supprimé sans toi.")
                     .font(.footnote).foregroundStyle(.triText2)
-                if let p = lib.analysisProgress {
-                    Text("Recherche des photos similaires et floues, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2)
-                } else if let p = lib.videoProgress {
-                    Text("Bazarde regarde tes vidéos, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2)
-                } else if lib.hashing {
-                    Text("Vérification des doublons…").font(.edge).foregroundStyle(.triText2)
-                }
+                if let p = lib.workProgress { Text("L'IA regarde encore, \(Int(p * 100)) %").font(.edge).foregroundStyle(.triText2) }
             }
             VStack(alignment: .leading, spacing: 16) {
                 VStack(spacing: 8) {
-                    TriPrimaryButton(title: "Nettoyer pour moi", action: express)
-                    Text("Bazarde prépare le lot, tu vérifies, tu valides.").font(.footnote).foregroundStyle(.triText2)
+                    TriPrimaryButton(title: lib.workProgress == nil ? "Voir mon bilan" : "Suivre l'analyse", action: analyze)
+                    Text("Ce qui libère le plus de place, dans l'ordre.").font(.footnote).foregroundStyle(.triText2)
                 }
                 VStack(spacing: 0) {
+                    mode("Nettoyer pour moi", "Bazarde prépare le lot, tu valides", "wand.and.stars", express)
+                    Divider().padding(.leading, 44)
                     mode("Il me faut de la place", "Dis combien, Bazarde prépare le plan", "target", goal)
                     Divider().padding(.leading, 44)
                     mode("Alléger les vidéos", h.compressGain > 0 ? "Environ \(Fmt.size(h.compressGain)) à gagner en les gardant" : "Coupe et compresse", "video", studio)

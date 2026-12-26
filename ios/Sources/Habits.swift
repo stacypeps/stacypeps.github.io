@@ -4,12 +4,14 @@ import Foundation
 
 /// La raison principale de proposer un élément (une seule par élément : on n'additionne pas les indices)
 enum Trait: String, Codable, CaseIterable {
-    case duplicate, burst, blurry, failedVideo, similar, recording, screenshot, short, document
+    case duplicate, copy, burst, blurry, failedVideo, similar, recording, screenshot, short, saved, document
 
     /// « Tu jettes 8 … sur 10 »
     var plural: String {
         switch self {
         case .duplicate: return "doublons"
+        case .copy: return "copies en plus petit"
+        case .saved: return "images enregistrées"
         case .burst: return "photos de rafale"
         case .blurry: return "photos ratées"
         case .failedVideo: return "vidéos ratées"
