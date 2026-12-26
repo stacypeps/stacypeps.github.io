@@ -32,11 +32,12 @@ enum PhotoAI {
         return try? MLModel(contentsOf: u, configuration: c)
     }()
 
-    static func kind(_ img: CGImage) -> Kind? { look(img).kind }
+    static func kind(_ px: CVPixelBuffer?) -> Kind? { look(px).kind }
 
     /// `doubt` : de 0 (rien à redire) à 1 (sûrement ratée), utile quand l'IA hésite sans oser trancher
-    static func look(_ img: CGImage) -> (kind: Kind?, doubt: Float) {
-        guard let model, let px = pixels(img),
+    static func look(_ img: CGImage) -> (kind: Kind?, doubt: Float) { look(pixels(img)) }
+    static func look(_ px: CVPixelBuffer?) -> (kind: Kind?, doubt: Float) {
+        guard let model, let px,
               let input = try? MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(pixelBuffer: px)]),
               let s = try? model.prediction(from: input).featureValue(for: "scores")?.multiArrayValue, s.count == order.count else { return (nil, 0) }
         let notes = order.indices.compactMap { i in order[i].map { (kind: $0, note: s[i].floatValue) } }

@@ -3,10 +3,11 @@ import XCTest
 /// Parcourt les fonctions et relève les défauts d'accessibilité. `gestes` : aucun choix de tri n'est enregistré.
 /// Supprime une photo : simulateur seulement.
 final class FonctionsTests: XCTestCase {
-    private func open(_ screen: String? = nil) -> XCUIApplication {
+    private func open(_ screen: String? = nil, clean: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["TRI_BENCH"] = "gestes"
         if let screen { app.launchEnvironment["TRI_SCREEN"] = screen }
+        if clean { app.launchEnvironment["TRI_OUBLI"] = "1" }
         app.launchArguments = ["-swipeHintSeen", "3"]
         app.launch()
         return app
@@ -107,7 +108,7 @@ final class FonctionsTests: XCTestCase {
 
     /// On montre à Baz une photo mal rangée : elle quitte la pile, rien n'est supprimé, et il s'en souvient après un redémarrage
     func testCorrigerBaz() {
-        var app = open("chercher"); XCTAssertTrue(app.tabBars.buttons["Baz"].exists); sleep(4)
+        var app = open("chercher", clean: true); XCTAssertTrue(app.tabBars.buttons["Baz"].exists); sleep(4)
         func pile() -> XCUIElement {
             let t = button(app, "Sujet : Fleurs")
             for _ in 0..<10 where !(t.exists && t.frame.maxY < app.frame.height * 0.8) { app.swipeUp(velocity: 600); sleep(1) }

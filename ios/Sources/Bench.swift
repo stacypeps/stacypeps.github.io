@@ -26,6 +26,7 @@ enum Bench {
         case "analyse": await sources(lib)
         case "captures": await shots(lib)
         case "sens": await senses(lib); say("fini")
+        case "relecture": await reread(lib)
         case "copie": await copy(lib)
         case "efface": try? FileManager.default.removeItem(at: copies); say("efface")
         case "icloud": await cloud(lib)
@@ -247,6 +248,33 @@ enum Bench {
         for _ in 0..<14 where lib.workProgress != nil { try? await Task.sleep(for: .seconds(5)); say("avance \(Int((lib.workProgress ?? 1) * 100)) %, \(lib.stages.map { "\($0.key) \($0.value.done)/\($0.value.total)" }.sorted().joined(separator: " "))") }
         try? await Task.sleep(for: .seconds(1)); topics()
         say("conseils : \(lib.home.advice.map { "\($0.title) \($0.items.count), \(Fmt.size($0.gain))" }.joined(separator: " | "))")
+    }
+
+    /// Tout relire et chronométrer chaque partie. Seulement des nombres.
+    static func reread(_ lib: Library) async {
+        while lib.partial || lib.scanning || lib.workProgress != nil { try? await Task.sleep(for: .milliseconds(200)) }
+        let videos = lib.items.filter { $0.isVideo && !$0.isScreenRecording && $0.duration > 0 }
+        await Task.detached(priority: .userInitiated) {
+            var gap = 0, a = 0.0, b = 0.0
+            for it in videos { autoreleasepool {
+                guard let v = VideoEye.local(it.asset) else { return }
+                var t = Date(); let x = VideoEye.look(v, duration: it.duration, mod: 0, full: true); a += Date().timeIntervalSince(t)
+                t = Date(); let y = VideoEye.look(v, duration: it.duration, mod: 0); b += Date().timeIntervalSince(t)
+                if x?.miss != y?.miss || x?.from != y?.from || x?.to != y?.to { gap += 1 }
+            } }
+            say(String(format: "videos : tout lire %.1f s, s'arreter des que c'est sur %.1f s, verdicts differents %d sur %d", a, b, gap, videos.count))
+        }.value
+        lib.analyseAgain()
+        let t = Date(); var alive: [String: Double] = [:], quiet = 0, near = 0
+        while quiet < 20, Date().timeIntervalSince(t) < 300 {
+            for (s, v) in lib.stages { alive["\(s)"] = Date().timeIntervalSince(t); if s == .compare { near = max(near, v.total) } }
+            quiet = lib.workProgress == nil ? quiet + 1 : 0
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        say(String(format: "relecture : %.1f s, ", Date().timeIntervalSince(t) - 1) + alive.map { "\($0.key) \(Fmt.count(Int($0.value * 10)))" }.sorted().joined(separator: ", ") + " (dixiemes), a comparer \(near)")
+        for wait in [0, 9] { try? await Task.sleep(for: .seconds(wait))
+        say("conseils : \(lib.home.advice.map { "\($0.title) \($0.items.count) \($0.gain)" }.joined(separator: " | ")), scenes \(lib.sceneGroups.count)")
+        say("resultat : similaires \(lib.similarGroups.map(\.count).sorted()), ratees \(lib.blurry.count), videos ratees \(lib.looks.values.filter { $0.miss != nil }.count), a couper \(lib.looks.values.filter { $0.from != nil }.count), sujets \(lib.home.topics.map { "\($0.topic.title) \($0.count)" }), gain \(lib.home.potential)") }
     }
 
     /// Le temps de recherche avec une galerie de 14 000 images inventées

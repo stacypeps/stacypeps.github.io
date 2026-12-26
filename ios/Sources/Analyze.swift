@@ -22,6 +22,7 @@ struct AnalyzeView: View {
     @State private var light = BazLight.rest
     /// On a regardé Baz travailler : la fin mérite son effet
     @State private var watched = false
+    @State private var burst = false
 
     var body: some View {
         let work = settled ? nil : lib.workProgress ?? (lib.home.advice.isEmpty ? 0 : 0.99), advice = lib.home.advice
@@ -43,6 +44,7 @@ struct AnalyzeView: View {
             .animation(reduceMotion ? nil : .snappy, value: work == nil)
         }
         .overlay { if work != nil { BazLight(colors: light).transition(.opacity.animation(.easeOut(duration: 0.9))) } }
+        .overlay { if burst { BazBurst(colors: light) { burst = false } } }
         .task(id: lib.workProgress == nil) {
             guard lib.workProgress == nil else { settled = false; return }
             try? await Task.sleep(for: .milliseconds(700))
@@ -51,7 +53,7 @@ struct AnalyzeView: View {
         .onAppear { awake(work != nil); watched = lib.workProgress != nil }
         .onChange(of: work == nil) { _, done in
             awake(!done); if !done { watched = true }
-            if done { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            if done { burst = watched && !reduceMotion; UINotificationFeedbackGenerator().notificationOccurred(.success) }
         }
         .onDisappear { awake(false) }
         .fullScreenCover(item: $group) { GroupView(group: $0) }
@@ -77,6 +79,7 @@ struct AnalyzeView: View {
                 // Ce qui est déjà trouvé d'abord : on peut commencer sans attendre la fin
                 if !lib.partial, lib.home.potential > 0 {
                     BigSize(bytes: lib.home.potential, size: 128)
+                        .overlay(alignment: .trailing) { Color.clear.frame(width: 0).overlay(alignment: .leading) { GainPop(bytes: lib.home.potential).padding(.leading, 12) } }
                     Text("déjà trouvés. Tu peux commencer.").font(.headline).padding(.bottom, 6)
                 } else { BigPercent(value: p) }
                 TriProgress(value: p)

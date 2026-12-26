@@ -42,8 +42,8 @@ enum VideoEye {
         return nil
     }
 
-    static func look(_ asset: AVAsset, duration: Double, mod: Double) -> VideoLook? {
-        let f = frames(asset, duration: duration)
+    static func look(_ asset: AVAsset, duration: Double, mod: Double, full: Bool = false) -> VideoLook? {
+        let f = frames(asset, duration: duration, full: full)
         guard f.count >= 3 else { return nil }
         var l = judge(f, duration: duration)
         if l.miss == nil, let cut = usable(f, duration: duration) { l.from = cut.lowerBound; l.to = cut.upperBound }
@@ -51,7 +51,7 @@ enum VideoEye {
     }
 
     /// Une image toutes les secondes au plus, 24 en tout
-    static func frames(_ asset: AVAsset, duration: Double) -> [Frame] {
+    static func frames(_ asset: AVAsset, duration: Double, full: Bool = false) -> [Frame] {
         guard duration > 0.2 else { return [] }
         let gen = AVAssetImageGenerator(asset: asset), n = min(24, max(4, Int(duration.rounded()) + 1))
         gen.appliesPreferredTrackTransform = true
@@ -59,18 +59,32 @@ enum VideoEye {
         // Tomber sur une image toute proche déjà décodable est bien plus rapide que viser juste
         let slack = CMTime(seconds: min(0.5, duration / Double(n) / 2), preferredTimescale: 600)
         gen.requestedTimeToleranceBefore = slack; gen.requestedTimeToleranceAfter = slack
-        var out: [Frame] = []
-        for i in 0..<n {
+        func frame(_ i: Int) -> Frame? {
             autoreleasepool {
                 let t = 0.05 + (duration - 0.15) * Double(i) / Double(n - 1)
                 var real = CMTime.zero
-                guard let img = try? gen.copyCGImage(at: CMTime(seconds: t, preferredTimescale: 600), actualTime: &real), let tiny = gray(img, 16), let fine = gray(img, 64) else { return }
-                let m = Sharpness.measure(img)
-                let ai = PhotoAI.look(img)
-                out.append(Frame(at: real.seconds, lum: m.lum, soft: m.soft, kind: ai.kind, tiny: tiny, bright: fine.max() ?? 255, doubt: ai.doubt))
+                guard let img = try? gen.copyCGImage(at: CMTime(seconds: t, preferredTimescale: 600), actualTime: &real), let tiny = gray(img, 16), let fine = gray(img, 64) else { return nil }
+                let m = Sharpness.measure(img), ai = PhotoAI.look(img)
+                return Frame(at: real.seconds, lum: m.lum, soft: m.soft, kind: ai.kind, tiny: tiny, bright: fine.max() ?? 255, doubt: ai.doubt)
             }
         }
+        // Le début, la fin et le milieu d'abord. Dès que ces images prouvent que la vidéo est bonne, les autres ne changeraient rien au verdict.
+        let order = [0, n - 1, n / 2] + (1..<(n - 1)).filter { $0 != n / 2 }.sorted { ($0 % 4, $0) < ($1 % 4, $1) }
+        var seen: [Int: Frame] = [:]
+        for i in order {
+            seen[i] = frame(i)
+            if !full, isFine(seen, of: n, duration: duration) { break }
+        }
+        let out = seen.sorted { $0.key < $1.key }.map(\.value)
         return out
+    }
+
+    /// Rien à dire de cette vidéo, quoi que montrent les images pas encore lues : les deux bouts sont bons (rien à couper),
+    /// plus d'une image sur cinq est bonne (ni noire, ni floue, ni cachée), et quelque chose bouge.
+    static func isFine(_ seen: [Int: Frame], of n: Int, duration: Double) -> Bool {
+        guard seen.count >= 3, let a = seen[0], let z = seen[n - 1], !a.bad, !z.bad, Double(seen.values.filter { !$0.bad }.count) > Double(n) * 0.2 else { return false }
+        // `isStill` compare tout à la première image : une seule qui en diffère suffit
+        return duration < 4 || seen.values.contains { f in zip(a.tiny, f.tiny).contains { abs($0 - $1) >= stillness } }
     }
 
     static func judge(_ f: [Frame], duration: Double) -> VideoLook {

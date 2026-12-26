@@ -190,7 +190,12 @@ final class Senses: @unchecked Sendable {
     private var labels: [String: Vocabulary.Label] = [:]
     private var loaded = false
     /// Tes corrections : pour chaque image, les sujets qui ne sont pas les bons. Gardées même si on relit tout.
-    private var refused: [String: Set<String>] = Store.load([String: Set<String>].self, "corrections.json") ?? [:]
+    private var refused: [String: Set<String>] = {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["TRI_OUBLI"] != nil { return [:] }   // l'essai repart sans correction
+        #endif
+        return Store.load([String: Set<String>].self, "corrections.json") ?? [:]
+    }()
     var corrections: Int { lock.withLock { refused.count } }
     func isRefused(_ id: String, _ title: String) -> Bool { lock.withLock { refused[id]?.contains(title) == true } }
     private static func fix(_ l: Vocabulary.Label, _ no: Set<String>?) -> Vocabulary.Label {
@@ -250,6 +255,12 @@ final class Senses: @unchecked Sendable {
         var d = Data(v.map { UInt8(bitPattern: Int8(($0 / top * 127).rounded())) }); d.append(guarded ? 1 : 0)
         var l = Vocabulary.shared.notes(Self.floats(d)).first.map(Vocabulary.shared.label) ?? .init(); l.guarded = guarded
         lock.withLock { data[id] = d; labels[id] = Self.fix(l, refused[id]) }
+    }
+    /// À quel point deux images disent la même chose, de 0 à 1. Rien si l'une n'a pas été lue.
+    func likeness(_ a: String, _ b: String) -> Float? {
+        let (x, y) = lock.withLock { (data[a], data[b]) }
+        guard let x, let y else { return nil }
+        return vDSP.dot(Self.floats(x), Self.floats(y))
     }
     /// Le résumé d'une image, sauf papier d'identité
     func sense(_ id: String) -> Data? { lock.withLock { data[id].flatMap { $0.last == 1 ? nil : $0 } } }

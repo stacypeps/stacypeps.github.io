@@ -56,6 +56,9 @@ struct BazStage: View {
     @State private var word: String?
     @State private var eaten: String?
     @State private var bites = 0
+    /// Le sujet qui vient de gagner une photo, et la couleur de l'onde
+    @State private var hit: Topic?
+    @State private var wave = Color.clear
     private static let face: CGFloat = 132, tile: CGFloat = 104, gap: CGFloat = 10, height: CGFloat = 168
 
     var body: some View {
@@ -63,6 +66,7 @@ struct BazStage: View {
             title
             ZStack(alignment: .topLeading) {
                 ForEach(Array(belt.enumerated()), id: \.element.id) { i, b in photo(b, i) }
+                if !reduceMotion, bites > 0 { Ripple(color: wave).id(bites).frame(width: Self.face, height: Self.face).offset(y: 12) }
                 BazFace(angle: angle).fill(TriTheme.accent).zIndex(2)
                     .frame(width: Self.face, height: Self.face)
                     .scaleEffect(x: gulp ? 1.1 : 1, y: gulp ? 0.88 : 1, anchor: .bottom)
@@ -93,12 +97,23 @@ struct BazStage: View {
         }
     }
 
+    /// Chaque bouchée fait une onde, de la couleur de la photo
+    private struct Ripple: View {
+        let color: Color
+        @State private var out = false
+        var body: some View {
+            Circle().strokeBorder(color, lineWidth: out ? 1 : 12).scaleEffect(out ? 1.9 : 0.8).opacity(out ? 0 : 0.9)
+                .onAppear { withAnimation(.easeOut(duration: 0.7)) { out = true } }
+        }
+    }
+
     private func photo(_ b: Bite, _ i: Int) -> some View {
         let gone = eaten == b.id, first = i == 0
         return Image(uiImage: b.image).resizable().scaledToFill()
             .frame(width: Self.tile, height: Self.tile)
             .overlay { if first, !gone { beam } }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(TriTheme.text.opacity(0.2)) }   // une capture noire se voit aussi
             .overlay(alignment: .bottom) {
                 if first, !gone, let word {
                     Text(word).font(.footnote.weight(.bold)).fixedSize().foregroundStyle(TriTheme.onAccent)
@@ -126,11 +141,13 @@ struct BazStage: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(top) { p in
+                        let on = hit == p.topic
                         HStack(spacing: 6) {
-                            Text(p.topic.title).foregroundStyle(TriTheme.text)
-                            Text(Fmt.count(p.count)).foregroundStyle(.triText2).monospacedDigit().contentTransition(.numericText())
+                            Text(p.topic.title).foregroundStyle(on ? TriTheme.onAccent : TriTheme.text)
+                            Text(Fmt.count(p.count)).foregroundStyle(on ? AnyShapeStyle(TriTheme.onAccent) : AnyShapeStyle(.triText2)).monospacedDigit().contentTransition(.numericText())
                         }
-                        .font(.subheadline.weight(.medium)).padding(.horizontal, 12).padding(.vertical, 8).background(TriTheme.surface2, in: Capsule())
+                        .font(.subheadline.weight(.medium)).padding(.horizontal, 12).padding(.vertical, 8).background(on ? TriTheme.accent : TriTheme.surface2, in: Capsule())
+                        .scaleEffect(on && !reduceMotion ? 1.12 : 1)
                         .accessibilityElement(children: .combine)
                     }
                 }
@@ -152,22 +169,29 @@ struct BazStage: View {
                 move(.easeInOut(duration: 0.6)) { angle = angle > 18 ? 12 : 24 }
                 await pause(600); continue
             }
-            scan = 0
-            move(.easeInOut(duration: 0.42)) { scan = 1; angle = 34 }
-            await pause(230)
-            move(.spring(duration: 0.28, bounce: 0.45)) { word = lib.seen(b.item) }
-            await pause(word == nil ? 220 : 480)
+            // Une photo sur quatre se regarde en détail. Les autres filent : il en lit bien plus qu'on ne peut en voir.
+            let quick = belt.count > 1 && bites % 4 != 0 && !reduceMotion
+            if quick { move(.easeOut(duration: 0.1)) { angle = 40 }; await pause(70) } else {
+                scan = 0
+                move(.easeInOut(duration: 0.42)) { scan = 1; angle = 34 }
+                await pause(230)
+                move(.spring(duration: 0.28, bounce: 0.45)) { word = lib.seen(b.item) }
+                await pause(word == nil ? 160 : 460)
+            }
             guard !Task.isCancelled else { return }
-            move(.easeIn(duration: 0.2)) { eaten = b.id; word = nil; angle = 46 }
-            await pause(190)
+            move(.easeIn(duration: quick ? 0.13 : 0.2)) { eaten = b.id; word = nil; angle = 46 }
+            await pause(quick ? 120 : 190)
             move(.easeOut(duration: 0.08)) { angle = 0; gulp = true }
-            bites += 1
+            wave = b.color ?? BazLight.sun; bites += 1
+            // La photo rejoint sa pile : son sujet s'allume
+            move(.spring(duration: 0.25, bounce: 0.5)) { hit = lib.topic(of: b.item) }
             if let c = b.color { move(.easeInOut(duration: 0.7)) { light = [BazLight.sun, c] + light.dropFirst().prefix(3) } }
             scan = 0
-            move(.snappy(duration: 0.34)) { belt.removeFirst(); eaten = nil }
-            await pause(90)
-            move(.spring(duration: 0.4, bounce: 0.55)) { angle = 14; gulp = false }
-            await pause(reduceMotion ? 900 : 160)
+            move(.snappy(duration: quick ? 0.2 : 0.34)) { belt.removeFirst(); eaten = nil }
+            await pause(quick ? 60 : 90)
+            move(.spring(duration: quick ? 0.25 : 0.4, bounce: 0.55)) { angle = 14; gulp = false }
+            await pause(reduceMotion ? 900 : quick ? 80 : 200)
+            move(.easeOut(duration: 0.3)) { hit = nil }
         }
     }
 
@@ -198,6 +222,62 @@ struct BazStage: View {
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0
         UIColor(red: CGFloat(p[0]) / 255, green: CGFloat(p[1]) / 255, blue: CGFloat(p[2]) / 255, alpha: 1).getHue(&h, saturation: &s, brightness: &b, alpha: nil)
         return s < 0.1 || b < 0.08 ? nil : Color(hue: h, saturation: min(1, s * 1.5 + 0.35), brightness: 1)
+    }
+}
+
+/// Le bouquet final : la lumière de l'écran se referme en une vague, une seule fois, quand Baz a vraiment tout lu
+struct BazBurst: View {
+    let colors: [Color]
+    let done: () -> Void
+    @State private var out = false
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                ForEach(0..<3) { i in
+                    Circle().strokeBorder(AngularGradient(colors: colors + colors.prefix(1), center: .center), lineWidth: out ? 6 : 70).blur(radius: out ? 14 : 5)
+                        .frame(width: g.size.width, height: g.size.width).scaleEffect(out ? 2.9 : 0.05).opacity(out ? 0 : 1)
+                        .animation(.easeOut(duration: 1.1).delay(Double(i) * 0.16), value: out)
+                }
+            }
+            .position(x: g.size.width / 2, y: g.size.height * 0.24)
+        }
+        .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        .task {
+            out = true
+            let tap = UIImpactFeedbackGenerator(style: .soft)
+            for i in 0..<3 { tap.impactOccurred(intensity: 0.5 + Double(i) * 0.25); try? await Task.sleep(for: .milliseconds(160)) }
+            try? await Task.sleep(for: .milliseconds(1000)); done()
+        }
+    }
+}
+
+/// Ce que Baz vient de trouver s'envole du total : « + 12 Mo »
+struct GainPop: View {
+    let bytes: Int64
+    @State private var gain: Int64 = 0
+    @State private var turn = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        ZStack {
+            if gain > 0, !reduceMotion { Fly(text: "+ \(Fmt.size(gain))").id(turn) }
+        }
+        .accessibilityHidden(true)
+        .onChange(of: bytes) { a, b in if b > a, a > 0 { gain = b - a; turn += 1 } }
+    }
+    private struct Fly: View {
+        let text: String
+        @State private var up = false
+        @State private var gone = false
+        var body: some View {
+            Text(text).font(.headline).monospacedDigit().fixedSize().foregroundStyle(TriTheme.onAccent)
+                .padding(.horizontal, 12).padding(.vertical, 6).background(TriTheme.accent, in: Capsule())
+                .scaleEffect(up ? 1 : 0.4).offset(y: gone ? -46 : up ? -8 : 24).opacity(gone ? 0 : 1)
+                .task {
+                    withAnimation(.spring(duration: 0.35, bounce: 0.5)) { up = true }
+                    try? await Task.sleep(for: .milliseconds(900))
+                    withAnimation(.easeIn(duration: 0.4)) { gone = true }
+                }
+        }
     }
 }
 

@@ -72,8 +72,8 @@ enum Family: String, Codable, CaseIterable {
     static func of(_ img: CGImage) -> Family? { look(img)?.family }
 
     /// Un seul passage donne la famille et le sens de l'image. `family` vide : rien de sûr.
-    static func look(_ img: CGImage) -> (family: Family?, sense: [Float])? {
-        guard let model, let px = PhotoAI.pixels(img),
+    static func look(_ img: CGImage, _ ready: CVPixelBuffer? = nil) -> (family: Family?, sense: [Float])? {
+        guard let model, let px = ready ?? PhotoAI.pixels(img),
               let input = try? MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(pixelBuffer: px)]),
               let r = try? model.prediction(from: input), let s = r.featureValue(for: "familles")?.multiArrayValue, s.count == allCases.count,
               let v = r.featureValue(for: "sens")?.multiArrayValue, v.count == Vocabulary.length else { return nil }

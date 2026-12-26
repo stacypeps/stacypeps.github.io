@@ -141,3 +141,16 @@ Premier test, 120 photos publiques nommées et 40 sans mot. Il en jugeait 10 fau
 - Règle : on ne montre que des photos vraiment lues. Pas de fausse attente ajoutée à l'analyse.
 - Respecte « Réduire les animations ». Vibration légère sur les douze premières bouchées seulement.
 - Écarté : « Fouine » (fait curieux), un assistant qui discute, le halo d'Apple recopié.
+
+## Baz plus rapide, et plus satisfaisant à regarder (26 décembre 2026)
+Vitesse, à résultat égal :
+- Vidéos : début, fin et milieu d'abord ; dès que ces images prouvent que la vidéo est bonne, on s'arrête. Deux à la fois au lieu d'une. 21 vidéos d'essai : 25 s -> 12 s, 0 verdict différent.
+- Comparaison : deux photos prises à la suite ne sont comparées avant le bilan que si Baz les trouve proches (0,75). Sur 6 998 paires, 44 % de moins, et aucune des 934 paires semblables perdue, même à 0,85. Les autres passent ensuite, en silence.
+- Netteté : un tiers de temps en moins, notes identiques sur 397 photos. Une seule réduction d'image pour les deux IA. Les totaux se recalculent toutes les 3 s, plus à chaque paquet. La lecture du texte des captures attend la fin du bilan.
+- Relecture complète sur simulateur (137 photos, 21 vidéos) : 44 à 49 s -> 31 s, mêmes conseils ligne par ligne. Le simulateur n'a pas de puce d'IA : durée sur iPhone à mesurer. Sur Mac, Baz prend environ 6 ms par photo : c'est lui qui fixe la durée, le reste se fait en parallèle.
+
+Défaut corrigé : « Tout relire » lancé pendant une comparaison silencieuse ne relisait pas les photos ; l'analyse arrêtée réécrivait ses anciens résultats par-dessus.
+
+À regarder : premiers paquets de 8 puis 16 (première photo en 3 s environ au lieu de 10), une photo sur quatre regardée en détail et les autres avalées vite, une onde de la couleur de chaque photo, son sujet qui s'allume, « + 14 Mo » quand Baz trouve de la place, une vague de lumière à la fin. Seulement des photos vraiment lues et de vrais gains, aucune attente ajoutée. Rien de tout ça ne bouge avec « Réduire les animations ».
+
+Mesure : `TRI_BENCH=relecture` (relit tout, n'écrit que des nombres).
